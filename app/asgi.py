@@ -216,5 +216,16 @@ configure_browser_access(app, cors_allowed_origins)
 task_dir = utils.task_dir()
 app.mount("/tasks", StaticFiles(directory=task_dir, html=True), name="")
 
+try:
+    import sys
+    _root = utils.root_dir()
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+    from app.backlot.server import app as backlot_subapp
+    app.mount("/backlot", backlot_subapp)
+    logger.info("mounted Backlot Studio at /backlot")
+except Exception as e:
+    logger.warning(f"failed to mount backlot subapp: {e}")
+
 public_dir = utils.public_dir()
 app.mount("/", StaticFiles(directory=public_dir, html=True), name="")

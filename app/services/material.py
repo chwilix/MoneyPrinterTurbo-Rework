@@ -403,7 +403,7 @@ def search_videos_pixabay(
     # Build URL
     params = {
         "q": search_term,
-        "video_type": "all",  # Accepted values: "all", "film", "animation"
+        "video_type": "film",  # Accepted values: "all", "film", "animation"
         "per_page": 50,
         "key": api_key,
     }
@@ -459,11 +459,31 @@ def search_videos_pixabay(
             logger.error("pixabay video search returned an unsupported response")
             return video_items
         videos = response["hits"]
+
+        # If film returns 0 hits, fall back to "all"
+        if not videos and params.get("video_type") == "film":
+            params["video_type"] = "all"
+            query_url = f"https://pixabay.com/api/videos/?{urlencode(params)}"
+            try:
+                fallback_r = requests.get(query_url, proxies=config.proxy, verify=_get_tls_verify(), timeout=(30, 60))
+                if fallback_r.status_code == 200:
+                    videos = fallback_r.json().get("hits", [])
+            except Exception:
+                pass
+
         # loop through each video in the result
+        query_lower = search_term.lower()
+        car_terms = ("mechanic", "car repair", "garage", "auto repair", "automotive", "engine")
+        is_car_query = any(k in query_lower for k in ("car", "auto", "mechanic", "repair", "vehicle", "engine", "motor", "drive"))
+
         for v in videos:
             duration = v["duration"]
             # check if video has desired minimum duration
             if duration < minimum_duration:
+                continue
+
+            raw_tags = (v.get("tags", "") or "").lower()
+            if not is_car_query and any(k in raw_tags for k in car_terms):
                 continue
             video_files = v["videos"]
             # loop through each url to determine the best quality
@@ -479,7 +499,8 @@ def search_videos_pixabay(
                 orientation_matches = aspect == VideoAspect.square or (
                     _matches_video_aspect(w, h, aspect)
                 )
-                if orientation_matches and w >= video_width:
+                min_required_w = min(video_width, 720) if aspect == VideoAspect.portrait else video_width
+                if orientation_matches and w >= min_required_w:
                     item = MaterialInfo()
                     item.provider = "pixabay"
                     item.url = video["url"]
@@ -1665,27 +1686,69 @@ def download_videos(
     max_clip_duration: int = 5,
     match_script_order: bool = False,
 ) -> List[str]:
-    provider = "pexels"
-    remote_search_videos = search_videos_pexels
-    if source == "pixabay":
-        provider = "pixabay"
-        remote_search_videos = search_videos_pixabay
-    elif source == "coverr":
-        provider = "coverr"
-        remote_search_videos = search_videos_coverr
+    if source in ("pexels+pixabay", "pexels,pixabay"):
+        def search_videos(
+            search_term: str,
+            minimum_duration: int,
+            video_aspect: VideoAspect,
+        ) -> List[MaterialInfo]:
+            pexels_items = []
+            pixabay_items = []
+            try:
+                pexels_items = _search_videos_with_cache(
+                    provider="pexels",
+                    search_videos=search_videos_pexels,
+                    search_term=search_term,
+                    minimum_duration=minimum_duration,
+                    video_aspect=video_aspect,
+                )
+            except Exception as e:
+                logger.warning(f"failed to search pexels videos: {e}")
 
-    def search_videos(
-        search_term: str,
-        minimum_duration: int,
-        video_aspect: VideoAspect,
-    ) -> List[MaterialInfo]:
-        return _search_videos_with_cache(
-            provider=provider,
-            search_videos=remote_search_videos,
-            search_term=search_term,
-            minimum_duration=minimum_duration,
-            video_aspect=video_aspect,
-        )
+            try:
+                pixabay_items = _search_videos_with_cache(
+                    provider="pixabay",
+                    search_videos=search_videos_pixabay,
+                    search_term=search_term,
+                    minimum_duration=minimum_duration,
+                    video_aspect=video_aspect,
+                )
+            except Exception as e:
+                logger.warning(f"failed to search pixabay videos: {e}")
+
+            combined = []
+            seen_urls = set()
+            max_len = max(len(pexels_items), len(pixabay_items))
+            for i in range(max_len):
+                if i < len(pexels_items) and pexels_items[i].url not in seen_urls:
+                    combined.append(pexels_items[i])
+                    seen_urls.add(pexels_items[i].url)
+                if i < len(pixabay_items) and pixabay_items[i].url not in seen_urls:
+                    combined.append(pixabay_items[i])
+                    seen_urls.add(pixabay_items[i].url)
+            return combined
+    else:
+        provider = "pexels"
+        remote_search_videos = search_videos_pexels
+        if source == "pixabay":
+            provider = "pixabay"
+            remote_search_videos = search_videos_pixabay
+        elif source == "coverr":
+            provider = "coverr"
+            remote_search_videos = search_videos_coverr
+
+        def search_videos(
+            search_term: str,
+            minimum_duration: int,
+            video_aspect: VideoAspect,
+        ) -> List[MaterialInfo]:
+            return _search_videos_with_cache(
+                provider=provider,
+                search_videos=remote_search_videos,
+                search_term=search_term,
+                minimum_duration=minimum_duration,
+                video_aspect=video_aspect,
+            )
 
     material_directory = config.app.get("material_directory", "").strip()
     if material_directory == "task":
@@ -1789,7 +1852,21 @@ def download_videos(
     material_sources: list[dict[str, Any]] = []
 
     concat_mode_value = getattr(video_concat_mode, "value", video_concat_mode)
-    if concat_mode_value == VideoConcatMode.random.value:
+    if source in ("pexels+pixabay", "pexels,pixabay"):
+        pexels_pool = [it for it in valid_video_items if getattr(it, "provider", "") == "pexels"]
+        pixabay_pool = [it for it in valid_video_items if getattr(it, "provider", "") == "pixabay"]
+        if concat_mode_value == VideoConcatMode.random.value:
+            random.shuffle(pexels_pool)
+            random.shuffle(pixabay_pool)
+        interleaved = []
+        max_pool = max(len(pexels_pool), len(pixabay_pool))
+        for idx in range(max_pool):
+            if idx < len(pexels_pool):
+                interleaved.append(pexels_pool[idx])
+            if idx < len(pixabay_pool):
+                interleaved.append(pixabay_pool[idx])
+        valid_video_items = interleaved
+    elif concat_mode_value == VideoConcatMode.random.value:
         random.shuffle(valid_video_items)
 
     total_duration = 0.0

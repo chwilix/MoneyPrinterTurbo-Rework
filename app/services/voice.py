@@ -13,7 +13,7 @@ import threading
 import time
 import unicodedata
 from datetime import datetime
-from typing import Union
+from typing import Any, Optional, Union
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape, unescape
 
@@ -602,7 +602,10 @@ def ensure_legacy_submaker_fields(sub_maker: SubMaker) -> SubMaker:
 
 
 def populate_legacy_submaker_with_full_text(
-    sub_maker: SubMaker, text: str, audio_duration_seconds: float
+    sub_maker: SubMaker,
+    text: str,
+    audio_duration_seconds: float,
+    audio_segment: Optional[Any] = None,
 ) -> SubMaker:
     """
     用整段文本填充项目历史沿用的 `subs/offset` 字幕结构。
@@ -611,14 +614,15 @@ def populate_legacy_submaker_with_full_text(
     1. edge_tts 7.x 的 `SubMaker` 不再提供旧版本里的 `create_sub()`；
     2. 项目里 Gemini、SiliconFlow 等非 edge 路径依然需要返回一个
        带 `subs/offset` 的对象，供后续统一计算音频时长和生成字幕；
-    3. 对于拿不到逐词边界的 TTS 服务，需要至少按脚本断句切成多个片段，
-       这样后续 `subtitle_provider=edge` 的聚合逻辑才能继续工作，而不是
-       因为整段文本无法和脚本断句逐行匹配而回退 Whisper。
+    3. 对于拿不到逐词边界的 TTS 服务，需要至少按脚本断句切成多个片段。
+       如果传入了 `audio_segment`，通过 VAD 静音/语音检测将各断句与真实发音
+       时间精确对齐，避免停顿和换气期间字幕盲目递增、导致字幕比声音提前数秒。
 
     Args:
         sub_maker: 需要写入兼容字段的字幕对象
         text: 原始脚本文本
         audio_duration_seconds: 音频总时长，单位秒
+        audio_segment: 可选的 pydub.AudioSegment 对象，用于高精度语音边界对齐
 
     Returns:
         已填充兼容字幕数据的 SubMaker 对象
@@ -635,9 +639,6 @@ def populate_legacy_submaker_with_full_text(
 
     audio_duration_100ns = max(int(audio_duration_seconds * 10000000), 1)
 
-    # Gemini / SiliconFlow 这类路径拿不到逐词边界时，仍然尽量沿用项目
-    # 原来的“按标点断句 + 按字符数比例分配时长”的策略。这样既能让
-    # create_subtitle() 匹配脚本断句，也能避免再次回退 Whisper。
     sentences = utils.split_string_by_punctuations(normalized_text)
     if not sentences:
         sentences = [normalized_text]
@@ -648,27 +649,71 @@ def populate_legacy_submaker_with_full_text(
         sub_maker.offset.append((0, audio_duration_100ns))
         return sub_maker
 
+    aligned_timings = None
+    if audio_segment is not None and hasattr(audio_segment, "dBFS"):
+        try:
+            from pydub.silence import detect_nonsilent
+            silence_thresh = max(audio_segment.dBFS - 16, -42.0)
+            nonsilent = detect_nonsilent(audio_segment, min_silence_len=180, silence_thresh=silence_thresh)
+            if nonsilent and len(nonsilent) >= 1:
+                if len(sentences) == len(nonsilent):
+                    aligned_timings = [
+                        (int(c_start * 10000), int(c_end * 10000))
+                        for c_start, c_end in nonsilent
+                    ]
+                else:
+                    total_speech_ms = sum(end_ms - start_ms for start_ms, end_ms in nonsilent)
+                    if total_speech_ms > 0:
+                        def _speech_ms_to_audio_ms(speech_ms):
+                            accum = 0
+                            for c_start, c_end in nonsilent:
+                                dur = c_end - c_start
+                                if accum + dur >= speech_ms:
+                                    return c_start + (speech_ms - accum)
+                                accum += dur
+                            return nonsilent[-1][1]
+
+                        aligned_timings = []
+                        cum_chars = 0
+                        for index, sentence in enumerate(sentences):
+                            s_chars = len(sentence.strip())
+                            start_speech_ms = (cum_chars / total_chars) * total_speech_ms
+                            end_speech_ms = ((cum_chars + s_chars) / total_chars) * total_speech_ms
+                            cum_chars += s_chars
+
+                            t_start = _speech_ms_to_audio_ms(start_speech_ms) / 1000.0
+                            t_end = _speech_ms_to_audio_ms(end_speech_ms) / 1000.0
+                            aligned_timings.append((
+                                int(t_start * 10000000),
+                                int(t_end * 10000000),
+                            ))
+        except Exception as vad_err:
+            logger.debug(f"VAD speech alignment skipped: {vad_err}")
+
     current_offset = 0
     for index, sentence in enumerate(sentences):
         cleaned_sentence = sentence.strip()
         if not cleaned_sentence:
             continue
 
-        # 前面的句子按字符数比例分配时长，最后一句兜底吃掉剩余时长，
-        # 避免整数取整导致总时长丢失或字幕结束时间短于音频。
-        if index == len(sentences) - 1:
-            sentence_end = audio_duration_100ns
+        if aligned_timings and index < len(aligned_timings):
+            sentence_start, sentence_end = aligned_timings[index]
+            current_offset = sentence_end
         else:
-            sentence_chars = len(cleaned_sentence)
-            sentence_duration = max(
-                int(audio_duration_100ns * (sentence_chars / total_chars)),
-                1,
-            )
-            sentence_end = min(current_offset + sentence_duration, audio_duration_100ns)
+            sentence_start = current_offset
+            if index == len(sentences) - 1:
+                sentence_end = audio_duration_100ns
+            else:
+                sentence_chars = len(cleaned_sentence)
+                sentence_duration = max(
+                    int(audio_duration_100ns * (sentence_chars / total_chars)),
+                    1,
+                )
+                sentence_end = min(current_offset + sentence_duration, audio_duration_100ns)
+            current_offset = sentence_end
 
         sub_maker.subs.append(cleaned_sentence)
-        sub_maker.offset.append((current_offset, sentence_end))
-        current_offset = sentence_end
+        sub_maker.offset.append((sentence_start, sentence_end))
 
     return sub_maker
 
@@ -1222,6 +1267,7 @@ def gemini_tts(
             sub_maker=sub_maker,
             text=text,
             audio_duration_seconds=audio_duration,
+            audio_segment=audio_segment,
         )
         
     except ImportError as e:
@@ -2122,6 +2168,23 @@ def create_subtitle(sub_maker: SubMaker, text: str, subtitle_file: str):
     try:
         if hasattr(sub_maker, "cues") and sub_maker.cues:
             sub_items = _build_subtitle_items_from_edge_cues(sub_maker, script_lines)
+            try:
+                words_file = f"{subtitle_file}.words.json"
+                word_timings = []
+                for cue in sub_maker.cues:
+                    cue_word = unescape(cue.content).strip()
+                    if cue_word:
+                        word_timings.append({
+                            "word": cue_word,
+                            "start": round(cue.start.total_seconds(), 3),
+                            "end": round(cue.end.total_seconds(), 3),
+                        })
+                if word_timings:
+                    with open(words_file, "w", encoding="utf-8") as wf:
+                        json.dump(word_timings, wf, ensure_ascii=False, indent=2)
+                    logger.info(f"exported word timings: {words_file}")
+            except Exception as w_err:
+                logger.debug(f"failed to export word timings: {w_err}")
         else:
             sub_items = _build_subtitle_items_from_legacy_submaker(
                 sub_maker, script_lines

@@ -80,6 +80,7 @@ def create(audio_file, subtitle_file: str = ""):
             {"msg": seg_text, "start_time": seg_start, "end_time": seg_end}
         )
 
+    all_word_timings = []
     for segment in segments:
         words_idx = 0
         words_len = len(segment.words)
@@ -91,6 +92,13 @@ def create(audio_file, subtitle_file: str = ""):
         if segment.words:
             is_segmented = False
             for word in segment.words:
+                w_str = word.word.strip()
+                if w_str:
+                    all_word_timings.append({
+                        "word": w_str,
+                        "start": round(float(word.start), 3),
+                        "end": round(float(word.end), 3),
+                    })
                 if not is_segmented:
                     seg_start = word.start
                     is_segmented = True
@@ -142,6 +150,15 @@ def create(audio_file, subtitle_file: str = ""):
     with open(subtitle_file, "w", encoding="utf-8") as f:
         f.write(sub)
     logger.info(f"subtitle file created: {subtitle_file}")
+
+    if all_word_timings:
+        words_file = f"{subtitle_file}.words.json"
+        try:
+            with open(words_file, "w", encoding="utf-8") as wf:
+                json.dump(all_word_timings, wf, ensure_ascii=False, indent=2)
+            logger.info(f"word timings file created: {words_file}")
+        except Exception as e:
+            logger.warning(f"failed to save word timings: {e}")
 
 
 def file_to_subtitles(filename):

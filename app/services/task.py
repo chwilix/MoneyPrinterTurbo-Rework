@@ -4,6 +4,7 @@ import re
 import socket
 import threading
 import time
+from datetime import datetime
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from functools import partial
 from os import path
@@ -262,13 +263,25 @@ def _mark_task_failed(
 
     message = str(error or "unknown task error").strip()
     progress = int((existing_task or {}).get("progress", 0) or 0)
+    now_ts = time.time()
+    completed_at_str = datetime.now().strftime("%H:%M:%S")
+    start_ts = (existing_task or {}).get("start_time") or now_ts
+    started_at_str = (existing_task or {}).get("started_at")
+    duration = round(max(0.0, now_ts - start_ts), 1)
+
     logger.error(f"task failed, task_id: {task_id}, stage: {stage}, error: {message}")
     failure = {
         "task_id": task_id,
         "state": const.TASK_STATE_FAILED,
         "progress": progress,
         "failed_stage": stage,
+        "current_stage": "failed",
         "error": message,
+        "start_time": start_ts,
+        "started_at": started_at_str,
+        "end_time": now_ts,
+        "completed_at": completed_at_str,
+        "duration": duration,
     }
     # 某些外部任务已经创建了可用于恢复或排障的远端 ID。失败状态需要保留
     # 这些非敏感字段，但不能允许调用方覆盖统一的状态、进度和错误结构。
@@ -281,7 +294,13 @@ def _mark_task_failed(
         state=failure["state"],
         progress=failure["progress"],
         failed_stage=failure["failed_stage"],
+        current_stage=failure["current_stage"],
         error=failure["error"],
+        start_time=failure["start_time"],
+        started_at=failure["started_at"],
+        end_time=failure["end_time"],
+        completed_at=failure["completed_at"],
+        duration=failure["duration"],
         **failure_details,
     )
     return failure
@@ -1279,8 +1298,17 @@ def _run_pipeline(
     loomloom_video_request: loomloom.LoomLoomConfirmedVideoRequest | None = None,
     allow_server_file_input: bool = False,
 ):
+    start_time = time.time()
+    started_at_str = datetime.now().strftime("%H:%M:%S")
     logger.info(f"start task: {task_id}, stop_at: {stop_at}")
-    sm.state.update_task(task_id, state=const.TASK_STATE_PROCESSING, progress=5)
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=5,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="preflight",
+    )
 
     if (
         stop_at in {"materials", "video"}
@@ -1391,11 +1419,29 @@ def _run_pipeline(
         )
         return _mark_task_failed(task_id, "script", error)
 
-    sm.state.update_task(task_id, state=const.TASK_STATE_PROCESSING, progress=10)
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=15,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="script",
+    )
 
     if stop_at == "script":
+        end_time = time.time()
+        completed_at_str = datetime.now().strftime("%H:%M:%S")
         sm.state.update_task(
-            task_id, state=const.TASK_STATE_COMPLETE, progress=100, script=video_script
+            task_id,
+            state=const.TASK_STATE_COMPLETE,
+            progress=100,
+            script=video_script,
+            start_time=start_time,
+            started_at=started_at_str,
+            end_time=end_time,
+            completed_at=completed_at_str,
+            duration=round(max(0.0, end_time - start_time), 1),
+            current_stage="complete",
         )
         return {"script": video_script}
 
@@ -1413,12 +1459,30 @@ def _run_pipeline(
     save_script_data(task_id, video_script, video_terms, params)
 
     if stop_at == "terms":
+        end_time = time.time()
+        completed_at_str = datetime.now().strftime("%H:%M:%S")
         sm.state.update_task(
-            task_id, state=const.TASK_STATE_COMPLETE, progress=100, terms=video_terms
+            task_id,
+            state=const.TASK_STATE_COMPLETE,
+            progress=100,
+            terms=video_terms,
+            start_time=start_time,
+            started_at=started_at_str,
+            end_time=end_time,
+            completed_at=completed_at_str,
+            duration=round(max(0.0, end_time - start_time), 1),
+            current_stage="complete",
         )
         return {"script": video_script, "terms": video_terms}
 
-    sm.state.update_task(task_id, state=const.TASK_STATE_PROCESSING, progress=20)
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=25,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="terms",
+    )
 
     # 3. Generate audio
     audio_file, audio_duration, sub_maker = generate_audio(
@@ -1435,14 +1499,29 @@ def _run_pipeline(
             "failed to prepare narration audio",
         )
 
-    sm.state.update_task(task_id, state=const.TASK_STATE_PROCESSING, progress=30)
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=35,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="audio",
+    )
 
     if stop_at == "audio":
+        end_time = time.time()
+        completed_at_str = datetime.now().strftime("%H:%M:%S")
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
             progress=100,
             audio_file=audio_file,
+            start_time=start_time,
+            started_at=started_at_str,
+            end_time=end_time,
+            completed_at=completed_at_str,
+            duration=round(max(0.0, end_time - start_time), 1),
+            current_stage="complete",
         )
         return {"audio_file": audio_file, "audio_duration": audio_duration}
 
@@ -1452,15 +1531,30 @@ def _run_pipeline(
     )
 
     if stop_at == "subtitle":
+        end_time = time.time()
+        completed_at_str = datetime.now().strftime("%H:%M:%S")
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
             progress=100,
             subtitle_path=subtitle_path,
+            start_time=start_time,
+            started_at=started_at_str,
+            end_time=end_time,
+            completed_at=completed_at_str,
+            duration=round(max(0.0, end_time - start_time), 1),
+            current_stage="complete",
         )
         return {"subtitle_path": subtitle_path}
 
-    sm.state.update_task(task_id, state=const.TASK_STATE_PROCESSING, progress=40)
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=45,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="subtitle",
+    )
 
     # 5. Get video materials
     downloaded_videos = get_video_materials(
@@ -1478,20 +1572,44 @@ def _run_pipeline(
         )
 
     if stop_at == "materials":
+        end_time = time.time()
+        completed_at_str = datetime.now().strftime("%H:%M:%S")
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
             progress=100,
             materials=downloaded_videos,
+            start_time=start_time,
+            started_at=started_at_str,
+            end_time=end_time,
+            completed_at=completed_at_str,
+            duration=round(max(0.0, end_time - start_time), 1),
+            current_stage="complete",
         )
         return {"materials": downloaded_videos}
 
-    sm.state.update_task(task_id, state=const.TASK_STATE_PROCESSING, progress=50)
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=65,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="materials",
+    )
 
     # 仅完整视频生成流程才需要处理视频拼接模式；
     # 这样可以避免 /subtitle 和 /audio 这类请求访问不存在的字段。
     if type(params.video_concat_mode) is str:
         params.video_concat_mode = VideoConcatMode(params.video_concat_mode)
+
+    sm.state.update_task(
+        task_id,
+        state=const.TASK_STATE_PROCESSING,
+        progress=80,
+        start_time=start_time,
+        started_at=started_at_str,
+        current_stage="video",
+    )
 
     # 6. Generate final videos
     final_video_paths, combined_video_paths, generation_warnings = (
@@ -1532,6 +1650,10 @@ def _run_pipeline(
         )
     cross_post_state = const.CROSS_POST_STATE_PENDING if should_cross_post else None
 
+    end_time = time.time()
+    completed_at_str = datetime.now().strftime("%H:%M:%S")
+    duration = round(max(0.0, end_time - start_time), 1)
+
     kwargs = {
         "videos": final_video_paths,
         "combined_videos": combined_video_paths,
@@ -1546,10 +1668,30 @@ def _run_pipeline(
         "cross_post_error": None,
         "cross_post_owner": _cross_post_process_owner if should_cross_post else None,
         "warnings": generation_warnings or None,
+        "start_time": start_time,
+        "started_at": started_at_str,
+        "end_time": end_time,
+        "completed_at": completed_at_str,
+        "duration": duration,
+        "current_stage": "complete",
     }
     sm.state.update_task(
         task_id, state=const.TASK_STATE_COMPLETE, progress=100, **kwargs
     )
+
+    try:
+        from app.services import backlot_service
+        ingested = backlot_service.ingest_task_video(
+            task_id=task_id,
+            final_video_paths=final_video_paths,
+            params=params,
+            video_script=video_script,
+            audio_duration=audio_duration,
+        )
+        if ingested:
+            backlot_service.cleanup_task_cache(task_id=task_id, keep_final_video=True)
+    except Exception as e:
+        logger.warning(f"failed to ingest video into Backlot or cleanup cache: {e}")
 
     if should_cross_post:
         scheduling_error = _schedule_cross_post(

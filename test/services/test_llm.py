@@ -1032,6 +1032,7 @@ class TestLiteLLMProvider(unittest.TestCase):
 
     def test_openai_provider_still_uses_existing_path(self):
         config.app["llm_provider"] = "openai"
+        config.app["openai_auth_mode"] = "api_key"
         config.app["openai_api_key"] = ""
         config.app["openai_base_url"] = "https://api.openai.com/v1"
         config.app["openai_model_name"] = "gpt-4o-mini"
@@ -1041,6 +1042,40 @@ class TestLiteLLMProvider(unittest.TestCase):
         self.assertIn("Error:", result)
         self.assertIn("api_key is not set", result)
         self.assertNotIn("litellm", result.lower())
+
+    def test_openai_provider_with_codex_auth_mode(self):
+        config.app["llm_provider"] = "openai"
+        config.app["openai_auth_mode"] = "codex"
+        config.app["openai_api_key"] = ""
+        config.app["openai_base_url"] = ""
+        config.app["openai_model_name"] = ""
+
+        import unittest.mock
+        with unittest.mock.patch(
+            "app.services.llm._generate_codex_response",
+            return_value="mock codex script",
+        ) as mock_codex:
+            result = llm._generate_response("generate test script")
+            self.assertEqual(result, "mock codex script")
+            mock_codex.assert_called_once()
+
+    def test_format_prompt_for_codex_extracts_markdown_subject_and_script(self):
+        prompt = """# Role: Video Search Terms Generator
+
+## Goals:
+Generate 5 search terms for stock videos, depending on the subject of a video.
+
+## Context:
+### Video Subject
+Uykusuzluk ve Beyin
+
+### Video Script
+Uykusuz kalındığında beyin dalgaları yavaşlar ve dikkat dağılır.
+"""
+        formatted = llm._format_prompt_for_codex(prompt)
+        self.assertIn("Topic: Uykusuzluk ve Beyin", formatted)
+        self.assertIn("Script: Uykusuz kalındığında beyin dalgaları yavaşlar ve dikkat dağılır.", formatted)
+        self.assertIn("Generate exactly 5 English stock-video search terms", formatted)
 
     def _use_qwen_provider(self):
         config.app["llm_provider"] = "qwen"

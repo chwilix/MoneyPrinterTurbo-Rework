@@ -1292,5 +1292,39 @@ class TestMaterialResolutionTolerance(unittest.TestCase):
         self.assertFalse(vd.is_material_resolution_acceptable(320, 240))
 
 
+class TestDynamicSubtitleChunks(unittest.TestCase):
+    def test_split_words_into_dynamic_chunks_empty_and_small(self):
+        self.assertEqual(vd.split_words_into_dynamic_chunks([]), [])
+        self.assertEqual(vd.split_words_into_dynamic_chunks(["one"]), [["one"]])
+        self.assertEqual(
+            vd.split_words_into_dynamic_chunks(["one", "two"]),
+            [["one", "two"]],
+        )
+        self.assertEqual(
+            vd.split_words_into_dynamic_chunks(["one", "two", "three"]),
+            [["one", "two", "three"]],
+        )
+        self.assertEqual(
+            vd.split_words_into_dynamic_chunks(["a", "b", "c", "d"]),
+            [["a", "b", "c", "d"]],
+        )
+
+    def test_split_words_into_dynamic_chunks_various_lengths(self):
+        # Test lengths from 5 to 25 words: every chunk must be between 2 and 4 words
+        for total_words in range(5, 26):
+            words = [f"w{i}" for i in range(total_words)]
+            chunks = vd.split_words_into_dynamic_chunks(words)
+            # Reconstructed words must match original
+            flattened = [w for chunk in chunks for w in chunk]
+            self.assertEqual(flattened, words)
+            for chunk in chunks:
+                self.assertGreaterEqual(
+                    len(chunk), 2, f"Chunk too small for total={total_words}: {chunk}"
+                )
+                self.assertLessEqual(
+                    len(chunk), 4, f"Chunk too large for total={total_words}: {chunk}"
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

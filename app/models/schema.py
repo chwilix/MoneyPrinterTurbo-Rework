@@ -127,6 +127,8 @@ class VideoParams(BaseModel):
     text_fore_color: Optional[str] = "#FFFFFF"
     text_background_color: Union[bool, str] = False
     rounded_subtitle_background: bool = False
+    subtitle_style: Optional[str] = "standard"
+    highlight_color: Optional[str] = "#FFE500"
 
     font_size: int = 60
     stroke_color: Optional[str] = "#000000"
@@ -151,6 +153,8 @@ class SubtitleRequest(BaseModel):
     text_fore_color: Optional[str] = "#FFFFFF"
     text_background_color: Union[bool, str] = False
     rounded_subtitle_background: bool = False
+    subtitle_style: Optional[str] = "standard"
+    highlight_color: Optional[str] = "#FFE500"
     font_size: int = 60
     stroke_color: Optional[str] = "#000000"
     stroke_width: float = 1.5

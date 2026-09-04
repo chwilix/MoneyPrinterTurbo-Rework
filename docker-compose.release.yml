@@ -1,4 +1,6 @@
 x-common-volumes: &common-volumes
+  - ./app:/MoneyPrinterTurbo/app
+  - ./webui:/MoneyPrinterTurbo/webui
   - ./config.toml:/MoneyPrinterTurbo/config.toml
   - ./storage:/MoneyPrinterTurbo/storage
 

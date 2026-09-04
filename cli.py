@@ -40,6 +40,7 @@ _BATCH_TASK_MAX_COUNT = 100
 _CLI_VIDEO_SOURCES = (
     "pexels",
     "pixabay",
+    "pexels+pixabay",
     "coverr",
     "volcengine_seedance",
     "ofox",

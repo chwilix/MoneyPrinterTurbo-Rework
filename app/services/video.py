@@ -1,5 +1,6 @@
 import itertools
 import io
+import json
 import math
 import os
 import random
@@ -1050,6 +1051,40 @@ def subtitle_font_supports_text(font_path: str, text: str) -> bool:
     return _subtitle_font_supports_sample(font_path, sample)
 
 
+def split_words_into_dynamic_chunks(
+    items: list,
+    min_words: int = 2,
+    max_words: int = 4,
+    target_words: int = 3,
+) -> list:
+    """
+    Split a list of word items into compact dynamic chunks of 2 to 4 words.
+    Prevents giant multi-line text blocks on screen (CapCut / OpenMontage style).
+    """
+    if not items:
+        return []
+    n = len(items)
+    if n <= max_words:
+        return [list(items)]
+
+    chunks = []
+    i = 0
+    while i < n:
+        remaining = n - i
+        if remaining <= max_words:
+            chunks.append(list(items[i:]))
+            break
+
+        take = target_words
+        if remaining - take == 1:
+            take = 2 if remaining >= 4 else take
+
+        chunks.append(list(items[i : i + take]))
+        i += take
+
+    return chunks
+
+
 def generate_video(
     video_path: str,
     audio_path: str,
@@ -1257,6 +1292,252 @@ def generate_video(
             _clip = _clip.with_position(("center", "center"))
         return _clip
 
+    def create_karaoke_clips(subtitle_item):
+        phrase = str(subtitle_item[1]).strip()
+        if not phrase:
+            return []
+
+        seg_start = float(subtitle_item[0][0])
+        seg_end = float(subtitle_item[0][1])
+        if seg_end <= seg_start:
+            return []
+
+        words = phrase.split()
+        if not words:
+            return []
+
+        # 尝试从伴生 words.json 加载精确 Whisper 词时间轴
+        matched_timings = None
+        if subtitle_path:
+            words_file = f"{subtitle_path}.words.json"
+            if os.path.exists(words_file):
+                try:
+                    with open(words_file, "r", encoding="utf-8") as wf:
+                        loaded_words = json.load(wf)
+                    candidates = [
+                        w for w in loaded_words
+                        if (w.get("start", 0) >= seg_start - 0.3 and w.get("end", 0) <= seg_end + 0.3)
+                    ]
+                    if len(candidates) == len(words):
+                        matched_timings = [
+                            (max(seg_start, float(c["start"])), min(seg_end, float(c["end"])), words[i])
+                            for i, c in enumerate(candidates)
+                        ]
+                    elif len(candidates) > 0:
+                        c_start = max(seg_start, float(candidates[0].get("start", seg_start)))
+                        c_end = min(seg_end, float(candidates[-1].get("end", seg_end)))
+                        if c_end > c_start:
+                            seg_dur = c_end - c_start
+                            total_chars = sum(max(1, len(w)) for w in words)
+                            t_curr = c_start
+                            matched_timings = []
+                            for i, w in enumerate(words):
+                                if i == len(words) - 1:
+                                    w_end = c_end
+                                else:
+                                    w_dur = (max(1, len(w)) / total_chars) * seg_dur
+                                    w_end = min(c_end, t_curr + w_dur)
+                                matched_timings.append((t_curr, max(t_curr + 0.05, w_end), w))
+                                t_curr = w_end
+                except Exception as exc:
+                    logger.debug(f"failed to load whisper word timings: {exc}")
+
+        # 若无精确词时间轴或未对齐，则按字符长度按比例平滑分配时间
+        if not matched_timings:
+            seg_duration = seg_end - seg_start
+            total_chars = sum(max(1, len(w)) for w in words)
+            t_curr = seg_start
+            matched_timings = []
+            for i, w in enumerate(words):
+                if i == len(words) - 1:
+                    w_end = seg_end
+                else:
+                    w_dur = (max(1, len(w)) / total_chars) * seg_duration
+                    w_end = min(seg_end, t_curr + w_dur)
+                matched_timings.append((t_curr, max(t_curr + 0.05, w_end), w))
+                t_curr = w_end
+
+        font_size = int(params.font_size)
+        try:
+            font = ImageFont.truetype(font_path, font_size)
+        except Exception:
+            try:
+                font = ImageFont.load_default()
+            except Exception:
+                font = None
+
+        def measure_text(txt):
+            if font and hasattr(font, "getlength"):
+                return font.getlength(txt)
+            return font_size * 0.6 * len(txt)
+
+        space_w = measure_text(" ")
+        max_allowed_w = int(video_width * 0.88)
+        pad_x = int(font_size * 0.45)
+        pad_y = int(font_size * 0.32)
+        text_max_w = max(50, max_allowed_w - 2 * pad_x)
+
+        try:
+            ascent, descent = font.getmetrics()
+            line_h = ascent + descent
+        except Exception:
+            line_h = int(font_size * 1.15)
+        interline = int(font_size * 0.2)
+
+        fore_rgb = _hex_to_rgb(params.text_fore_color or "#FFFFFF")
+        highlight_color = getattr(params, "highlight_color", "#FFE500") or "#FFE500"
+        highlight_rgb = _hex_to_rgb(highlight_color)
+        stroke_color = _hex_to_rgb(params.stroke_color or "#000000")
+        stroke_width = max(1, int(round(float(params.stroke_width or 1.5))))
+
+        bg_color_hex = resolve_subtitle_background_color()
+        if bg_color_hex:
+            bg_rgb = _hex_to_rgb(bg_color_hex)
+            bg_alpha = 180
+        else:
+            bg_rgb = (18, 18, 18)
+            bg_alpha = 175
+
+        # Split into dynamic 2-4 word blocks (CapCut / OpenMontage style)
+        chunks = split_words_into_dynamic_chunks(
+            matched_timings, min_words=2, max_words=4, target_words=3
+        )
+        clips = []
+
+        for chunk_idx, chunk in enumerate(chunks):
+            if not chunk:
+                continue
+
+            chunk_start = chunk[0][0]
+            if chunk_idx == 0 and seg_start < chunk_start and (chunk_start - seg_start) < 0.4:
+                chunk_start = seg_start
+
+            if chunk_idx + 1 < len(chunks):
+                next_chunk_start = chunks[chunk_idx + 1][0][0]
+                chunk_end = max(
+                    chunk_start + 0.05,
+                    min(next_chunk_start, chunk[-1][1] + 0.25),
+                )
+            else:
+                chunk_end = max(chunk_start + 0.05, seg_end)
+
+            if chunk_end <= chunk_start:
+                continue
+
+            # Calculate lines for this 2-4 word chunk
+            chunk_lines = []
+            curr_line = []
+            curr_w = 0
+            for local_idx, (w_start, w_end, w_text) in enumerate(chunk):
+                w_w = measure_text(w_text)
+                needed = w_w if not curr_line else (curr_w + space_w + w_w)
+                if curr_line and needed > text_max_w:
+                    chunk_lines.append(curr_line)
+                    curr_line = [(local_idx, w_text, w_w)]
+                    curr_w = w_w
+                else:
+                    curr_line.append((local_idx, w_text, w_w))
+                    curr_w = needed
+            if curr_line:
+                chunk_lines.append(curr_line)
+
+            total_text_h = len(chunk_lines) * line_h + (len(chunk_lines) - 1) * interline
+            max_line_w = max(
+                sum(item[2] for item in line) + (len(line) - 1) * space_w
+                for line in chunk_lines
+            )
+
+            box_w = max(10, min(max_allowed_w, int(max_line_w + 2 * pad_x)))
+            box_h = max(10, int(total_text_h + 2 * pad_y))
+            radius = max(8, int(font_size * 0.35))
+
+            if params.subtitle_position == "bottom":
+                pos = ("center", video_height * 0.88 - box_h)
+            elif params.subtitle_position == "top":
+                pos = ("center", video_height * 0.08)
+            elif params.subtitle_position == "custom":
+                custom_y = (video_height - box_h) * (params.custom_position / 100)
+                custom_y = max(10, min(custom_y, video_height - box_h - 10))
+                pos = ("center", custom_y)
+            else:
+                pos = ("center", "center")
+
+            # If there is a noticeable gap before the first word, render the chunk unhighlighted
+            first_word_start = chunk[0][0]
+            if chunk_start < first_word_start - 0.05:
+                img_pre = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+                draw_pre = ImageDraw.Draw(img_pre)
+                draw_pre.rounded_rectangle(
+                    [0, 0, box_w - 1, box_h - 1],
+                    radius=radius,
+                    fill=(bg_rgb[0], bg_rgb[1], bg_rgb[2], bg_alpha),
+                )
+                for line_idx, line in enumerate(chunk_lines):
+                    line_w = sum(item[2] for item in line) + (len(line) - 1) * space_w
+                    line_x = (box_w - line_w) / 2
+                    line_y = pad_y + line_idx * (line_h + interline)
+                    cur_x = line_x
+                    for (w_idx, w_text, w_w) in line:
+                        draw_pre.text(
+                            (cur_x, line_y),
+                            w_text,
+                            font=font,
+                            fill=fore_rgb,
+                            stroke_width=stroke_width,
+                            stroke_fill=stroke_color,
+                        )
+                        cur_x += w_w + space_w
+                pre_clip = ImageClip(np.array(img_pre), transparent=True)
+                pre_clip = pre_clip.with_start(chunk_start).with_end(first_word_start).with_duration(first_word_start - chunk_start)
+                pre_clip = pre_clip.with_position(pos)
+                clips.append(pre_clip)
+
+            # Word-level highlight clips within this chunk
+            n_chunk_words = len(chunk)
+            for local_active_idx in range(n_chunk_words):
+                w_start = chunk[local_active_idx][0]
+                if local_active_idx + 1 < n_chunk_words:
+                    w_end = chunk[local_active_idx + 1][0]
+                else:
+                    w_end = chunk_end
+
+                if w_end <= w_start:
+                    continue
+
+                img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+                draw = ImageDraw.Draw(img)
+                draw.rounded_rectangle(
+                    [0, 0, box_w - 1, box_h - 1],
+                    radius=radius,
+                    fill=(bg_rgb[0], bg_rgb[1], bg_rgb[2], bg_alpha),
+                )
+
+                for line_idx, line in enumerate(chunk_lines):
+                    line_w = sum(item[2] for item in line) + (len(line) - 1) * space_w
+                    line_x = (box_w - line_w) / 2
+                    line_y = pad_y + line_idx * (line_h + interline)
+
+                    cur_x = line_x
+                    for (w_idx, w_text, w_w) in line:
+                        is_active = (w_idx == local_active_idx)
+                        fill = highlight_rgb if is_active else fore_rgb
+                        draw.text(
+                            (cur_x, line_y),
+                            w_text,
+                            font=font,
+                            fill=fill,
+                            stroke_width=stroke_width,
+                            stroke_fill=stroke_color,
+                        )
+                        cur_x += w_w + space_w
+
+                w_clip = ImageClip(np.array(img), transparent=True)
+                w_clip = w_clip.with_start(w_start).with_end(w_end).with_duration(w_end - w_start)
+                w_clip = w_clip.with_position(pos)
+                clips.append(w_clip)
+
+        return clips
+
     # MoviePy 的 CompositeAudioClip.close() 不会关闭子 AudioFileClip。这里用
     # ExitStack 显式持有所有原始文件 reader，确保成功、字幕异常、混音失败和
     # 视频写入失败等路径都能释放 FFmpeg 子进程，尤其避免 Windows 文件被占用。
@@ -1287,8 +1568,16 @@ def generate_video(
             )
             text_clips = []
             for item in sub.subtitles:
-                clip = create_text_clip(subtitle_item=item)
-                text_clips.append(clip)
+                if getattr(params, "subtitle_style", "standard") == "karaoke":
+                    clips = create_karaoke_clips(subtitle_item=item)
+                    if clips:
+                        text_clips.extend(clips)
+                    else:
+                        clip = create_text_clip(subtitle_item=item)
+                        text_clips.append(clip)
+                else:
+                    clip = create_text_clip(subtitle_item=item)
+                    text_clips.append(clip)
             video_clip = CompositeVideoClip([video_clip, *text_clips])
             clip_stack.callback(video_clip.close)
 

@@ -1470,6 +1470,42 @@ class TestElevenLabsVoice(unittest.TestCase):
             f"({expected_end_100ns} units = {audio_duration_seconds}s)",
         )
 
+    def test_populate_legacy_submaker_with_audio_segment_vad_alignment(self):
+        """VAD alignment accurately skips pause between sentences."""
+        import io
+        import numpy as np
+        from pydub import AudioSegment
+        from edge_tts import SubMaker
+
+        # Create 2 seconds total: 0-0.8s tone, 0.8-1.2s silence, 1.2-2.0s tone
+        t = np.linspace(0, 2, 48000)
+        sig = np.sin(2 * np.pi * 440 * t) * 10000
+        sig[int(24000 * 0.8):int(24000 * 1.2)] = 0
+        raw_bytes = sig.astype(np.int16).tobytes()
+
+        seg = AudioSegment.from_file(
+            io.BytesIO(raw_bytes),
+            format="raw",
+            frame_rate=24000,
+            channels=1,
+            sample_width=2,
+        )
+
+        sub_maker = SubMaker()
+        text = "First sentence. Second sentence."
+        result = vs.populate_legacy_submaker_with_full_text(
+            sub_maker=sub_maker,
+            text=text,
+            audio_duration_seconds=2.0,
+            audio_segment=seg,
+        )
+
+        self.assertEqual(len(result.subs), 2)
+        self.assertEqual(len(result.offset), 2)
+        # Sentence 2 must start after the silence interval (around 1.2s = 12,000,000 in 100ns)
+        s2_start_100ns = result.offset[1][0]
+        self.assertGreaterEqual(s2_start_100ns, 11_000_000)
+
 
 if __name__ == "__main__":
     # python -m unittest test.services.test_voice.TestVoiceService.test_azure_tts_v1

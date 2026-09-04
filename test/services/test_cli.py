@@ -184,6 +184,13 @@ class TestCli(unittest.TestCase):
         params = cli.build_video_params(args)
         self.assertEqual(params.video_source, "coverr")
 
+    def test_pexels_pixabay_video_source_accepted(self):
+        args = cli.parse_args(
+            ["--video-subject", "test", "--video-source", "pexels+pixabay"]
+        )
+        params = cli.build_video_params(args)
+        self.assertEqual(params.video_source, "pexels+pixabay")
+
     def test_seedance_video_source_requires_explicit_charge_confirmation(self):
         with self.assertRaises(SystemExit) as raised:
             cli.parse_args(

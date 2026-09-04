@@ -95,7 +95,7 @@ def storage_dir(sub_dir: str = "", create: bool = False):
     if sub_dir:
         d = os.path.join(d, sub_dir)
     if create and not os.path.exists(d):
-        os.makedirs(d)
+        os.makedirs(d, exist_ok=True)
 
     return d
 
@@ -108,11 +108,11 @@ def resource_dir(sub_dir: str = ""):
 
 
 def task_dir(sub_dir: str = ""):
-    d = os.path.join(storage_dir(), "tasks")
+    d = os.path.join(storage_dir(create=True), "tasks")
     if sub_dir:
         d = os.path.join(d, sub_dir)
     if not os.path.exists(d):
-        os.makedirs(d)
+        os.makedirs(d, exist_ok=True)
     return d
 
 
@@ -121,7 +121,7 @@ def font_dir(sub_dir: str = ""):
     if sub_dir:
         d = os.path.join(d, sub_dir)
     if not os.path.exists(d):
-        os.makedirs(d)
+        os.makedirs(d, exist_ok=True)
     return d
 
 
@@ -130,7 +130,7 @@ def song_dir(sub_dir: str = ""):
     if sub_dir:
         d = os.path.join(d, sub_dir)
     if not os.path.exists(d):
-        os.makedirs(d)
+        os.makedirs(d, exist_ok=True)
     return d
 
 
@@ -139,7 +139,7 @@ def public_dir(sub_dir: str = ""):
     if sub_dir:
         d = os.path.join(d, sub_dir)
     if not os.path.exists(d):
-        os.makedirs(d)
+        os.makedirs(d, exist_ok=True)
     return d
 
 

@@ -1,6 +1,11 @@
+import glob
 import json
 import logging
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from time import perf_counter
 from typing import List
 
@@ -139,6 +144,235 @@ def _extract_qwen_generation_text(response) -> str:
     return _normalize_text_response(text, "qwen")
 
 
+def _find_codex_executable() -> str | None:
+    """Find the path to the codex executable on the system."""
+    exe = shutil.which("codex") or shutil.which("codex.exe")
+    if exe and os.path.exists(exe):
+        return exe
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        matches = glob.glob(
+            os.path.join(local_app_data, "OpenAI", "Codex", "bin", "*", "codex.exe")
+        )
+        if matches:
+            return matches[-1]
+    user_profile = os.environ.get("USERPROFILE")
+    if user_profile:
+        matches = glob.glob(
+            os.path.join(
+                user_profile,
+                "AppData",
+                "Local",
+                "OpenAI",
+                "Codex",
+                "bin",
+                "*",
+                "codex.exe",
+            )
+        )
+        if matches:
+            return matches[-1]
+    return None
+
+
+def check_codex_auth() -> dict:
+    """Check if Codex CLI is available and if ChatGPT Plus/Pro session is logged in."""
+    codex_exe = _find_codex_executable()
+    if codex_exe:
+        user_home = os.path.expanduser("~")
+        auth_file = os.path.join(user_home, ".codex", "auth.json")
+        logged_in = False
+        if os.path.exists(auth_file):
+            try:
+                with open(auth_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                tokens = data.get("tokens") or {}
+                if tokens.get("access_token") or data.get("OPENAI_API_KEY"):
+                    logged_in = True
+            except Exception:
+                pass
+
+        return {
+            "installed": True,
+            "logged_in": logged_in,
+            "executable": codex_exe,
+            "message": "Logged in using ChatGPT" if logged_in else "Not logged in",
+        }
+
+    # If running inside Docker (Linux container), check Codex bridge on host
+    import urllib.request
+    for bridge_url in ("http://host.docker.internal:8765", "http://127.0.0.1:8765"):
+        try:
+            req = urllib.request.Request(
+                f"{bridge_url}/status", headers={"User-Agent": "MoneyPrinterTurbo"}
+            )
+            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                if resp.status == 200:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    data["bridge"] = bridge_url
+                    return data
+        except Exception:
+            pass
+
+    return {
+        "installed": False,
+        "logged_in": False,
+        "executable": "",
+        "message": "Codex CLI not found. (Docker kullaniyorsaniz Windows'ta codex_bridge.bat calistirin)",
+    }
+
+
+def _format_prompt_for_codex(prompt: str) -> str:
+    """Format prompts for OpenAI Codex CLI to ensure direct, non-conversational task execution."""
+    if "# Role: Video Script Generator" in prompt:
+        subject_match = re.search(r"video subject:\s*([^\r\n]+)", prompt, re.IGNORECASE)
+        subject = subject_match.group(1).strip() if subject_match else ""
+        lang_match = re.search(r"language:\s*([^\r\n]+)", prompt, re.IGNORECASE)
+        lang = lang_match.group(1).strip() if lang_match else "Türkçe"
+        para_match = re.search(r"number of paragraphs:\s*(\d+)", prompt, re.IGNORECASE)
+        paras = para_match.group(1).strip() if para_match else "1"
+
+        return (
+            f"Konu: {subject}\n"
+            f"Dil: {lang}\n"
+            f"Görev: Bu konu hakkında {paras} paragraflık seslendirme metni (video senaryosu) yaz.\n"
+            "Kurallar:\n"
+            "- Sadece doğrudan seslendirilecek Türkçe senaryo metnini yaz.\n"
+            "- Asla selamlama, 'Got it', 'Understood', soru sorma veya açıklama yazma.\n"
+            "- Başlık veya markdown kullanma, doğrudan ham senaryoyu yaz."
+        )
+    elif "# Role: Video Search Terms Generator" in prompt:
+        subject_match = re.search(r"###\s*Video\s*Subject\s*\n+([^\r\n#]+)", prompt, re.IGNORECASE)
+        if not subject_match:
+            subject_match = re.search(r"video\s*subject:\s*([^\r\n]+)", prompt, re.IGNORECASE)
+        subject = subject_match.group(1).strip() if subject_match else ""
+
+        script_match = re.search(r"###\s*Video\s*Script\s*\n+([^#]+)", prompt, re.IGNORECASE)
+        if not script_match:
+            script_match = re.search(r"video\s*script:\s*([^\r\n]+)", prompt, re.IGNORECASE)
+        script = script_match.group(1).strip() if script_match else ""
+
+        amount_match = re.search(r"Generate\s+(\d+)\s+(?:chronological\s+)?(?:stock-video\s+)?search\s+terms", prompt, re.IGNORECASE)
+        if not amount_match:
+            amount_match = re.search(r"number of terms:\s*(\d+)", prompt, re.IGNORECASE)
+        amount = amount_match.group(1).strip() if amount_match else "5"
+
+        context_parts = []
+        if subject:
+            context_parts.append(f"Topic: {subject}")
+        if script:
+            context_parts.append(f"Script: {script}")
+        context_str = "\n".join(context_parts)
+
+        return (
+            f"{context_str}\n\n"
+            f"Generate exactly {amount} English stock-video search terms that visually illustrate this video topic and script.\n"
+            "CRITICAL RULES FOR STOCK FOOTAGE SEARCH TERMS:\n"
+            "1. ONLY use concrete, filmable visual scenes, people, actions, or physical objects that a real camera can record (e.g. 'thoughtful person looking away', 'detective examining photos on wall', 'crowd staring at smartphones', 'mysterious person in shadow', 'glowing brain neural network', 'newspaper headlines', 'finger pressing subscribe button').\n"
+            "2. NEVER use abstract concepts, metaphors, or academic theory words (e.g. NEVER use 'pattern recognition', 'fact checking', 'conspiracy theory', 'cognitive bias', 'control loss', 'critical thinking', 'belief system'). Stock video databases (Pexels, Pixabay) only index physical objects and actions, and return completely wrong videos (like car mechanics, blood tests, or office whiteboards) for abstract words.\n"
+            "3. Each term must be 2-4 simple, descriptive English words.\n"
+            "4. Output ONLY a raw JSON array of strings, for example: [\"term1\", \"term2\", \"term3\"].\n"
+            "5. Do NOT write conversational chatter, do NOT include markdown formatting or explanation."
+        )
+    return prompt
+
+
+def _generate_codex_response(prompt: str, model_name: str = "") -> str:
+    """Execute non-interactive prompt via OpenAI Codex CLI using ChatGPT Plus/Pro OAuth session."""
+    codex_prompt = _format_prompt_for_codex(prompt)
+
+    codex_exe = _find_codex_executable()
+    if not codex_exe:
+        # Check bridge on host (for Docker containers)
+        import urllib.request
+
+        for bridge_url in ("http://host.docker.internal:8765", "http://127.0.0.1:8765"):
+            try:
+                payload = json.dumps(
+                    {"prompt": codex_prompt, "model_name": model_name}
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    f"{bridge_url}/exec",
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    if data.get("success"):
+                        return _normalize_text_response(data["text"], "openai")
+                    else:
+                        raise RuntimeError(data.get("error", "Unknown bridge error"))
+            except Exception as e:
+                if "refused" not in str(e).lower() and "timed out" not in str(e).lower():
+                    raise
+
+        raise ValueError(
+            "OpenAI Codex CLI bulunamadı. MoneyPrinterTurbo'yu Docker içinde kullanıyorsanız, Windows üzerinde 'codex_bridge.bat' dosyasını çalıştırarak ChatGPT Plus köprüsünü başlatın."
+        )
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as tmp:
+        out_file = tmp.name
+
+    try:
+        cmd = [
+            codex_exe,
+            "exec",
+            "--ephemeral",
+            "--skip-git-repo-check",
+            "-s",
+            "read-only",
+            "-o",
+            out_file,
+            "-",
+        ]
+        # Only pass custom model if explicitly specified and not placeholder
+        if (
+            model_name
+            and model_name.strip()
+            and model_name.strip() not in ("default", "gpt-5.5")
+        ):
+            cmd.extend(["-m", model_name.strip()])
+
+        proc = subprocess.run(
+            cmd,
+            input=codex_prompt,
+            text=True,
+            capture_output=True,
+            timeout=120,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode != 0:
+            err_text = (proc.stderr or proc.stdout).strip()
+            if (
+                "login" in err_text.lower()
+                or "auth" in err_text.lower()
+                or "unauthorized" in err_text.lower()
+            ):
+                raise ValueError(
+                    f"OpenAI Codex oturumu bulunamadı veya süresi doldu. Lütfen terminalde 'codex login --device-auth' çalıştırarak ChatGPT hesabınızla oturum açın (https://auth.openai.com/codex/device). Detay: {err_text}"
+                )
+            raise RuntimeError(
+                f"OpenAI Codex yürütme hatası (kod {proc.returncode}): {err_text}"
+            )
+
+        if os.path.exists(out_file):
+            with open(out_file, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            if content.strip():
+                return _normalize_text_response(content, "openai")
+
+        if proc.stdout.strip():
+            return _normalize_text_response(proc.stdout, "openai")
+        raise ValueError("OpenAI Codex boş yanıt döndürdü.")
+    finally:
+        if os.path.exists(out_file):
+            try:
+                os.remove(out_file)
+            except OSError:
+                pass
+
+
 def _generate_response(prompt: str, app_config=None) -> str:
     try:
         # WebUI 在视频生成期间允许用户准备下一条文案。调用方可以传入提交瞬间
@@ -194,6 +428,15 @@ def _generate_response(prompt: str, app_config=None) -> str:
             )
             for field in provider.extra_fields
         }
+
+        openai_auth_mode = str(
+            runtime_app_config.get("openai_auth_mode", "api_key")
+        ).lower()
+        if (llm_provider == "openai" and openai_auth_mode == "codex") or llm_provider in (
+            "codex",
+            "openai_codex",
+        ):
+            return _generate_codex_response(prompt, model_name=model_name)
 
         if provider.requires_api_key and not api_key:
             raise ValueError(
@@ -276,11 +519,44 @@ def _generate_response(prompt: str, app_config=None) -> str:
                     api_key=api_key,
                     http_options=http_options,
                 ) as client:
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=generation_config,
-                    )
+                    models_to_try = [model_name]
+                    for candidate in ("gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"):
+                        if candidate not in models_to_try:
+                            models_to_try.append(candidate)
+
+                    response = None
+                    last_err = None
+                    for candidate_model in models_to_try:
+                        try:
+                            response = client.models.generate_content(
+                                model=candidate_model,
+                                contents=prompt,
+                                config=generation_config,
+                            )
+                            if candidate_model != model_name:
+                                logger.info(
+                                    f"gemini successfully generated content with fallback model '{candidate_model}'"
+                                )
+                            break
+                        except Exception as model_err:
+                            err_text = str(model_err)
+                            if (
+                                "503" in err_text
+                                or "UNAVAILABLE" in err_text
+                                or "high demand" in err_text
+                                or "429" in err_text
+                                or "RESOURCE_EXHAUSTED" in err_text
+                            ):
+                                logger.warning(
+                                    f"gemini model '{candidate_model}' unavailable: {model_err}. Trying fallback candidate..."
+                                )
+                                last_err = model_err
+                                continue
+                            raise
+                    if response is None:
+                        if last_err:
+                            raise last_err
+                        raise RuntimeError(f"gemini failed to generate response for {model_name}")
                 generated_text = response.text
             except (AttributeError, IndexError, ValueError) as e:
                 logger.warning(f"gemini returned invalid response content: {str(e)}")
@@ -638,11 +914,12 @@ def generate_terms(
 {goal}
 
 ## Constrains:
-1. the search terms are to be returned as a json-array of strings.
-2. each search term should consist of 1-3 words, always add the main subject of the video.
-3. you must only return the json-array of strings. you must not return anything else. you must not return the script.
-4. the search terms must be related to the subject of the video.
-5. reply with english search terms only.
+1. The search terms are to be returned as a json-array of strings.
+2. CRITICAL: Each search term must describe a CONCRETE, FILMABLE visual scene, person, action, or physical object that a real camera can record (e.g. 'thoughtful person looking away', 'detective examining photos on wall', 'crowd staring at smartphones', 'mysterious person in shadow', 'glowing brain neural network', 'newspaper headlines').
+3. NEVER use abstract, academic, or conceptual terms like 'pattern recognition', 'fact checking', 'conspiracy theory', 'cognitive bias', 'control loss', 'critical thinking', 'belief system'. Stock video databases (Pexels, Pixabay) only index physical objects and actions, and return completely wrong videos (such as car mechanics, blood tests, or office whiteboards) for abstract words.
+4. Each search term should consist of 2-4 simple, descriptive English words.
+5. You must only return the json-array of strings. You must not return anything else. You must not return the script.
+6. Reply with english search terms only.
 {ordering_rule}
 
 ## Output Example:

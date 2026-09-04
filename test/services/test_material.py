@@ -1069,6 +1069,50 @@ class TestCoverrProvider(unittest.TestCase):
         self.assertEqual(result, ["/tmp/coverr-saved.mp4"])
 
 
+class TestCombinedPexelsPixabayProvider(unittest.TestCase):
+    def test_download_videos_combines_pexels_and_pixabay(self):
+        config.app.pop("tls_verify", None)
+        config.app.pop("material_directory", None)
+        config.proxy.clear()
+
+        item_pexels = material.MaterialInfo()
+        item_pexels.provider = "pexels"
+        item_pexels.url = "https://pexels.com/video1.mp4"
+        item_pexels.duration = 5
+
+        item_pixabay = material.MaterialInfo()
+        item_pixabay.provider = "pixabay"
+        item_pixabay.url = "https://pixabay.com/video2.mp4"
+        item_pixabay.duration = 5
+
+        with patch(
+            "app.services.material.search_videos_pexels",
+            return_value=[item_pexels],
+        ) as search_pex, patch(
+            "app.services.material.search_videos_pixabay",
+            return_value=[item_pixabay],
+        ) as search_pix, patch(
+            "app.services.material.save_video",
+            side_effect=["/tmp/pex-1.mp4", "/tmp/pix-2.mp4"],
+        ) as save, patch(
+            "app.services.material.material_cache.load_material_search_cache",
+            return_value=None,
+        ), patch(
+            "app.services.material.material_cache.save_material_search_cache",
+        ):
+            result = material.download_videos(
+                task_id="t-combined",
+                search_terms=["ocean"],
+                source="pexels+pixabay",
+                audio_duration=10,
+                max_clip_duration=5,
+            )
+
+        self.assertEqual(search_pex.call_count, 1)
+        self.assertEqual(search_pix.call_count, 1)
+        self.assertEqual(result, ["/tmp/pex-1.mp4", "/tmp/pix-2.mp4"])
+
+
 class TestWaveSpeedProvider(unittest.TestCase):
     """
     WaveSpeed AI 文生视频素材源。与其它素材源测试一致,全部用 unittest.mock
@@ -1654,6 +1698,54 @@ class TestWaveSpeedProvider(unittest.TestCase):
 
         self.assertEqual(generate.call_count, 2)
         self.assertEqual(result, ["/tmp/wavespeed-2.mp4"])
+
+    def test_download_videos_pexels_pixabay_round_robin(self):
+        """pexels+pixabay 模式下必须按 round-robin 交替下载两个源的素材。"""
+        pex_item1 = material.MaterialInfo()
+        pex_item1.provider = "pexels"
+        pex_item1.url = "https://example.com/pex1.mp4"
+        pex_item1.duration = 10
+
+        pex_item2 = material.MaterialInfo()
+        pex_item2.provider = "pexels"
+        pex_item2.url = "https://example.com/pex2.mp4"
+        pex_item2.duration = 10
+
+        pix_item1 = material.MaterialInfo()
+        pix_item1.provider = "pixabay"
+        pix_item1.url = "https://example.com/pix1.mp4"
+        pix_item1.duration = 10
+
+        downloaded_providers = []
+
+        def fake_save_video(video_url, save_dir):
+            if "pex" in video_url:
+                downloaded_providers.append("pexels")
+            else:
+                downloaded_providers.append("pixabay")
+            return f"/tmp/{video_url.split('/')[-1]}"
+
+        with (
+            patch(
+                "app.services.material._search_videos_with_cache",
+                side_effect=[[pex_item1, pex_item2], [pix_item1]],
+            ),
+            patch(
+                "app.services.material.save_video",
+                side_effect=fake_save_video,
+            ),
+        ):
+            result = material.download_videos(
+                task_id="test-dual-source",
+                search_terms=["nature"],
+                source="pexels+pixabay",
+                audio_duration=25,
+                max_clip_duration=5,
+            )
+
+        # 预期第一个是 pexels，第二个是 pixabay，第三个是 pexels
+        self.assertEqual(downloaded_providers, ["pexels", "pixabay", "pexels"])
+        self.assertEqual(len(result), 3)
 
 
 if __name__ == "__main__":

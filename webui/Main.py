@@ -108,7 +108,7 @@ LOOMLOOM_MAX_POLL_FAILURES = 5
 # 火山引擎排列；其余服务随后展示。这样用户在两个入口看到的顺序一致，同时
 # 不改变 config.toml、历史任务和 API 请求中的字段语义，旧用户无需迁移配置。
 VIDEO_SOURCE_GROUPS = {
-    "stock_video": ("pexels", "pixabay", "coverr"),
+    "stock_video": ("pexels", "pixabay", "pexels+pixabay", "coverr"),
     "ai_video": (
         "metaso_minimax",
         "loomloom",
@@ -130,6 +130,8 @@ UPLOAD_POST_MANAGE_USERS_URL = "https://app.upload-post.com/manage-users"
 DEFAULT_VIDEO_CODEC_OPTION = "__default__"
 DEFAULT_SUBTITLE_SETTINGS = {
     "subtitle_enabled": True,
+    "subtitle_style": "karaoke",
+    "highlight_color": "#FFE500",
     "font_name": "MicrosoftYaHeiBold.ttc",
     "subtitle_position": "bottom",
     "custom_position": 70.0,
@@ -781,7 +783,11 @@ def _task_state_filter_key(task):
 
 
 def _scan_history_tasks(limit=30):
-    tasks_root = utils.task_dir()
+    try:
+        tasks_root = utils.task_dir()
+    except Exception as e:
+        logger.warning(f"failed to access task directory: {e}")
+        return []
     if not os.path.isdir(tasks_root):
         return []
 
@@ -1401,6 +1407,8 @@ def _apply_restored_params(params):
     st.session_state["rounded_subtitle_background_checkbox"] = bool(
         params.get("rounded_subtitle_background", False) and background_enabled
     )
+    _set_stable_widget_value("subtitle_style_select", params.get("subtitle_style", "standard"))
+    st.session_state["highlight_color_picker"] = params.get("highlight_color", "#FFE500")
 
     st.session_state.pop("local_video_materials_uploader", None)
     # 历史任务只保存素材路径，不能保证这些文件在当前环境仍然存在。
@@ -1546,6 +1554,13 @@ def _render_top_bar():
             width="stretch",
         ):
             _render_task_manager_entry()
+
+            st.link_button(
+                "🎬 Backlot",
+                url="http://127.0.0.1:8080/backlot/",
+                icon=":material/movie:",
+                help="Backlot Video Kütüphanesini Aç",
+            )
 
             st.button(
                 tr("Settings"),
@@ -1741,8 +1756,242 @@ def render_onboarding_tour():
         tour.start()
 
 
-def _render_generation_logs(task_id):
-    """渲染后台任务日志快照，不从工作线程访问 Streamlit 会话状态。"""
+def _format_duration_display(seconds: float | int | None) -> str:
+    """Format duration in seconds to human-readable string (e.g. '1 dk 34 sn' or '45 sn')."""
+    if seconds is None or seconds < 0:
+        return "0 sn" if str(st.session_state.get("locale", "")).lower().startswith("tr") else "0s"
+    seconds = int(round(seconds))
+    mins, secs = divmod(seconds, 60)
+    hours, mins = divmod(mins, 60)
+    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    sec_unit = "sn" if is_tr else "s"
+    min_unit = "dk" if is_tr else "m"
+    hour_unit = "sa" if is_tr else "h"
+    if hours > 0:
+        return f"{hours} {hour_unit} {mins} {min_unit} {secs} {sec_unit}"
+    if mins > 0:
+        return f"{mins} {min_unit} {secs} {sec_unit}"
+    return f"{secs} {sec_unit}"
+
+
+def _get_task_timing_info(task_id, task, state):
+    """Retrieve or compute start time, end time, and elapsed duration."""
+    now_ts = time.time()
+    task_data = task or {}
+    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+
+    started_at_str = task_data.get("started_at")
+    start_ts = task_data.get("start_time")
+
+    session_start_ts = st.session_state.get(f"task_start_ts_{task_id}")
+    session_start_str = st.session_state.get(f"task_start_str_{task_id}")
+
+    if not started_at_str and session_start_str:
+        started_at_str = session_start_str
+    elif not started_at_str and start_ts:
+        started_at_str = datetime.fromtimestamp(start_ts).strftime("%H:%M:%S")
+    elif not started_at_str:
+        started_at_str = datetime.now().strftime("%H:%M:%S")
+        st.session_state[f"task_start_str_{task_id}"] = started_at_str
+
+    if not start_ts and session_start_ts:
+        start_ts = session_start_ts
+    elif not start_ts:
+        start_ts = now_ts
+        st.session_state[f"task_start_ts_{task_id}"] = start_ts
+
+    completed_at_str = task_data.get("completed_at")
+    duration = task_data.get("duration")
+
+    if state in (const.TASK_STATE_COMPLETE, const.TASK_STATE_FAILED):
+        if not completed_at_str:
+            completed_at_str = datetime.now().strftime("%H:%M:%S")
+        if duration is None and start_ts:
+            duration = max(0.0, now_ts - start_ts)
+        duration_str = _format_duration_display(duration)
+    else:
+        completed_at_str = "İşlemde ⏳" if is_tr else "In Progress ⏳"
+        elapsed = max(0.0, now_ts - start_ts)
+        duration_str = _format_duration_display(elapsed)
+
+    return started_at_str, completed_at_str, duration_str
+
+
+def _render_modern_task_dashboard(task_id, task, state, progress):
+    """Render modern metrics bar, live status headline, and 7-stage visual pipeline stepper."""
+    started_at_str, completed_at_str, duration_str = _get_task_timing_info(task_id, task, state)
+    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+
+    current_stage = (task or {}).get("current_stage", "")
+    if state == const.TASK_STATE_COMPLETE:
+        current_stage = "complete"
+    elif state == const.TASK_STATE_FAILED:
+        current_stage = "failed"
+    elif not current_stage:
+        if progress < 15:
+            current_stage = "script"
+        elif progress < 25:
+            current_stage = "terms"
+        elif progress < 35:
+            current_stage = "audio"
+        elif progress < 45:
+            current_stage = "subtitle"
+        elif progress < 65:
+            current_stage = "materials"
+        elif progress < 85:
+            current_stage = "video"
+        else:
+            current_stage = "backlot"
+
+    if is_tr:
+        labels = {
+            "start": "⏱️ Başlangıç",
+            "end": "🏁 Bitiş",
+            "duration": "⌛ Geçen Süre" if state == const.TASK_STATE_PROCESSING else "⌛ Toplam Süre",
+            "steps": [
+                ("script", "📝 Senaryo", 15),
+                ("terms", "🔍 Arama Terimleri", 25),
+                ("audio", "🎙️ Seslendirme", 35),
+                ("subtitle", "💬 Altyazı Eşleme", 45),
+                ("materials", "🎬 Stok Videolar", 65),
+                ("video", "⚡ Montaj & Render", 85),
+                ("backlot", "💾 Backlot & Arşiv", 100),
+            ],
+            "messages": {
+                "preflight": "⚙️ Video oluşturma parametreleri hazırlanıyor...",
+                "script": "📝 Video konusu analiz ediliyor ve senaryo yazılıyor...",
+                "terms": "🔍 Konuyla uyumlu somut görsel stok sahneler belirleniyor...",
+                "audio": "🎙️ Yapay zeka seslendirmesi (TTS) üretiliyor...",
+                "subtitle": "💬 Kelime bazlı altyazılar ses ile senkronize ediliyor...",
+                "materials": "🎬 Pexels & Pixabay'dan HD stok videolar indiriliyor...",
+                "video": "⚡ Video montajlanıyor, efektler ve altyazı giydiriliyor...",
+                "backlot": "💾 Video Backlot Studio'ya kaydediliyor ve cache temizleniyor...",
+                "complete": "✅ Video başarıyla oluşturuldu ve Backlot Studio'ya aktarıldı!",
+                "failed": "❌ Video oluşturma sırasında bir hata oluştu.",
+            },
+            "status_badges": {
+                "done": "Tamamlandı",
+                "active": "İşleniyor...",
+                "pending": "Bekliyor",
+                "failed": "Başarısız",
+                "skipped": "İptal",
+            },
+        }
+    else:
+        labels = {
+            "start": "⏱️ Start Time",
+            "end": "🏁 End Time",
+            "duration": "⌛ Elapsed Time" if state == const.TASK_STATE_PROCESSING else "⌛ Total Duration",
+            "steps": [
+                ("script", "📝 Script", 15),
+                ("terms", "🔍 Video Terms", 25),
+                ("audio", "🎙️ Voiceover", 35),
+                ("subtitle", "💬 Subtitles", 45),
+                ("materials", "🎬 Footage", 65),
+                ("video", "⚡ Render", 85),
+                ("backlot", "💾 Backlot Save", 100),
+            ],
+            "messages": {
+                "preflight": "⚙️ Preparing video generation parameters...",
+                "script": "📝 Analyzing video topic and writing script...",
+                "terms": "🔍 Selecting concrete visual stock footage scenes...",
+                "audio": "🎙️ Generating AI voice narration...",
+                "subtitle": "💬 Syncing word-level subtitles with audio...",
+                "materials": "🎬 Downloading HD footage from Pexels & Pixabay...",
+                "video": "⚡ Assembling video, applying transitions & subtitles...",
+                "backlot": "💾 Saving video to Backlot Studio & cleaning cache...",
+                "complete": "✅ Video generated successfully and saved to Backlot Studio!",
+                "failed": "❌ An error occurred during video generation.",
+            },
+            "status_badges": {
+                "done": "Done",
+                "active": "Processing...",
+                "pending": "Pending",
+                "failed": "Failed",
+                "skipped": "Skipped",
+            },
+        }
+
+    headline = labels["messages"].get(current_stage, labels["messages"]["preflight"])
+
+    if state == const.TASK_STATE_COMPLETE:
+        banner_class = "mpt-status-banner-complete"
+        banner_icon = "🎉"
+    elif state == const.TASK_STATE_FAILED:
+        banner_class = "mpt-status-banner-failed"
+        banner_icon = "⚠️"
+    else:
+        banner_class = "mpt-status-banner-processing"
+        banner_icon = "✨"
+
+    steps_html = []
+    for step_id, step_name, step_pct in labels["steps"]:
+        if state == const.TASK_STATE_COMPLETE:
+            cls = "step-done"
+            badge = "✓ " + labels["status_badges"]["done"]
+        elif state == const.TASK_STATE_FAILED:
+            failed_stage = (task or {}).get("failed_stage", "")
+            if step_id == failed_stage or step_id == current_stage:
+                cls = "step-failed"
+                badge = "✕ " + labels["status_badges"]["failed"]
+            elif step_pct <= progress:
+                cls = "step-done"
+                badge = "✓ " + labels["status_badges"]["done"]
+            else:
+                cls = "step-pending"
+                badge = "— " + labels["status_badges"]["skipped"]
+        else:
+            if step_id == current_stage:
+                cls = "step-active"
+                badge = "⏳ " + labels["status_badges"]["active"]
+            elif step_pct <= progress:
+                cls = "step-done"
+                badge = "✓ " + labels["status_badges"]["done"]
+            else:
+                cls = "step-pending"
+                badge = "○ " + labels["status_badges"]["pending"]
+
+        steps_html.append(
+            f'<div class="mpt-step-item {cls}">'
+            f'<div class="mpt-step-name">{html.escape(step_name)}</div>'
+            f'<div class="mpt-step-badge">{html.escape(badge)}</div>'
+            f'</div>'
+        )
+
+    stepper_inner = "".join(steps_html)
+
+    dashboard_html = f"""
+    <div class="mpt-dashboard-container">
+      <div class="mpt-metrics-bar">
+        <div class="mpt-metric-box">
+          <div class="mpt-metric-label">{html.escape(labels["start"])}</div>
+          <div class="mpt-metric-value">{html.escape(started_at_str)}</div>
+        </div>
+        <div class="mpt-metric-box">
+          <div class="mpt-metric-label">{html.escape(labels["end"])}</div>
+          <div class="mpt-metric-value">{html.escape(completed_at_str)}</div>
+        </div>
+        <div class="mpt-metric-box highlight">
+          <div class="mpt-metric-label">{html.escape(labels["duration"])}</div>
+          <div class="mpt-metric-value mpt-duration-text">{html.escape(duration_str)}</div>
+        </div>
+      </div>
+
+      <div class="mpt-current-status-banner {banner_class}">
+        <span class="mpt-status-icon">{banner_icon}</span>
+        <span class="mpt-status-text">{html.escape(headline)}</span>
+      </div>
+
+      <div class="mpt-stepper-grid">
+        {stepper_inner}
+      </div>
+    </div>
+    """
+    st.markdown(dashboard_html, unsafe_allow_html=True)
+
+
+def _render_generation_logs(task_id, expanded=False):
+    """渲染后台任务日志快照，收拢到可折叠的控制台区域以保持界面整洁。"""
     if config.ui.get("hide_log", False):
         return
 
@@ -1750,41 +1999,61 @@ def _render_generation_logs(task_id):
     if not log_records:
         return
 
-    st.code("\n".join(log_records))
+    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    expander_title = (
+        "🛠️ Gelişmiş Konsol & Sistem Günlüğü (Detaylı Loglar)"
+        if is_tr
+        else "🛠️ Advanced Console & System Logs"
+    )
+    with st.expander(expander_title, expanded=expanded):
+        st.code("\n".join(log_records))
 
 
 def _render_generation_task_snapshot(task_id, task):
-    """根据状态存储中的快照渲染进度、失败原因或最终成片。"""
+    """根据状态存储中的快照渲染现代状态面板、进度、失败原因或最终成片。"""
     if not task:
-        st.info(tr("Generating Video"))
-        _render_generation_logs(task_id)
+        _render_modern_task_dashboard(task_id, None, const.TASK_STATE_PROCESSING, 5)
+        st.progress(5, text=f"{tr('Task Progress')}: 5%")
+        _render_generation_logs(task_id, expanded=False)
         return
 
     state = _normalize_task_state(task.get("state"))
     progress = max(0, min(100, int(task.get("progress", 0) or 0)))
+
+    # 1. Modern dashboard card with metrics & visual stepper
+    _render_modern_task_dashboard(task_id, task, state, progress)
+
     if state == const.TASK_STATE_PROCESSING:
-        st.info(tr("Generating Video"))
         st.progress(
             progress,
             text=f"{tr('Task Progress')}: {progress}%",
         )
-        _render_generation_logs(task_id)
+        _render_generation_logs(task_id, expanded=False)
         return
 
     if state == const.TASK_STATE_FAILED:
         error = str(task.get("error") or "").strip()
         message = tr("Video Generation Failed")
         st.error(f"{message}: {error}" if error else message)
-        _render_generation_logs(task_id)
+        _render_generation_logs(task_id, expanded=True)
         return
 
     video_files = task.get("videos") or []
     if state != const.TASK_STATE_COMPLETE or not video_files:
         st.error(tr("Video Generation Failed"))
-        _render_generation_logs(task_id)
+        _render_generation_logs(task_id, expanded=True)
         return
 
     st.success(tr("Video Generation Completed"))
+
+    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    backlot_btn_label = "🎬 Backlot Studio Kütüphanesinde Aç" if is_tr else "🎬 Open in Backlot Studio"
+    st.link_button(
+        backlot_btn_label,
+        "http://127.0.0.1:8080/backlot/",
+        help="Tamamlanan videolarınızın ve kapak görsellerinizin kalıcı olarak arşivlendiği bağımsız stüdyo.",
+        type="primary",
+    )
     for warning in task.get("warnings") or []:
         if isinstance(warning, Mapping) and warning.get("code") == "sonilo_bgm_failed":
             st.warning(
@@ -2297,11 +2566,15 @@ def reset_subtitle_settings():
     st.session_state["rounded_subtitle_background_checkbox"] = defaults[
         "rounded_subtitle_background"
     ]
+    _set_stable_widget_value("subtitle_style_select", defaults["subtitle_style"])
+    st.session_state["highlight_color_picker"] = defaults["highlight_color"]
 
     # 同步会持久化的 UI 选项，确保恢复后刷新页面仍保持默认设置。
     for key in (
         "subtitle_enabled",
         "font_name",
+        "subtitle_style",
+        "highlight_color",
         "subtitle_position",
         "custom_position",
         "text_fore_color",
@@ -3125,8 +3398,45 @@ def _render_settings_dialog():
                 with llm_helper:
                     st.info(tips)
 
+            selected_openai_auth_mode = "api_key"
+            if llm_provider == "openai":
+                codex_auth_status = llm.check_codex_auth()
+                default_auth_mode = "codex" if codex_auth_status["installed"] else "api_key"
+                saved_auth_mode = str(
+                    config.app.get("openai_auth_mode", default_auth_mode)
+                ).lower()
+
+                auth_mode_options = ["codex", "api_key"]
+                auth_mode_labels = {
+                    "codex": tr("OpenAI Codex (ChatGPT Plus/Pro OAuth)"),
+                    "api_key": tr("OpenAI API Key"),
+                }
+                selected_openai_auth_mode = llm_form_panel.radio(
+                    tr("Authentication Method"),
+                    options=auth_mode_options,
+                    index=0 if saved_auth_mode == "codex" else 1,
+                    format_func=lambda m: auth_mode_labels.get(m, m),
+                    key="openai_auth_mode_radio",
+                    horizontal=True,
+                )
+                _set_runtime_config("app", "openai_auth_mode", selected_openai_auth_mode)
+
+                if selected_openai_auth_mode == "codex":
+                    if codex_auth_status["logged_in"]:
+                        llm_form_panel.success(
+                            tr("✓ Logged in using ChatGPT (Plus/Pro active)")
+                        )
+                    else:
+                        llm_form_panel.warning(
+                            tr(
+                                "OpenAI Codex session not found or expired. Please run 'codex login --device-auth' in your terminal and authorize at https://auth.openai.com/codex/device"
+                            )
+                        )
+
             st_llm_api_key = llm_api_key
-            if llm_provider_spec.show_api_key:
+            if llm_provider_spec.show_api_key and (
+                llm_provider != "openai" or selected_openai_auth_mode != "codex"
+            ):
                 st_llm_api_key = llm_form_panel.text_input(
                     tr("API Key"),
                     value=llm_api_key,
@@ -3135,7 +3445,9 @@ def _render_settings_dialog():
                 )
 
             st_llm_base_url = llm_base_url
-            if llm_provider_spec.show_base_url:
+            if llm_provider_spec.show_base_url and (
+                llm_provider != "openai" or selected_openai_auth_mode != "codex"
+            ):
                 st_llm_base_url = llm_form_panel.text_input(
                     tr("Base Url"),
                     value=llm_base_url,
@@ -3180,26 +3492,34 @@ def _render_settings_dialog():
                             tr("Groq API Key Required for Model List")
                         )
             else:
+                default_display_model = llm_model_name
+                if (
+                    llm_provider == "openai"
+                    and selected_openai_auth_mode == "codex"
+                    and (not default_display_model or default_display_model in ("gpt-5.5", ""))
+                ):
+                    default_display_model = "gpt-5.6-sol"
                 st_llm_model_name = llm_form_panel.text_input(
                     tr("Model Name"),
-                    value=llm_model_name,
+                    value=default_display_model,
                     key=f"{llm_provider}_model_name_input",
                 )
             # 输入框展示 Registry 默认值，但配置只保存真实的用户覆盖值。
             # 这样默认模型、Base URL 更新后，未自定义的用户能够自动跟随。
-            _set_runtime_config(
-                "app",
-                llm_provider_spec.config_key("api_key"),
-                st_llm_api_key,
-            )
-            _set_runtime_config(
-                "app",
-                llm_provider_spec.config_key("base_url"),
-                normalize_provider_override(
-                    st_llm_base_url,
-                    llm_default_base_url,
-                ),
-            )
+            if llm_provider != "openai" or selected_openai_auth_mode != "codex":
+                _set_runtime_config(
+                    "app",
+                    llm_provider_spec.config_key("api_key"),
+                    st_llm_api_key,
+                )
+                _set_runtime_config(
+                    "app",
+                    llm_provider_spec.config_key("base_url"),
+                    normalize_provider_override(
+                        st_llm_base_url,
+                        llm_default_base_url,
+                    ),
+                )
             _set_runtime_config(
                 "app",
                 llm_provider_spec.config_key("model_name"),
@@ -4407,6 +4727,7 @@ def _render_video_settings(panel, params):
             video_source_labels = {
                 "pexels": tr("Pexels"),
                 "pixabay": tr("Pixabay"),
+                "pexels+pixabay": tr("Pexels + Pixabay"),
                 "coverr": tr("Coverr"),
                 "wavespeed": tr("WaveSpeed AI Video"),
                 "volcengine_seedance": tr("Volcano Engine Seedance"),
@@ -6209,6 +6530,31 @@ def _render_subtitle_settings(panel, params):
             )
             _set_runtime_config("ui", "font_name", params.font_name)
 
+            subtitle_styles = [
+                (tr("Standard"), "standard"),
+                (tr("Karaoke / Word Highlight"), "karaoke"),
+            ]
+            saved_subtitle_style = config.ui.get(
+                "subtitle_style", DEFAULT_SUBTITLE_SETTINGS["subtitle_style"]
+            )
+            saved_style_index = 0
+            for i, (_, s_value) in enumerate(subtitle_styles):
+                if s_value == saved_subtitle_style:
+                    saved_style_index = i
+                    break
+            selected_subtitle_style = stable_selectbox(
+                tr("Subtitle Style"),
+                options=[value for _, value in subtitle_styles],
+                default_value=subtitle_styles[saved_style_index][1],
+                key="subtitle_style_select",
+                format_func=lambda value: dict(
+                    (v, label) for label, v in subtitle_styles
+                )[value],
+                disabled=subtitle_settings_disabled,
+            )
+            params.subtitle_style = selected_subtitle_style
+            _set_runtime_config("ui", "subtitle_style", params.subtitle_style)
+
             subtitle_positions = [
                 (tr("Top"), "top"),
                 (tr("Center"), "center"),
@@ -6320,6 +6666,27 @@ def _render_subtitle_settings(panel, params):
                     disabled=subtitle_settings_disabled,
                 )
                 _set_runtime_config("ui", "stroke_width", params.stroke_width)
+
+            if params.subtitle_style == "karaoke":
+                highlight_cols = st.columns([0.42, 0.58])
+                with highlight_cols[0]:
+                    saved_highlight_color = config.ui.get(
+                        "highlight_color",
+                        DEFAULT_SUBTITLE_SETTINGS["highlight_color"],
+                    )
+                    st.session_state.setdefault(
+                        "highlight_color_picker", saved_highlight_color
+                    )
+                    params.highlight_color = st.color_picker(
+                        tr("Highlight Color"),
+                        key="highlight_color_picker",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config(
+                        "ui", "highlight_color", params.highlight_color
+                    )
+                with highlight_cols[1]:
+                    st.caption(tr("Highlight Color Help"))
 
             # 背景开关的本地化名称普遍比颜色标签更长，因此让开关占据略多空间。
             subtitle_bg_cols = st.columns([0.55, 0.45])
@@ -6489,6 +6856,7 @@ def _render_generation_controls(
         if params.video_source not in [
             "pexels",
             "pixabay",
+            "pexels+pixabay",
             "coverr",
             "wavespeed",
             "volcengine_seedance",
@@ -6500,6 +6868,13 @@ def _render_generation_controls(
         ]:
             _remove_active_generation_task(task_id)
             st.error(tr("Please Select a Valid Video Source"))
+            st.stop()
+
+        if params.video_source == "pexels+pixabay" and not (
+            config.app.get("pexels_api_keys") or config.app.get("pixabay_api_keys")
+        ):
+            _remove_active_generation_task(task_id)
+            st.error(tr("Please Enter the Pexels or Pixabay API Key"))
             st.stop()
 
         if params.video_source == "pexels" and not config.app.get(
@@ -6798,6 +7173,8 @@ def _render_generation_controls(
             st.stop()
 
         st.session_state["current_generation_task_id"] = task_id
+        st.session_state[f"task_start_ts_{task_id}"] = time.time()
+        st.session_state[f"task_start_str_{task_id}"] = datetime.now().strftime("%H:%M:%S")
         logger.info(f"WebUI generation task submitted: task_id={task_id}")
 
     _render_current_generation_task()
