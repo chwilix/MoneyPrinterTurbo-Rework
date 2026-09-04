@@ -346,6 +346,21 @@ def search_videos_pexels(
             # check if video has desired minimum duration
             if duration < minimum_duration:
                 continue
+
+            # Filter out animations, illustrations, or off-topic stock tropes
+            v_url = str(v.get("url", "")).lower()
+            unwanted_patterns = (
+                "illustration", "animated", "animation", "cartoon", "drawing",
+                "vector", "3d-render", "render", "cgi", "sketch", "graphic",
+                "motion-graphic", "anime", "drawn", "digital-art", "flat-design",
+                "car-repair", "mechanic", "engine", "auto-repair", "car-service",
+                "sitting-model", "model-posing", "fashion-show", "click-here",
+                "click_here", "sign-sitting", "holding-sign"
+            )
+            if any(pat in v_url for pat in unwanted_patterns):
+                logger.info(f"skipping unwanted/non-film pexels video: {v_url}")
+                continue
+
             video_files = v["video_files"]
             # loop through each url to determine the best quality
             for video in video_files:
@@ -484,6 +499,8 @@ def search_videos_pixabay(
 
             raw_tags = (v.get("tags", "") or "").lower()
             if not is_car_query and any(k in raw_tags for k in car_terms):
+                continue
+            if any(k in raw_tags for k in ("illustration", "animation", "cartoon", "drawing", "3d render", "cgi", "click here", "sitting model")):
                 continue
             video_files = v["videos"]
             # loop through each url to determine the best quality
@@ -2327,15 +2344,13 @@ def _download_videos_by_script_order(
     material_directory: str,
 ) -> List[str]:
     """
-    按脚本文案顺序下载素材。
+    按脚本文案的叙事先后顺序，严格按时序分段下载素材。
 
-    默认下载逻辑会把所有关键词的候选素材合并成一个大列表；如果第一个
-    关键词返回很多结果，最终下载时可能一直消耗这个关键词的素材，后续
-    脚本主题就排不上时间线。这里按关键词分组后轮询下载：
-    第 1 轮取每个关键词的第 1 个候选，第 2 轮取每个关键词的第 2 个候选。
-    这样在不重写视频合成引擎的前提下，尽量保证素材顺序贴近文案顺序。
+    确保第一个关键词的素材出现在视频开头，中间关键词出现在中间，
+    最后关键词（如订阅/结尾行动号召）严格出现在视频末尾。
+    禁止使用轮询（round-robin）交替，避免结尾画面（如点赞/订阅）在视频开头提前播放。
     """
-    logger.info("downloading videos with script-order material matching")
+    logger.info("downloading videos with strict sequential script-order matching")
     candidate_groups = []
     valid_video_urls = set()
     found_duration = 0.0
@@ -2359,66 +2374,87 @@ def _download_videos_by_script_order(
         if term_items:
             candidate_groups.append((search_term, term_items))
 
+    if not candidate_groups:
+        logger.warning("no video candidates found for any search terms")
+        return []
+
+    num_groups = len(candidate_groups)
+    clip_dur = max(1, max_clip_duration)
+    total_clips_needed = max(1, math.ceil(audio_duration / clip_dur))
     logger.info(
-        f"found total ordered video candidates: {sum(len(items) for _, items in candidate_groups)}, "
-        f"required duration: {audio_duration} seconds, found duration: {found_duration} seconds"
+        f"ordered material planning: {num_groups} terms, "
+        f"audio_duration={audio_duration:.1f}s, clip_dur={clip_dur}s, "
+        f"total_clips_needed={total_clips_needed}"
     )
+
+    # 按照文案顺序，将所需的片段总数平均分配给各个关键词：
+    # 前面关键词分配前面的时段，最后一个关键词分配最后的时段
+    base_clips = total_clips_needed // num_groups
+    remainder = total_clips_needed % num_groups
+    clips_per_group = [base_clips + (1 if i < remainder else 0) for i in range(num_groups)]
+    # 保证只要有候选，每个关键词至少分得 1 个片段
+    if total_clips_needed >= num_groups:
+        clips_per_group = [max(1, count) for count in clips_per_group]
+
+    planned_candidates: List[tuple[str, MaterialInfo]] = []
+    overflow_candidates: List[tuple[str, MaterialInfo]] = []
+
+    for idx, (search_term, term_items) in enumerate(candidate_groups):
+        quota = clips_per_group[idx]
+        taken = term_items[:quota]
+        leftover = term_items[quota:]
+        for it in taken:
+            planned_candidates.append((search_term, it))
+        for it in leftover:
+            overflow_candidates.append((search_term, it))
+
+    # 若个别关键词候选不足，导致未凑齐片段总数，用剩余的候选补充
+    shortfall = total_clips_needed - len(planned_candidates)
+    if shortfall > 0 and overflow_candidates:
+        planned_candidates.extend(overflow_candidates[:shortfall])
+
+    logger.info(f"selected {len(planned_candidates)} sequential video candidates across {num_groups} narrative stages")
 
     video_paths = []
     material_sources: list[dict[str, Any]] = []
     total_duration = 0.0
-    candidate_index = 0
-    while candidate_groups and total_duration <= audio_duration:
-        has_candidate = False
-        for search_term, term_items in candidate_groups:
-            if candidate_index >= len(term_items):
-                continue
 
-            has_candidate = True
-            item = term_items[candidate_index]
-            try:
-                source_info = (
-                    item.source_info if isinstance(item.source_info, dict) else {}
-                )
-                logger.info(
-                    f"downloading ordered {item.provider} video for {search_term!r}: "
-                    f"asset_id={source_info.get('asset_id') or 'unknown'}"
-                )
-                saved_video_path = save_video(
-                    video_url=item.url, save_dir=material_directory
-                )
-                if saved_video_path:
-                    logger.info(f"video saved: {saved_video_path}")
-                    video_paths.append(saved_video_path)
-                    try:
-                        material_sources.append(
-                            _material_source_record(item, saved_video_path)
-                        )
-                    except Exception as source_error:
-                        logger.warning(
-                            "failed to prepare ordered material source record: "
-                            f"provider={item.provider}, "
-                            f"error={type(source_error).__name__}, "
-                            f"detail={source_error}"
-                        )
-                    total_duration += min(max_clip_duration, item.duration)
-                    if total_duration > audio_duration:
-                        logger.info(
-                            f"total duration of downloaded videos: {total_duration} seconds, skip downloading more"
-                        )
-                        break
-            except Exception as e:
-                logger.error(
-                    "failed to download ordered material video: "
-                    f"provider={item.provider}, error={type(e).__name__}, "
-                    f"detail={_redact_request_error(e, item.url)}"
-                )
-
-        if not has_candidate:
+    for search_term, item in planned_candidates:
+        if total_duration >= audio_duration and len(video_paths) >= total_clips_needed:
             break
-        candidate_index += 1
+        try:
+            source_info = (
+                item.source_info if isinstance(item.source_info, dict) else {}
+            )
+            logger.info(
+                f"downloading ordered {item.provider} video for {search_term!r}: "
+                f"asset_id={source_info.get('asset_id') or 'unknown'}"
+            )
+            saved_video_path = save_video(
+                video_url=item.url, save_dir=material_directory
+            )
+            if saved_video_path:
+                logger.info(f"video saved: {saved_video_path}")
+                video_paths.append(saved_video_path)
+                try:
+                    material_sources.append(
+                        _material_source_record(item, saved_video_path)
+                    )
+                except Exception as source_error:
+                    logger.warning(
+                        "failed to prepare ordered material source record: "
+                        f"provider={item.provider}, error={type(source_error).__name__}, "
+                        f"detail={source_error}"
+                    )
+                total_duration += min(max_clip_duration, item.duration)
+        except Exception as e:
+            logger.error(
+                "failed to download ordered material video: "
+                f"provider={item.provider}, error={type(e).__name__}, "
+                f"detail={_redact_request_error(e, item.url)}"
+            )
 
-    logger.success(f"downloaded {len(video_paths)} ordered videos")
+    logger.success(f"downloaded {len(video_paths)} ordered videos (total duration: {total_duration:.1f}s)")
     _persist_material_sources(task_id, material_sources)
     return video_paths
 

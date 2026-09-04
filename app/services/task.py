@@ -36,6 +36,22 @@ from app.services import state as sm
 from app.utils import file_security, utils
 
 
+def _local_time_str(ts: float | None = None) -> str:
+    """Format timestamp or now in Turkey local timezone (UTC+3, Europe/Istanbul)."""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Istanbul")
+    except Exception:
+        from datetime import timezone, timedelta
+        tz = timezone(timedelta(hours=3))
+    if ts is not None:
+        try:
+            return datetime.fromtimestamp(float(ts), tz=tz).strftime("%H:%M:%S")
+        except Exception:
+            pass
+    return datetime.now(tz=tz).strftime("%H:%M:%S")
+
+
 # 发布请求最长可等待数分钟，不能继续占用视频生成任务的并发名额。
 # 固定大小的线程池将发布吞吐限制在可控范围内，同时让视频产物生成后
 # 立即进入完成状态。
@@ -264,7 +280,7 @@ def _mark_task_failed(
     message = str(error or "unknown task error").strip()
     progress = int((existing_task or {}).get("progress", 0) or 0)
     now_ts = time.time()
-    completed_at_str = datetime.now().strftime("%H:%M:%S")
+    completed_at_str = _local_time_str(now_ts)
     start_ts = (existing_task or {}).get("start_time") or now_ts
     started_at_str = (existing_task or {}).get("started_at")
     duration = round(max(0.0, now_ts - start_ts), 1)
@@ -1299,7 +1315,7 @@ def _run_pipeline(
     allow_server_file_input: bool = False,
 ):
     start_time = time.time()
-    started_at_str = datetime.now().strftime("%H:%M:%S")
+    started_at_str = _local_time_str(start_time)
     logger.info(f"start task: {task_id}, stop_at: {stop_at}")
     sm.state.update_task(
         task_id,
@@ -1430,7 +1446,7 @@ def _run_pipeline(
 
     if stop_at == "script":
         end_time = time.time()
-        completed_at_str = datetime.now().strftime("%H:%M:%S")
+        completed_at_str = _local_time_str(end_time)
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
@@ -1460,7 +1476,7 @@ def _run_pipeline(
 
     if stop_at == "terms":
         end_time = time.time()
-        completed_at_str = datetime.now().strftime("%H:%M:%S")
+        completed_at_str = _local_time_str(end_time)
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
@@ -1510,7 +1526,7 @@ def _run_pipeline(
 
     if stop_at == "audio":
         end_time = time.time()
-        completed_at_str = datetime.now().strftime("%H:%M:%S")
+        completed_at_str = _local_time_str(end_time)
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
@@ -1532,7 +1548,7 @@ def _run_pipeline(
 
     if stop_at == "subtitle":
         end_time = time.time()
-        completed_at_str = datetime.now().strftime("%H:%M:%S")
+        completed_at_str = _local_time_str(end_time)
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
@@ -1573,7 +1589,7 @@ def _run_pipeline(
 
     if stop_at == "materials":
         end_time = time.time()
-        completed_at_str = datetime.now().strftime("%H:%M:%S")
+        completed_at_str = _local_time_str(end_time)
         sm.state.update_task(
             task_id,
             state=const.TASK_STATE_COMPLETE,
@@ -1651,7 +1667,7 @@ def _run_pipeline(
     cross_post_state = const.CROSS_POST_STATE_PENDING if should_cross_post else None
 
     end_time = time.time()
-    completed_at_str = datetime.now().strftime("%H:%M:%S")
+    completed_at_str = _local_time_str(end_time)
     duration = round(max(0.0, end_time - start_time), 1)
 
     kwargs = {

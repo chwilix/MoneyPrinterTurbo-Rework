@@ -920,6 +920,8 @@ def generate_terms(
 4. Each search term should consist of 2-4 simple, descriptive English words.
 5. You must only return the json-array of strings. You must not return anything else. You must not return the script.
 6. Reply with english search terms only.
+7. CRITICAL FOR CALL TO ACTION / SUBSCRIBE: If the script mentions subscribing, liking, or following (e.g. 'abone olmayı unutma', 'subscribe'), the corresponding search term MUST be 'person clicking subscribe on phone' or 'tapping smartphone screen'. NEVER output 'finger pressing subscribe' or terms that cause stock sites to return weird models holding paper signs.
+8. NEVER include terms related to 'illustration', 'animation', 'cartoon', 'drawing', 'render', 'car repair', or 'mechanic'.
 {ordering_rule}
 
 ## Output Example:

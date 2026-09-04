@@ -1756,14 +1756,42 @@ def render_onboarding_tour():
         tour.start()
 
 
-def _format_duration_display(seconds: float | int | None) -> str:
+def _is_turkish_ui() -> bool:
+    """Determine if current UI language is Turkish."""
+    lang = (
+        st.session_state.get("ui_language")
+        or st.session_state.get("language")
+        or st.session_state.get("locale")
+        or config.ui.get("language")
+        or ""
+    )
+    return str(lang).strip().lower().startswith("tr")
+
+
+def _format_local_time(ts=None) -> str:
+    """Format timestamp or now in Turkey local timezone (Europe/Istanbul, UTC+3)."""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Istanbul")
+    except Exception:
+        from datetime import timezone, timedelta
+        tz = timezone(timedelta(hours=3))
+    if ts is not None:
+        try:
+            return datetime.fromtimestamp(float(ts), tz=tz).strftime("%H:%M:%S")
+        except Exception:
+            pass
+    return datetime.now(tz=tz).strftime("%H:%M:%S")
+
+
+def _format_duration_display(seconds):
     """Format duration in seconds to human-readable string (e.g. '1 dk 34 sn' or '45 sn')."""
+    is_tr = _is_turkish_ui()
     if seconds is None or seconds < 0:
-        return "0 sn" if str(st.session_state.get("locale", "")).lower().startswith("tr") else "0s"
+        return "0 sn" if is_tr else "0s"
     seconds = int(round(seconds))
     mins, secs = divmod(seconds, 60)
     hours, mins = divmod(mins, 60)
-    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
     sec_unit = "sn" if is_tr else "s"
     min_unit = "dk" if is_tr else "m"
     hour_unit = "sa" if is_tr else "h"
@@ -1778,21 +1806,10 @@ def _get_task_timing_info(task_id, task, state):
     """Retrieve or compute start time, end time, and elapsed duration."""
     now_ts = time.time()
     task_data = task or {}
-    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    is_tr = _is_turkish_ui()
 
-    started_at_str = task_data.get("started_at")
     start_ts = task_data.get("start_time")
-
     session_start_ts = st.session_state.get(f"task_start_ts_{task_id}")
-    session_start_str = st.session_state.get(f"task_start_str_{task_id}")
-
-    if not started_at_str and session_start_str:
-        started_at_str = session_start_str
-    elif not started_at_str and start_ts:
-        started_at_str = datetime.fromtimestamp(start_ts).strftime("%H:%M:%S")
-    elif not started_at_str:
-        started_at_str = datetime.now().strftime("%H:%M:%S")
-        st.session_state[f"task_start_str_{task_id}"] = started_at_str
 
     if not start_ts and session_start_ts:
         start_ts = session_start_ts
@@ -1800,17 +1817,22 @@ def _get_task_timing_info(task_id, task, state):
         start_ts = now_ts
         st.session_state[f"task_start_ts_{task_id}"] = start_ts
 
-    completed_at_str = task_data.get("completed_at")
+    # Always format start time using local timezone
+    started_at_str = _format_local_time(start_ts)
+
+    end_ts = task_data.get("end_time")
     duration = task_data.get("duration")
 
     if state in (const.TASK_STATE_COMPLETE, const.TASK_STATE_FAILED):
-        if not completed_at_str:
-            completed_at_str = datetime.now().strftime("%H:%M:%S")
+        if end_ts:
+            completed_at_str = _format_local_time(end_ts)
+        else:
+            completed_at_str = _format_local_time()
         if duration is None and start_ts:
             duration = max(0.0, now_ts - start_ts)
         duration_str = _format_duration_display(duration)
     else:
-        completed_at_str = "İşlemde ⏳" if is_tr else "In Progress ⏳"
+        completed_at_str = "Devam Ediyor ⏳" if is_tr else "In Progress ⏳"
         elapsed = max(0.0, now_ts - start_ts)
         duration_str = _format_duration_display(elapsed)
 
@@ -1820,7 +1842,7 @@ def _get_task_timing_info(task_id, task, state):
 def _render_modern_task_dashboard(task_id, task, state, progress):
     """Render modern metrics bar, live status headline, and 7-stage visual pipeline stepper."""
     started_at_str, completed_at_str, duration_str = _get_task_timing_info(task_id, task, state)
-    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    is_tr = _is_turkish_ui()
 
     current_stage = (task or {}).get("current_stage", "")
     if state == const.TASK_STATE_COMPLETE:
@@ -1999,9 +2021,9 @@ def _render_generation_logs(task_id, expanded=False):
     if not log_records:
         return
 
-    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    is_tr = _is_turkish_ui()
     expander_title = (
-        "🛠️ Gelişmiş Konsol & Sistem Günlüğü (Detaylı Loglar)"
+        "🛠️ Detaylı Konsol & Sistem Günlükleri"
         if is_tr
         else "🛠️ Advanced Console & System Logs"
     )
@@ -2046,7 +2068,7 @@ def _render_generation_task_snapshot(task_id, task):
 
     st.success(tr("Video Generation Completed"))
 
-    is_tr = str(st.session_state.get("locale", "")).lower().startswith("tr")
+    is_tr = _is_turkish_ui()
     backlot_btn_label = "🎬 Backlot Studio Kütüphanesinde Aç" if is_tr else "🎬 Open in Backlot Studio"
     st.link_button(
         backlot_btn_label,
