@@ -18,6 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from app.config import config
 from app.models.schema import MaterialInfo, VideoAspect, VideoConcatMode
 from app.services import (
+    llm,
     material_cache,
     metaso_minimax,
     ofox,
@@ -313,6 +314,7 @@ def search_videos_pexels(
     minimum_duration: int,
     video_aspect: VideoAspect = VideoAspect.portrait,
 ) -> List[MaterialInfo]:
+    search_term = llm.sanitize_search_term(search_term)
     aspect = VideoAspect(video_aspect)
     video_orientation = aspect.name
     video_width, video_height = aspect.to_resolution()
@@ -340,6 +342,12 @@ def search_videos_pexels(
             logger.error("pexels video search returned an unsupported response")
             return video_items
         videos = response["videos"]
+
+        query_lower = search_term.lower()
+        allow_car = any(k in query_lower for k in ("car", "auto", "mechanic", "repair", "vehicle", "engine", "motor", "drive"))
+        allow_flower = any(k in query_lower for k in ("flower", "blossom", "rose", "plant", "garden", "bloom"))
+        allow_shop = any(k in query_lower for k in ("shop", "store", "market", "grocery", "mall"))
+
         # loop through each video in the result
         for v in videos:
             duration = v["duration"]
@@ -347,16 +355,29 @@ def search_videos_pexels(
             if duration < minimum_duration:
                 continue
 
-            # Filter out animations, illustrations, or off-topic stock tropes
+            # Filter out animations, illustrations, retail spam, or off-topic stock tropes
             v_url = str(v.get("url", "")).lower()
-            unwanted_patterns = (
+            unwanted_patterns = [
+                # Animation & Abstract 3D
                 "illustration", "animated", "animation", "cartoon", "drawing",
                 "vector", "3d-render", "render", "cgi", "sketch", "graphic",
                 "motion-graphic", "anime", "drawn", "digital-art", "flat-design",
-                "car-repair", "mechanic", "engine", "auto-repair", "car-service",
-                "sitting-model", "model-posing", "fashion-show", "click-here",
-                "click_here", "sign-sitting", "holding-sign"
-            )
+                "3d-abstract-design", "3d-abstract", "abstract-design", "abstract",
+                "surreal", "psychedelic", "clay",
+                # Retail / Sign holding / Promo models
+                "shop-now", "shop_now", "buy-now", "buy_now", "discount", "sale",
+                "coupon", "retail", "supermarket",
+                "holding-sign", "paper-sign", "placard", "woman-sign", "man-sign",
+                "sign-sitting", "holding-blank", "click-here", "click_here",
+                "sitting-model", "model-posing", "fashion-show", "bikini", "lingerie"
+            ]
+            if not allow_car:
+                unwanted_patterns.extend(["car-repair", "mechanic", "engine", "auto-repair", "car-service"])
+            if not allow_flower:
+                unwanted_patterns.extend(["flower", "blossom", "rose-flower"])
+            if not allow_shop:
+                unwanted_patterns.extend(["shopping", "store", "mall"])
+
             if any(pat in v_url for pat in unwanted_patterns):
                 logger.info(f"skipping unwanted/non-film pexels video: {v_url}")
                 continue
@@ -410,6 +431,7 @@ def search_videos_pixabay(
     minimum_duration: int,
     video_aspect: VideoAspect = VideoAspect.portrait,
 ) -> List[MaterialInfo]:
+    search_term = llm.sanitize_search_term(search_term)
     aspect = VideoAspect(video_aspect)
 
     video_width, video_height = aspect.to_resolution()
@@ -498,9 +520,15 @@ def search_videos_pixabay(
                 continue
 
             raw_tags = (v.get("tags", "") or "").lower()
+            page_url = str(v.get("pageURL", "")).lower()
             if not is_car_query and any(k in raw_tags for k in car_terms):
                 continue
-            if any(k in raw_tags for k in ("illustration", "animation", "cartoon", "drawing", "3d render", "cgi", "click here", "sitting model")):
+            pixabay_unwanted = (
+                "illustration", "animation", "cartoon", "drawing", "3d render", "cgi",
+                "click here", "sitting model", "shop now", "shopping", "discount",
+                "holding sign", "placard", "abstract", "abstract design", "clay"
+            )
+            if any(k in raw_tags or k in page_url for k in pixabay_unwanted):
                 continue
             video_files = v["videos"]
             # loop through each url to determine the best quality
@@ -577,6 +605,7 @@ def search_videos_coverr(
     GET 这个 URL 本身就被 Coverr 当作一次合法的 download 事件计入统计,
     无需再调用 PATCH /videos/:id/stats/downloads。
     """
+    search_term = llm.sanitize_search_term(search_term)
     aspect = VideoAspect(video_aspect)
     api_key = get_api_key("coverr_api_keys")
     headers = {"Authorization": f"Bearer {api_key}"}

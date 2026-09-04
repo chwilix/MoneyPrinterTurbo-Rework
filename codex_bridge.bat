@@ -1,48 +1,40 @@
 @echo off
 chcp 65001 >nul
-title MoneyPrinterTurbo - OpenAI Codex Bridge
-setlocal enabledelayedexpansion
-
+title MoneyPrinterTurbo - Codex Koprusu (Port 8765)
 cd /d "%~dp0"
 
 echo ======================================================================
-echo    MoneyPrinterTurbo - OpenAI Codex (ChatGPT Plus / Pro OAuth) Koprusu
+echo    MoneyPrinterTurbo - OpenAI Codex Koprusu (Port 8765)
 echo ======================================================================
 echo.
-echo Bu pencere acik oldugu surece MoneyPrinterTurbo, ChatGPT Plus uyeliginizi
-echo ucretsiz olarak kullanarak senaryo ve video anahtar kelimeleri olusturur.
+echo  * ChatGPT Plus (Codex CLI) uzerinden senaryo ve metin uretimi aktif.
+echo  * Adres: http://127.0.0.1:8765
 echo.
-echo Kopru Portu: http://127.0.0.1:8765
 echo Kapatmak icin bu pencereyi kapatabilir veya Ctrl + C yapabilirsiniz.
 echo ======================================================================
 echo.
 
-set "PY_CMD="
+echo [BILGI] Codex Koprusu baslatiliyor (Port 8765)...
+echo.
 
-if exist "%~dp0.venv\Scripts\python.exe" (
-    set "PY_CMD="%~dp0.venv\Scripts\python.exe""
-) else (
-    where uv >nul 2>nul
-    if not errorlevel 1 (
-        set "PY_CMD=uv run python"
-    ) else (
-        where python >nul 2>nul
-        if not errorlevel 1 (
-            set "PY_CMD=python"
-        )
-    )
-)
+where uv >nul 2>nul
+if %errorlevel% equ 0 goto :run_uv
 
-if not defined PY_CMD (
-    echo [HATA] Python veya uv bulunamadi! Lutfen Python yukleyin veya .venv kurun.
-    pause
-    exit /b 1
-)
+python -u codex_bridge.py
+goto :check_exit
 
-%PY_CMD% codex_bridge.py
+:run_uv
+uv run python -u codex_bridge.py
+goto :check_exit
 
-if errorlevel 1 (
-    echo.
-    echo [BILGI] Kopru kapandi veya hata olustu.
-    pause
-)
+:check_exit
+if %errorlevel% neq 0 goto :has_error
+goto :eof
+
+:has_error
+echo.
+echo ======================================================================
+echo [HATA] Kopru durdu veya bir hata ile karsilasildi! (Kod: %errorlevel%)
+echo Pencereyi kapatmak icin herhangi bir tusa basin...
+echo ======================================================================
+pause >nul

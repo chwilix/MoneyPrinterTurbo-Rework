@@ -1,6 +1,7 @@
 import glob
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -206,7 +207,7 @@ def check_codex_auth() -> dict:
             req = urllib.request.Request(
                 f"{bridge_url}/status", headers={"User-Agent": "MoneyPrinterTurbo"}
             )
-            with urllib.request.urlopen(req, timeout=1.5) as resp:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
                 if resp.status == 200:
                     data = json.loads(resp.read().decode("utf-8"))
                     data["bridge"] = bridge_url
@@ -872,6 +873,79 @@ def _strip_code_fence(text: str) -> str:
     return t.strip()
 
 
+def sanitize_search_term(term: str, video_subject: str = "") -> str:
+    """
+    Cleans and enhances stock video search terms to guarantee high-relevance,
+    cinematic, tangible footage on Pexels and Pixabay.
+    """
+    t = str(term or "").strip()
+    # Strip quotes, punctuation, brackets, numbers
+    t = re.sub(r'["\'`\[\](){}]', '', t)
+    t = re.sub(r'^\d+[\.\-\)]\s*', '', t)
+    t = re.sub(r'[^\w\s\-]', ' ', t)
+    t = re.sub(r'\s+', ' ', t).strip()
+    lower_t = t.lower()
+
+    # 1. Detect Call To Action / Subscribe / Follow / Like
+    cta_patterns = (
+        "subscribe", "subscriber", "subscription", "abone", "takip",
+        "like", "follow", "bell", "notification", "cta", "click here", "tap here"
+    )
+    if any(p in lower_t for p in cta_patterns):
+        return "person tapping smartphone screen"
+
+    # 2. Strip forbidden format words (animation, 3d, cartoon, etc.)
+    forbidden_format = (
+        r'\banimation\b', r'\banimated\b', r'\billustration\b',
+        r'\bcartoon\b', r'\bdrawing\b', r'\b3d\b', r'\brender\b',
+        r'\bcgi\b', r'\bmotion graphic\b', r'\bvector\b', r'\bflat design\b'
+    )
+    for pat in forbidden_format:
+        t = re.sub(pat, '', t, flags=re.IGNORECASE)
+
+    # 3. Clean up adjectives that break stock sites
+    forbidden_adj = (
+        r'\bfading\b', r'\bdying\b', r'\bconceptual\b', r'\babstract\b',
+        r'\bmetaphor\b', r'\bsymbolic\b'
+    )
+    for pat in forbidden_adj:
+        t = re.sub(pat, '', t, flags=re.IGNORECASE)
+
+    t = re.sub(r'\s+', ' ', t).strip()
+
+    # 4. Contextual domain enhancements if the term is too short or empty
+    if len(t.split()) < 2:
+        subj_lower = (video_subject or "").lower()
+        if any(w in subj_lower or w in lower_t for w in ("beyin", "brain", "zihin", "nöron", "neuron")):
+            return "human brain neural network"
+        elif any(w in subj_lower or w in lower_t for w in ("kalp", "heart", "nabız", "pulse")):
+            return "heartbeat monitor hospital screen"
+        elif any(w in subj_lower or w in lower_t for w in ("ölüm", "death", "die", "ölü")):
+            return "hospital intensive care room monitor"
+        elif any(w in subj_lower or w in lower_t for w in ("zaman", "time", "saat", "clock")):
+            return "clock hands spinning fast motion"
+        elif any(w in subj_lower or w in lower_t for w in ("internet", "teknoloji", "technology", "network")):
+            return "digital data network server room"
+        elif t:
+            return f"{t} cinematic"
+        else:
+            return "cinematic documentary background"
+
+    return t
+
+
+def sanitize_search_terms(terms: List[str], video_subject: str = "") -> List[str]:
+    """Sanitizes a list of search terms and removes duplicates while preserving order."""
+    results = []
+    seen = set()
+    for item in terms:
+        clean = sanitize_search_term(item, video_subject=video_subject)
+        if clean and clean.lower() not in seen:
+            seen.add(clean.lower())
+            results.append(clean)
+    return results
+
+
 def generate_terms(
     video_subject: str,
     video_script: str,
@@ -879,6 +953,13 @@ def generate_terms(
     match_script_order: bool = False,
     app_config=None,
 ) -> List[str]:
+    # Dynamically compute ideal amount based on script length
+    if match_script_order and video_script:
+        word_count = len(video_script.split())
+        est_duration = max(20.0, word_count / 2.2)
+        needed_clips = max(amount, min(16, math.ceil(est_duration / 4.0)))
+        amount = needed_clips
+
     if match_script_order:
         goal = (
             f"Generate {amount} chronological stock-video search terms that follow "
@@ -888,8 +969,6 @@ def generate_terms(
             "6. keep the terms in the same order as the script narration; "
             "earlier terms must describe earlier visual moments."
         )
-        # 有序关键词模式下，示例数量要和 amount 保持一致，避免模型被固定
-        # 的 4 个示例误导，导致长文案只返回少量关键词，影响素材覆盖度。
         example_terms = [
             "opening visual topic",
             *[f"script visual topic {index}" for index in range(2, max(amount, 1))],
@@ -915,13 +994,13 @@ def generate_terms(
 
 ## Constrains:
 1. The search terms are to be returned as a json-array of strings.
-2. CRITICAL: Each search term must describe a CONCRETE, FILMABLE visual scene, person, action, or physical object that a real camera can record (e.g. 'thoughtful person looking away', 'detective examining photos on wall', 'crowd staring at smartphones', 'mysterious person in shadow', 'glowing brain neural network', 'newspaper headlines').
-3. NEVER use abstract, academic, or conceptual terms like 'pattern recognition', 'fact checking', 'conspiracy theory', 'cognitive bias', 'control loss', 'critical thinking', 'belief system'. Stock video databases (Pexels, Pixabay) only index physical objects and actions, and return completely wrong videos (such as car mechanics, blood tests, or office whiteboards) for abstract words.
-4. Each search term should consist of 2-4 simple, descriptive English words.
-5. You must only return the json-array of strings. You must not return anything else. You must not return the script.
-6. Reply with english search terms only.
-7. CRITICAL FOR CALL TO ACTION / SUBSCRIBE: If the script mentions subscribing, liking, or following (e.g. 'abone olmayı unutma', 'subscribe'), the corresponding search term MUST be 'person clicking subscribe on phone' or 'tapping smartphone screen'. NEVER output 'finger pressing subscribe' or terms that cause stock sites to return weird models holding paper signs.
-8. NEVER include terms related to 'illustration', 'animation', 'cartoon', 'drawing', 'render', 'car repair', or 'mechanic'.
+2. CRITICAL: Each search term must describe a REAL-WORLD, FILMABLE, HIGH-QUALITY visual scene, person, action, or physical object that a real camera can record (e.g. 'human brain glowing neural network', 'doctor analyzing medical scan monitor', 'intensive care heart rate monitor', 'person closing eyes peacefully', 'person tapping smartphone screen').
+3. NEVER use abstract, academic, or conceptual terms like 'pattern recognition', 'consciousness fading', 'death awareness', 'fact checking', 'cognitive bias', 'control loss'. Stock video databases (Pexels, Pixabay) only index physical objects and return completely wrong videos (such as car mechanics, blood tests, or office whiteboards) for abstract words.
+4. NEVER use terms related to 'illustration', 'animation', 'cartoon', 'drawing', 'render', '3d', 'cgi', or 'graphic'. Stock sites index weird clay, flowers, or low-poly graphics under animation. Always search for realistic, cinematic footage.
+5. CRITICAL FOR CALL TO ACTION / SUBSCRIBE: If the script mentions subscribing, liking, or following (e.g. 'abone olmayı unutma', 'subscribe'), the corresponding search term MUST be 'person tapping smartphone screen' or 'person scrolling phone in hands'. NEVER output 'subscribe' or 'click' (which causes stock sites to return weird models holding paper signs like 'SHOP NOW').
+6. Each search term should consist of 2-4 simple, descriptive English words.
+7. You must only return the json-array of strings. You must not return anything else. You must not return the script.
+8. Reply with english search terms only.
 {ordering_rule}
 
 ## Output Example:
@@ -937,7 +1016,7 @@ def generate_terms(
 Please note that you must use English for generating video search terms; Chinese is not accepted.
 """.strip()
 
-    logger.info(f"subject: {video_subject}, match_script_order: {match_script_order}")
+    logger.info(f"subject: {video_subject}, amount: {amount}, match_script_order: {match_script_order}")
 
     search_terms = []
     response = ""
@@ -948,10 +1027,6 @@ Please note that you must use English for generating video search terms; Chinese
             else:
                 response = _generate_response(prompt, app_config=app_config)
             if response.startswith("Error: "):
-                # generate_terms 的公开返回类型是 List[str]。如果把 Provider 的
-                # 错误文案原样返回，下游只做空值判断时会把非空字符串误认为成功，
-                # 素材下载循环还会按字符遍历错误文案，产生无意义的外部请求。
-                # 这里统一返回空列表，让任务编排层在真实故障位置立即结束任务。
                 logger.error(f"failed to generate video terms: {response}")
                 return []
             search_terms = json.loads(_strip_code_fence(response))
@@ -969,15 +1044,15 @@ Please note that you must use English for generating video search terms; Chinese
                     try:
                         search_terms = json.loads(match.group())
                     except Exception as e:
-                        # 这里保留重试流程，但必须记录 LLM 返回的非标准 JSON，
-                        # 否则后续排查搜索词为空时无法定位
-                        # 是模型格式问题还是解析逻辑问题。
                         logger.warning(f"failed to generate video terms: {str(e)}")
 
         if search_terms and len(search_terms) > 0:
             break
         if i < _max_retries - 1:
             logger.warning(f"failed to generate video terms, trying again... {i + 1}")
+
+    # Sanitize each term to guarantee clean, relevant stock footage
+    search_terms = sanitize_search_terms(search_terms, video_subject=video_subject)
 
     logger.success(f"completed: \n{search_terms}")
     return search_terms

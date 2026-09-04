@@ -4228,10 +4228,15 @@ def _render_local_script_generation(params):
                 custom_system_prompt=params.custom_system_prompt,
                 app_config=app_config_snapshot,
             )
+            word_count = len(script.split()) if script else 0
+            est_dur = max(20.0, word_count / 2.2)
+            clip_dur = getattr(params, "video_clip_duration", 4) or 4
+            calc_amount = max(6, min(16, math.ceil(est_dur / clip_dur)))
+
             terms = llm.generate_terms(
                 params.video_subject,
                 script,
-                amount=8 if params.match_materials_to_script else 5,
+                amount=calc_amount if params.match_materials_to_script else 5,
                 match_script_order=params.match_materials_to_script,
                 app_config=app_config_snapshot,
             )
@@ -4717,12 +4722,17 @@ def _render_script_settings(panel, params):
                     st.warning(tr("Please Enter the Video Subject"))
                 else:
                     with st.spinner(tr("Generating Video Keywords")):
+                        word_count = len(params.video_script.split()) if params.video_script else 0
+                        est_dur = max(20.0, word_count / 2.2)
+                        clip_dur = getattr(params, "video_clip_duration", 4) or 4
+                        calc_amount = max(6, min(16, math.ceil(est_dur / clip_dur)))
+
                         terms = _run_llm_read_operation(
                             "generate_terms",
                             lambda app_config_snapshot: llm.generate_terms(
                                 params.video_subject,
                                 params.video_script,
-                                amount=8 if params.match_materials_to_script else 5,
+                                amount=calc_amount if params.match_materials_to_script else 5,
                                 match_script_order=params.match_materials_to_script,
                                 app_config=app_config_snapshot,
                             ),
