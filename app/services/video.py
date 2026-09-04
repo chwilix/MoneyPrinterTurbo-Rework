@@ -1642,6 +1642,7 @@ def generate_video(
             audio_bitrate=audio_bitrate,
             temp_audiofile_path=_get_temp_audio_dir(output_dir),
             threads=params.n_threads or 2,
+            ffmpeg_params=["-movflags", "+faststart"],
             logger=None,
             fps=fps,
         )

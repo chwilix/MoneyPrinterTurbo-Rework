@@ -41,7 +41,12 @@ async def serve_index():
 @app.get("/api/videos")
 async def list_videos(q: str = Query(default="")):
     videos = backlot_service.list_videos(query=q)
-    stats = backlot_service.get_stats()
+    total_size = sum(v.get("file_size", 0) for v in videos)
+    stats = {
+        "count": len(videos),
+        "total_bytes": total_size,
+        "total_mb": round(total_size / (1024 * 1024), 2),
+    }
     return {"videos": videos, "stats": stats}
 
 
@@ -66,7 +71,11 @@ async def stream_video(video_id: str):
     return FileResponse(
         video["video_path"],
         media_type="video/mp4",
-        filename="video.mp4",
+        content_disposition_type="inline",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "public, max-age=3600",
+        },
     )
 
 
@@ -79,7 +88,14 @@ async def get_thumbnail(video_id: str):
     if not thumb or not os.path.isfile(thumb):
         # Fallback 1x1 transparent png or 404
         raise HTTPException(status_code=404, detail="Thumbnail not available")
-    return FileResponse(thumb, media_type="image/jpeg")
+    return FileResponse(
+        thumb,
+        media_type="image/jpeg",
+        content_disposition_type="inline",
+        headers={
+            "Cache-Control": "public, max-age=86400, immutable",
+        },
+    )
 
 
 @app.get("/api/videos/{video_id}/download")

@@ -32,7 +32,7 @@ def generate_thumbnail(video_path: str, thumbnail_path: str) -> bool:
 
     os.makedirs(os.path.dirname(thumbnail_path), exist_ok=True)
 
-    # 1. Try ffmpeg CLI
+    # 1. Try ffmpeg CLI (scale down to max 540px width for fast web rendering)
     try:
         cmd = [
             "ffmpeg",
@@ -41,10 +41,12 @@ def generate_thumbnail(video_path: str, thumbnail_path: str) -> bool:
             "00:00:01.000",
             "-i",
             video_path,
+            "-vf",
+            "scale='min(540,iw)':-1",
             "-vframes",
             "1",
             "-q:v",
-            "2",
+            "3",
             thumbnail_path,
         ]
         res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
@@ -99,8 +101,28 @@ def ingest_task_video(
     dest_thumb = os.path.join(item_dir, "thumbnail.jpg")
     dest_meta = os.path.join(item_dir, "metadata.json")
 
-    # 1. Copy video to backlot
-    shutil.copy2(src_video, dest_video)
+    # 1. Copy video to backlot with faststart optimization for instant web streaming
+    copied = False
+    try:
+        cmd = [
+            "ffmpeg",
+            "-y",
+            "-i",
+            src_video,
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+            dest_video,
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        if res.returncode == 0 and os.path.isfile(dest_video) and os.path.getsize(dest_video) > 0:
+            copied = True
+    except Exception as e:
+        logger.debug(f"faststart copy failed, falling back to direct copy: {e}")
+
+    if not copied:
+        shutil.copy2(src_video, dest_video)
 
     # 2. Generate thumbnail
     generate_thumbnail(dest_video, dest_thumb)
