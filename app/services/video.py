@@ -1581,6 +1581,56 @@ def generate_video(
             video_clip = CompositeVideoClip([video_clip, *text_clips])
             clip_stack.callback(video_clip.close)
 
+        # Watermark / Brand Logo Overlay
+        watermark_text = getattr(params, "watermark_text", None)
+        if watermark_text is None:
+            watermark_text = config.app.get("watermark_text", "")
+        watermark_text = str(watermark_text or "").strip()
+
+        if watermark_text:
+            try:
+                watermark_pos = getattr(params, "watermark_position", None) or config.app.get("watermark_position", "top-right")
+                watermark_opacity = float(getattr(params, "watermark_opacity", None) or config.app.get("watermark_opacity", 0.55))
+                vw, vh = video_clip.w, video_clip.h
+                margin_x = int(vw * 0.04)
+                margin_y = int(vh * 0.035)
+
+                wm_clip = TextClip(
+                    text=watermark_text,
+                    font=font_path,
+                    font_size=max(24, int(params.font_size * 0.45)),
+                    color="white",
+                    stroke_color="black",
+                    stroke_width=2,
+                ).with_duration(video_clip.duration)
+
+                if hasattr(wm_clip, "with_opacity"):
+                    wm_clip = wm_clip.with_opacity(watermark_opacity)
+
+                # Calculate position
+                if watermark_pos == "top-right":
+                    wm_x = vw - wm_clip.w - margin_x
+                    wm_y = margin_y
+                elif watermark_pos == "bottom-right":
+                    wm_x = vw - wm_clip.w - margin_x
+                    wm_y = vh - wm_clip.h - margin_y - int(vh * 0.08)
+                elif watermark_pos == "top-left":
+                    wm_x = margin_x
+                    wm_y = margin_y
+                elif watermark_pos == "bottom-left":
+                    wm_x = margin_x
+                    wm_y = vh - wm_clip.h - margin_y - int(vh * 0.08)
+                else:
+                    wm_x = vw - wm_clip.w - margin_x
+                    wm_y = margin_y
+
+                wm_clip = wm_clip.with_position((wm_x, wm_y))
+                video_clip = CompositeVideoClip([video_clip, wm_clip])
+                clip_stack.callback(video_clip.close)
+                logger.info(f"applied watermark '{watermark_text}' at {watermark_pos}")
+            except Exception as e:
+                logger.warning(f"failed to apply watermark: {e}")
+
         bgm_enabled = bgm_service.should_use_bgm(
             params.bgm_type, params.bgm_volume
         )

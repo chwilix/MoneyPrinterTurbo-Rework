@@ -1,11 +1,16 @@
 import json
 import os
+import random
+import re
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from loguru import logger
 
+from app.models.schema import VideoAspect
+from app.services import cover_service, llm, material
 from app.utils import utils
 
 
@@ -304,6 +309,19 @@ def list_videos(query: str = "") -> List[Dict[str, Any]]:
                 if q not in title and q not in script:
                     continue
 
+            cover_file = os.path.join(entry.path, "cover.jpg")
+            has_cov = os.path.isfile(cover_file) and os.path.getsize(cover_file) > 0
+            metadata["has_cover"] = has_cov
+            if has_cov:
+                cov_mtime = int(os.path.getmtime(cover_file))
+                metadata["cover_updated_at"] = cov_mtime
+                try:
+                    if not os.path.isfile(thumb_path) or os.path.getmtime(thumb_path) < cov_mtime or os.path.getsize(thumb_path) != os.path.getsize(cover_file):
+                        shutil.copy2(cover_file, thumb_path)
+                        metadata["has_thumbnail"] = True
+                except Exception:
+                    pass
+
             metadata["has_social_pack"] = bool(
                 metadata.get("social_pack")
                 and isinstance(metadata.get("social_pack"), dict)
@@ -491,3 +509,640 @@ def import_existing_tasks() -> int:
 
     logger.info(f"imported {imported_count} existing videos into Backlot")
     return imported_count
+
+
+def get_or_analyze_hook(
+    video_id: str,
+    force: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Retrieves or analyzes viral hook & retention score for a Backlot video."""
+    video = get_video(video_id)
+    if not video:
+        logger.warning(f"video not found for hook analysis: {video_id}")
+        return None
+
+    item_dir = os.path.dirname(video["video_path"])
+    meta_path = os.path.join(item_dir, "metadata.json")
+
+    existing_hook = video.get("hook_analysis")
+    if not force and isinstance(existing_hook, dict) and existing_hook.get("score") is not None:
+        return existing_hook
+
+    subject = video.get("subject") or video.get("title") or video_id
+    script = video.get("script") or ""
+    try:
+        hook_data = llm.analyze_hook(video_script=script, video_subject=subject)
+    except Exception as e:
+        logger.error(f"failed to analyze hook for {video_id}: {e}")
+        return None
+
+    if hook_data:
+        video["hook_analysis"] = hook_data
+        try:
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump(video, f, ensure_ascii=False, indent=2)
+            logger.info(f"saved hook analysis to metadata.json for video {video_id}")
+        except Exception as e:
+            logger.error(f"failed to save metadata with hook analysis for {video_id}: {e}")
+
+    return hook_data
+
+
+def generate_and_save_cover(
+    video_id: str,
+    title: str = "",
+    subtitle: str = "",
+    theme: str = "yellow",
+    position: str = "center",
+    timestamp: float = 1.0,
+) -> Optional[Dict[str, Any]]:
+    """Generates a high-CTR YouTube Shorts cover image for a Backlot video."""
+    video = get_video(video_id)
+    if not video:
+        logger.warning(f"video not found for cover generation: {video_id}")
+        return None
+
+    video_path = video["video_path"]
+    item_dir = os.path.dirname(video_path)
+    cover_path = os.path.join(item_dir, "cover.jpg")
+    meta_path = os.path.join(item_dir, "metadata.json")
+
+    chosen_title = (title or "").strip()
+    if not chosen_title:
+        chosen_title = video.get("title") or video.get("subject") or "SHORTS VİDEOSU"
+
+    success = cover_service.generate_shorts_cover(
+        video_path=video_path,
+        output_path=cover_path,
+        title=chosen_title,
+        subtitle=subtitle.strip(),
+        theme=theme,
+        position=position,
+        timestamp=timestamp,
+    )
+
+    if success and os.path.isfile(cover_path):
+        video["has_cover"] = True
+        video["cover_updated_at"] = int(time.time())
+        video["cover_settings"] = {
+            "title": chosen_title,
+            "subtitle": subtitle.strip(),
+            "theme": theme,
+            "position": position,
+            "timestamp": timestamp,
+            "updated_at": datetime.now().isoformat(),
+        }
+        thumb_path = os.path.join(item_dir, "thumbnail.jpg")
+        try:
+            shutil.copy2(cover_path, thumb_path)
+            video["has_thumbnail"] = True
+        except Exception as e:
+            logger.warning(f"failed to sync thumbnail.jpg: {e}")
+
+        try:
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump(video, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            logger.warning(f"could not update metadata for cover: {e}")
+
+        return {
+            "success": True,
+            "cover_path": cover_path,
+            "cover_url": f"/api/videos/{video_id}/cover?t={video['cover_updated_at']}",
+        }
+
+    return None
+
+
+def get_cover_path(video_id: str) -> Optional[str]:
+    """Returns the cover image path if it exists."""
+    video = get_video(video_id)
+    if not video:
+        return None
+    item_dir = os.path.dirname(video["video_path"])
+    cover_path = os.path.join(item_dir, "cover.jpg")
+    return cover_path if os.path.isfile(cover_path) and os.path.getsize(cover_path) > 0 else None
+
+
+def get_video_segments(video_id: str, force: bool = False) -> List[Dict[str, Any]]:
+    """Returns the timeline segments (scenes) of the video with search terms and previews."""
+    video = get_video(video_id)
+    if not video:
+        return []
+
+    item_dir = os.path.dirname(video["video_path"])
+    meta_path = os.path.join(item_dir, "metadata.json")
+    video_path = video["video_path"]
+
+    # If segments already computed, and not forcing recalculation
+    existing_segments = video.get("segments")
+    if not force and existing_segments and isinstance(existing_segments, list) and len(existing_segments) > 0:
+        return existing_segments
+
+    task_id = video.get("task_id", "")
+    material_sources = []
+    clip_dur = 4.0
+    search_terms = []
+
+    if task_id:
+        script_file = os.path.join(utils.task_dir(task_id), "script.json")
+        if os.path.isfile(script_file):
+            try:
+                with open(script_file, "r", encoding="utf-8") as f:
+                    sdata = json.load(f)
+                    material_sources = sdata.get("material_sources") or []
+                    params = sdata.get("params") or {}
+                    clip_dur = float(params.get("video_clip_duration") or 4.0)
+                    search_terms = sdata.get("search_terms") or []
+            except Exception as e:
+                logger.warning(f"failed to read task script for segments: {e}")
+
+    duration = float(video.get("duration") or 0.0)
+    if duration <= 0:
+        try:
+            from moviepy.video.io.VideoFileClip import VideoFileClip
+            with VideoFileClip(video_path) as clip:
+                duration = float(clip.duration or 0.0)
+        except Exception:
+            duration = 30.0
+
+    seg_dir = os.path.join(item_dir, "segments")
+    os.makedirs(seg_dir, exist_ok=True)
+
+    segments = []
+
+    # Case 1: Exact materials from task script (highest accuracy, exactly 13 scenes when 13 materials)
+    if material_sources:
+        cum_t = 0.0
+        for i, mat in enumerate(material_sources):
+            if cum_t >= duration - 0.2:
+                break
+            mat_dur = float(mat.get("duration") or clip_dur)
+            take_len = min(mat_dur, clip_dur)
+            st = round(cum_t, 2)
+            et = round(min(duration, cum_t + take_len), 2)
+            term = mat.get("search_term") or (search_terms[i] if i < len(search_terms) else f"Sahne {i+1}")
+            segments.append({
+                "index": i,
+                "start_time": st,
+                "end_time": et,
+                "duration": round(et - st, 2),
+                "search_term": term,
+                "provider": mat.get("provider", "pexels"),
+            })
+            cum_t += take_len
+
+        # Ensure last segment extends to total duration
+        if segments and segments[-1]["end_time"] < duration - 0.05:
+            segments[-1]["end_time"] = round(duration, 2)
+            segments[-1]["duration"] = round(duration - segments[-1]["start_time"], 2)
+
+    # Case 2: FFmpeg scene detection for videos without task script
+    if not segments:
+        scene_cuts = []
+        try:
+            cmd = [
+                "ffmpeg", "-i", video_path,
+                "-filter:v", "select='gt(scene,0.22)',showinfo",
+                "-f", "null", "-"
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15)
+            pts_times = re.findall(r"pts_time:([0-9\.]+)", res.stderr or "")
+            scene_cuts = [float(t) for t in pts_times if float(t) > 0.8 and float(t) < duration - 0.8]
+        except Exception as e:
+            logger.debug(f"ffmpeg scene detection failed: {e}")
+
+        if len(scene_cuts) >= 2:
+            all_points = [0.0] + sorted(scene_cuts) + [duration]
+            clean_points = [0.0]
+            for pt in all_points[1:]:
+                if pt - clean_points[-1] >= 1.5:
+                    clean_points.append(pt)
+            if clean_points[-1] < duration:
+                clean_points[-1] = duration
+
+            for i in range(len(clean_points) - 1):
+                st = round(clean_points[i], 2)
+                et = round(clean_points[i + 1], 2)
+                term = search_terms[i] if i < len(search_terms) else f"Sahne {i+1}"
+                segments.append({
+                    "index": i,
+                    "start_time": st,
+                    "end_time": et,
+                    "duration": round(et - st, 2),
+                    "search_term": term,
+                })
+
+    # Case 3: Fallback uniform 4.0s slicing
+    if not segments:
+        step = 4.0
+        num_segs = max(1, round(duration / step))
+        seg_dur = duration / num_segs
+        for i in range(num_segs):
+            st = round(i * seg_dur, 2)
+            et = round(duration if i == num_segs - 1 else (i + 1) * seg_dur, 2)
+            term = search_terms[i] if i < len(search_terms) else f"Sahne {i+1}"
+            segments.append({
+                "index": i,
+                "start_time": st,
+                "end_time": et,
+                "duration": round(et - st, 2),
+                "search_term": term,
+            })
+
+    # Generate preview frames for each segment
+    for seg in segments:
+        i = seg["index"]
+        st = seg["start_time"]
+        et = seg["end_time"]
+        preview_file = f"segment_{i}.jpg"
+        preview_path = os.path.join(seg_dir, preview_file)
+
+        if force or not os.path.isfile(preview_path):
+            mid_t = round(st + min(1.0, (et - st) / 2.0), 2)
+            try:
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-ss", str(mid_t), "-i", video_path,
+                        "-vf", "scale='min(360,iw)':-1", "-vframes", "1", "-q:v", "4", preview_path
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=5,
+                )
+            except Exception as e:
+                logger.debug(f"segment preview failed for {i}: {e}")
+        seg["has_preview"] = os.path.isfile(preview_path)
+
+    video["segments"] = segments
+    try:
+        with open(meta_path, "w", encoding="utf-8") as f:
+            json.dump(video, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        logger.warning(f"failed to save segments to metadata: {e}")
+
+    return segments
+
+
+def save_uploaded_cover(video_id: str, file_bytes: bytes) -> Dict[str, Any]:
+    """Saves an uploaded image (e.g. from ChatGPT) as 9:16 Shorts cover (1080x1920)."""
+    video = get_video(video_id)
+    if not video:
+        raise ValueError(f"Video bulunamadı: {video_id}")
+
+    item_dir = os.path.dirname(video["video_path"])
+    meta_path = os.path.join(item_dir, "metadata.json")
+    cover_path = os.path.join(item_dir, "cover.jpg")
+
+    import io
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(file_bytes))
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+
+    # Target: 1080x1920 (9:16)
+    target_w, target_h = 1080, 1920
+    img_ratio = img.width / img.height
+    target_ratio = target_w / target_h
+
+    if abs(img_ratio - target_ratio) < 0.02:
+        img_resized = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    else:
+        if img_ratio > target_ratio:
+            new_w = int(img.height * target_ratio)
+            offset = (img.width - new_w) // 2
+            img_cropped = img.crop((offset, 0, offset + new_w, img.height))
+        else:
+            new_h = int(img.width / target_ratio)
+            offset = (img.height - new_h) // 2
+            img_cropped = img.crop((0, offset, img.width, offset + new_h))
+        img_resized = img_cropped.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
+    img_resized.save(cover_path, "JPEG", quality=95)
+
+    video["has_cover"] = True
+    video["cover_source"] = "uploaded"
+    video["cover_updated_at"] = int(time.time())
+
+    # Sync to thumbnail.jpg so gallery cards and external views display the cover
+    thumb_path = os.path.join(item_dir, "thumbnail.jpg")
+    try:
+        shutil.copy2(cover_path, thumb_path)
+        video["has_thumbnail"] = True
+    except Exception as e:
+        logger.warning(f"failed to sync thumbnail.jpg from cover: {e}")
+
+    with open(meta_path, "w", encoding="utf-8") as f:
+        json.dump(video, f, ensure_ascii=False, indent=2)
+
+    logger.success(f"saved uploaded cover for {video_id} (1080x1920)")
+    return {
+        "success": True,
+        "video_id": video_id,
+        "cover_url": f"/api/videos/{video_id}/cover?t={int(time.time())}",
+    }
+
+
+def generate_ai_cover(video_id: str, prompt: str) -> Dict[str, Any]:
+    """Generates a 9:16 AI image cover using Pollinations (Flux) or configured image provider."""
+    video = get_video(video_id)
+    if not video:
+        raise ValueError(f"Video bulunamadı: {video_id}")
+
+    item_dir = os.path.dirname(video["video_path"])
+    meta_path = os.path.join(item_dir, "metadata.json")
+    cover_path = os.path.join(item_dir, "cover.jpg")
+
+    import io
+    import urllib.parse
+    import urllib.request
+    from PIL import Image
+
+    clean_prompt = (prompt or "").strip()[:1000]
+    if not clean_prompt:
+        subj = video.get("subject") or video.get("title") or "YouTube Shorts video"
+        clean_prompt = f"A viral 9:16 vertical YouTube Shorts thumbnail about {subj}, high CTR 3D typography, cinematic dramatic lighting, hyper-realistic, 8k resolution"
+
+    encoded_prompt = urllib.parse.quote(clean_prompt)
+    api_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1080&height=1920&model=flux&enhance=true&nologo=true"
+
+    logger.info(f"generating AI cover via Pollinations Flux for {video_id}...")
+    req = urllib.request.Request(
+        api_url,
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) MoneyPrinterTurbo/1.0"}
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        img_data = resp.read()
+
+    img = Image.open(io.BytesIO(img_data))
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+
+    if img.size != (1080, 1920):
+        img = img.resize((1080, 1920), Image.Resampling.LANCZOS)
+
+    img.save(cover_path, "JPEG", quality=95)
+
+    video["has_cover"] = True
+    video["cover_source"] = "ai_generated"
+    video["cover_prompt"] = clean_prompt
+    video["cover_updated_at"] = int(time.time())
+
+    thumb_path = os.path.join(item_dir, "thumbnail.jpg")
+    try:
+        shutil.copy2(cover_path, thumb_path)
+        video["has_thumbnail"] = True
+    except Exception as e:
+        logger.warning(f"failed to sync thumbnail.jpg: {e}")
+
+    with open(meta_path, "w", encoding="utf-8") as f:
+        json.dump(video, f, ensure_ascii=False, indent=2)
+
+    logger.success(f"generated AI cover for {video_id} (1080x1920)")
+    return {
+        "success": True,
+        "video_id": video_id,
+        "cover_url": f"/api/videos/{video_id}/cover?t={int(time.time())}",
+    }
+
+
+def get_segment_preview_path(video_id: str, segment_index: int) -> Optional[str]:
+    """Returns the preview frame path for a given segment."""
+    video = get_video(video_id)
+    if not video:
+        return None
+    item_dir = os.path.dirname(video["video_path"])
+    preview_path = os.path.join(item_dir, "segments", f"segment_{segment_index}.jpg")
+    return preview_path if os.path.isfile(preview_path) else None
+
+
+def search_segment_candidates(video_id: str, segment_index: int, query: str = "") -> List[Dict[str, Any]]:
+    """Searches Pexels and Pixabay for replacement candidate clips for a segment."""
+    video = get_video(video_id)
+    if not video:
+        return []
+
+    segments = get_video_segments(video_id)
+    if segment_index < 0 or segment_index >= len(segments):
+        return []
+
+    seg = segments[segment_index]
+    term = (query or seg.get("search_term") or video.get("subject", "nature")).strip()
+
+    aspect_str = video.get("aspect", "9:16")
+    aspect = VideoAspect.portrait if aspect_str == "9:16" else (VideoAspect.landscape if aspect_str == "16:9" else VideoAspect.square)
+    min_dur = max(1, int(seg.get("duration", 4)))
+
+    candidates: List[MaterialInfo] = []
+    try:
+        candidates = material.search_videos_pexels(term, minimum_duration=min_dur, video_aspect=aspect)
+    except Exception as e:
+        logger.warning(f"pexels search failed: {e}")
+
+    if not candidates:
+        try:
+            candidates = material.search_videos_pixabay(term, minimum_duration=min_dur, video_aspect=aspect)
+        except Exception as e:
+            logger.warning(f"pixabay search failed: {e}")
+
+    results = []
+    for c in candidates[:8]:
+        sinfo = c.source_info if isinstance(c.source_info, dict) else {}
+        results.append({
+            "url": c.url,
+            "duration": c.duration,
+            "provider": c.provider,
+            "source_page": sinfo.get("source_page"),
+            "search_term": term,
+        })
+    return results
+
+
+def replace_video_segment(
+    video_id: str,
+    segment_index: int,
+    new_search_term: str = "",
+    candidate_url: str = "",
+) -> Dict[str, Any]:
+    """Fast-replaces a video scene clip using FFmpeg without re-synthesizing audio or losing sync."""
+    video = get_video(video_id)
+    if not video:
+        raise ValueError(f"Video {video_id} not found")
+
+    video_path = video["video_path"]
+    item_dir = os.path.dirname(video_path)
+    meta_path = os.path.join(item_dir, "metadata.json")
+
+    segments = get_video_segments(video_id)
+    if segment_index < 0 or segment_index >= len(segments):
+        raise ValueError(f"Invalid segment index: {segment_index}")
+
+    target_seg = segments[segment_index]
+    start_t = float(target_seg["start_time"])
+    end_t = float(target_seg["end_time"])
+    seg_dur = float(target_seg["duration"])
+    total_dur = float(video.get("duration", end_t))
+
+    aspect_str = video.get("aspect", "9:16")
+    aspect = VideoAspect.portrait if aspect_str == "9:16" else (VideoAspect.landscape if aspect_str == "16:9" else VideoAspect.square)
+    target_w, target_h = aspect.to_resolution()
+
+    term = (new_search_term or target_seg.get("search_term") or video.get("subject", "nature")).strip()
+
+    # Step 1: Acquire replacement clip
+    replacement_raw_path = ""
+    if candidate_url:
+        replacement_raw_path = material.save_video(video_url=candidate_url)
+
+    if not replacement_raw_path or not os.path.isfile(replacement_raw_path):
+        candidates = search_segment_candidates(video_id, segment_index, query=term)
+        if not candidates:
+            # Fallback search with generic term
+            candidates = search_segment_candidates(video_id, segment_index, query="cinematic background")
+        if not candidates:
+            raise ValueError(f"'{term}' için uygun klip bulunamadı. Lütfen başka bir arama kelimesi girin.")
+        
+        # Pick randomly from top 4 candidates for freshness
+        chosen = random.choice(candidates[:min(len(candidates), 4)])
+        replacement_raw_path = material.save_video(video_url=chosen["url"])
+
+    if not replacement_raw_path or not os.path.isfile(replacement_raw_path):
+        raise RuntimeError("Yeni klip indirilemedi")
+
+    # Step 2: Slice & Concat with FFmpeg
+    temp_dir = os.path.join(item_dir, f"temp_splice_{int(time.time())}_{random.randint(100,999)}")
+    os.makedirs(temp_dir, exist_ok=True)
+
+    try:
+        part_files = []
+
+        # Part 1: Video before target segment (0 -> start_t)
+        if start_t > 0.05:
+            part1 = os.path.join(temp_dir, "part1.mp4")
+            cmd_p1 = [
+                "ffmpeg", "-y", "-ss", "0", "-to", str(start_t),
+                "-i", video_path,
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-an",
+                part1,
+            ]
+            res1 = subprocess.run(cmd_p1, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+            if res1.returncode != 0 or not os.path.isfile(part1):
+                raise RuntimeError(f"FFmpeg part1 kesilemedi: {res1.stderr.decode('utf-8', errors='ignore')}")
+            part_files.append(part1)
+
+        # Part 2: Replacement clip scaled, cropped, looped if needed, and trimmed to seg_dur
+        part2 = os.path.join(temp_dir, "part2.mp4")
+        filter_str = f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30"
+        cmd_p2 = [
+            "ffmpeg", "-y",
+            "-stream_loop", "-1",
+            "-i", replacement_raw_path,
+            "-t", str(seg_dur),
+            "-vf", filter_str,
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-an",
+            part2,
+        ]
+        res2 = subprocess.run(cmd_p2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
+        if res2.returncode != 0 or not os.path.isfile(part2):
+            raise RuntimeError(f"Yeni klip FFmpeg ile işlenemedi: {res2.stderr.decode('utf-8', errors='ignore')}")
+        part_files.append(part2)
+
+        # Part 3: Video after target segment (end_t -> total_dur)
+        if end_t < total_dur - 0.05:
+            part3 = os.path.join(temp_dir, "part3.mp4")
+            cmd_p3 = [
+                "ffmpeg", "-y", "-ss", str(end_t),
+                "-i", video_path,
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-an",
+                part3,
+            ]
+            res3 = subprocess.run(cmd_p3, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+            if res3.returncode != 0 or not os.path.isfile(part3):
+                raise RuntimeError(f"FFmpeg part3 kesilemedi: {res3.stderr.decode('utf-8', errors='ignore')}")
+            part_files.append(part3)
+
+        # Concat list file
+        concat_txt = os.path.join(temp_dir, "concat.txt")
+        with open(concat_txt, "w", encoding="utf-8") as f:
+            for pf in part_files:
+                f.write(f"file '{os.path.abspath(pf).replace(chr(92), '/')}'\n")
+
+        # Concat video stream
+        video_concat = os.path.join(temp_dir, "video_concat.mp4")
+        cmd_concat = [
+            "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+            "-i", concat_txt,
+            "-c:v", "copy",
+            video_concat,
+        ]
+        res_cc = subprocess.run(cmd_concat, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+        if res_cc.returncode != 0 or not os.path.isfile(video_concat):
+            raise RuntimeError("Video parçaları birleştirilemedi")
+
+        # Mux with original audio and faststart
+        final_new_video = os.path.join(temp_dir, "video_final.mp4")
+        cmd_mux = [
+            "ffmpeg", "-y",
+            "-i", video_concat,
+            "-i", video_path,
+            "-map", "0:v:0",
+            "-map", "1:a:0?",
+            "-c:v", "copy",
+            "-c:a", "copy",
+            "-movflags", "+faststart",
+            final_new_video,
+        ]
+        res_mux = subprocess.run(cmd_mux, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
+        if res_mux.returncode != 0 or not os.path.isfile(final_new_video) or os.path.getsize(final_new_video) == 0:
+            raise RuntimeError("Ses ve yeni video birleştirilemedi")
+
+        # Backup old video and replace
+        backup_path = os.path.join(item_dir, "video_prev.mp4")
+        shutil.copy2(video_path, backup_path)
+        shutil.move(final_new_video, video_path)
+
+        # Update segment info in metadata
+        target_seg["search_term"] = term
+        segments[segment_index] = target_seg
+        video["segments"] = segments
+        video["file_size"] = os.path.getsize(video_path)
+
+        # Regenerate segment preview
+        seg_dir = os.path.join(item_dir, "segments")
+        os.makedirs(seg_dir, exist_ok=True)
+        preview_path = os.path.join(seg_dir, f"segment_{segment_index}.jpg")
+        mid_t = start_t + min(1.0, seg_dur / 2.0)
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-ss", str(mid_t), "-i", video_path,
+                    "-vf", "scale='min(360,iw)':-1", "-vframes", "1", "-q:v", "4", preview_path
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=5,
+            )
+        except Exception:
+            pass
+
+        # Update thumbnail if segment 0 was replaced
+        if segment_index == 0:
+            thumb_path = os.path.join(item_dir, "thumbnail.jpg")
+            generate_thumbnail(video_path, thumb_path)
+
+        with open(meta_path, "w", encoding="utf-8") as f:
+            json.dump(video, f, ensure_ascii=False, indent=2)
+
+        logger.success(f"segment {segment_index} replaced successfully for {video_id}")
+
+        return {
+            "success": True,
+            "segment_index": segment_index,
+            "search_term": term,
+            "start_time": start_t,
+            "end_time": end_t,
+            "preview_url": f"/api/videos/{video_id}/segments/{segment_index}/preview?t={int(time.time())}",
+        }
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)

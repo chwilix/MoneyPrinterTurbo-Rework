@@ -133,6 +133,9 @@ class VideoParams(BaseModel):
     font_size: int = 60
     stroke_color: Optional[str] = "#000000"
     stroke_width: float = 1.5
+    watermark_text: Optional[str] = ""
+    watermark_position: Optional[str] = "top-right"  # top-right, top-left, bottom-right, bottom-left
+    watermark_opacity: Optional[float] = 0.55
     n_threads: Optional[int] = 2
     paragraph_number: int = Field(default=1, ge=1, le=10)
     video_script_prompt: str = Field(default="", max_length=2000)

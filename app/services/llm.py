@@ -1405,6 +1405,302 @@ def generate_social_pack(
     return _fallback_social_pack(video_subject, video_script)
 
 
+# =============================================================================
+# Viral Hook & Retention Score Analyzer
+# =============================================================================
+
+def build_hook_analysis_prompt(
+    video_subject: str,
+    video_script: str = "",
+    language: str = DEFAULT_SOCIAL_LANGUAGE,
+) -> str:
+    video_subject = _limit_social_text(
+        video_subject, MAX_SOCIAL_SUBJECT_LENGTH, "video_subject"
+    )
+    video_script = _limit_social_text(
+        video_script, MAX_SOCIAL_SCRIPT_LENGTH, "video_script"
+    )
+    language_instruction = _social_language_instruction(language)
+
+    prompt = f"""
+# Role: Elite Short-Form Video Retention & Viral Hook Strategist (TikTok, YouTube Shorts, Instagram Reels)
+
+## Goal
+Critically analyze the first 3-5 seconds (the "Hook") of this video script. Evaluate its ability to stop viewers from scrolling, create a massive curiosity gap, and maximize 3-second retention rate. Then provide 3 significantly stronger viral hook rewrites.
+
+## Evaluation Criteria:
+1. Curiosity Gap: Does it create an irresistible question or mystery?
+2. Pattern Interrupt: Does it break the viewer's autopilot scroll?
+3. Clarity & Brevity: Is it concise, punchy, and free of fluff?
+4. Stakes: Does the viewer feel they will miss out if they swipe away?
+
+## Constraints
+1. Respond ONLY with a single valid minified JSON object. No markdown, no code fences, no commentary.
+2. The JSON must contain exactly these keys: "score", "grade", "hook_text", "critique", "alternatives".
+3. "score": An integer between 0 and 100 representing retention power.
+4. "grade": One of: "🔥 Mükemmel Kanca" (85-100), "⚡ İyi Kanca" (65-84), or "⚠️ Geliştirilmeli" (<65).
+5. "hook_text": The extracted opening 1-2 sentences from the script.
+6. "critique": A sharp, 1-2 sentence actionable feedback in the requested language explaining what works and what is weak.
+7. "alternatives": An array of exactly 3 different high-impact, punchy hook rewrites (each under 100 characters):
+   - Option 1 (Curiosity Gap / Intriguing Question)
+   - Option 2 (Shocking Fact / High Stakes Data)
+   - Option 3 (Direct Challenge / "Sakın Yapmayın" or Bold Statement)
+8. {language_instruction}
+
+## Output JSON Example
+{{"score":78,"grade":"⚡ İyi Kanca","hook_text":"Çocukken yaz tatili sonsuz gibi gelirken yıllar sonra çok hızlı geçer.","critique":"Güzel bir tespit fakat ilk 2 saniyede izleyiciyi doğrudan içine çekecek çarpıcı bir soru veya merak boşluğu eksik.","alternatives":["Bunu hayatınız boyunca yanlış biliyordunuz: Zaman neden yaşlandıkça hızlanır?","1 yıl, çocukken hayatınızın %20'si iken şimdi sadece %2'si! İşte sırrı.","Zaman aslında hızlanmıyor; beyniniz sizi kandırıyor!"]}}
+
+## Video Context
+### Subject:
+{video_subject}
+
+### Script:
+{video_script}
+""".strip()
+    return prompt
+
+
+def _parse_hook_analysis(response: str, fallback_script: str = "") -> dict:
+    data = None
+    try:
+        data = json.loads(_strip_code_fence(response))
+    except Exception:
+        match = re.search(r"\{.*\}", response or "", re.DOTALL)
+        if match:
+            try:
+                data = json.loads(match.group())
+            except Exception:
+                pass
+
+    if not isinstance(data, dict):
+        raise ValueError("hook analysis response is not a JSON object")
+
+    score = int(data.get("score", 70))
+    score = max(10, min(99, score))
+
+    grade = str(data.get("grade", ""))
+    if not grade:
+        if score >= 85:
+            grade = "🔥 Mükemmel Kanca"
+        elif score >= 65:
+            grade = "⚡ İyi Kanca"
+        else:
+            grade = "⚠️ Geliştirilmeli"
+
+    hook_text = str(data.get("hook_text", "")).strip()
+    if not hook_text and fallback_script:
+        hook_text = re.split(r"(?<=[.!?。！？])\s+", fallback_script)[0]
+
+    critique = str(data.get("critique", "")).strip() or "Kanca incelendi."
+
+    raw_alt = data.get("alternatives", [])
+    if isinstance(raw_alt, str):
+        raw_alt = [raw_alt]
+    elif not isinstance(raw_alt, list):
+        raw_alt = []
+
+    alternatives = [str(a).strip() for a in raw_alt if str(a).strip()][:3]
+
+    return {
+        "score": score,
+        "grade": grade,
+        "hook_text": hook_text[:200],
+        "critique": critique[:500],
+        "alternatives": alternatives,
+    }
+
+
+def _fallback_hook_analysis(video_subject: str, video_script: str) -> dict:
+    script = (video_script or "").strip()
+    first_sentence = ""
+    if script:
+        first_sentence = re.split(r"(?<=[.!?。！？])\s+", script)[0]
+    first_sentence = first_sentence or video_subject or "Bu videodaki inanılmaz gerçek."
+
+    subj = video_subject or "bu konu"
+
+    return {
+        "score": 75,
+        "grade": "⚡ İyi Kanca",
+        "hook_text": first_sentence[:200],
+        "critique": "Açılış anlaşılır ancak izleyicide kaydırmayı önleyecek daha acil bir merak unsuru eklenebilir.",
+        "alternatives": [
+            f"Bunu hayatınız boyunca yanlış biliyordunuz: {subj}!",
+            f"Her 10 kişiden 9'unun farkında olmadığı o gerçek!",
+            f"Sakın geçmeyin: {subj} hakkında bilmeniz gereken tek şey!",
+        ],
+    }
+
+
+def analyze_hook(
+    video_subject: str,
+    video_script: str = "",
+    language: str = DEFAULT_SOCIAL_LANGUAGE,
+) -> dict:
+    """
+    Analyzes the opening hook (first 3 seconds) of a video script,
+    scores retention (0-100), and suggests 3 viral hook rewrites.
+    """
+    video_subject = _limit_social_text(
+        video_subject, MAX_SOCIAL_SUBJECT_LENGTH, "video_subject"
+    )
+    video_script = _limit_social_text(
+        video_script, MAX_SOCIAL_SCRIPT_LENGTH, "video_script"
+    )
+    language = _normalize_social_language(language)
+
+    prompt = build_hook_analysis_prompt(
+        video_subject=video_subject,
+        video_script=video_script,
+        language=language,
+    )
+    logger.info(f"analyzing hook for video: subject='{video_subject[:50]}'...")
+
+    for i in range(_max_retries):
+        try:
+            response = _generate_response(prompt)
+            if isinstance(response, str) and "Error: " in response:
+                logger.error(f"failed to analyze hook: {response}")
+                break
+            analysis = _parse_hook_analysis(response, fallback_script=video_script)
+            if len(analysis.get("alternatives", [])) > 0:
+                logger.success(
+                    f"hook analysis completed: score={analysis['score']}, grade='{analysis['grade']}'"
+                )
+                return analysis
+        except Exception as e:
+            logger.warning(f"failed to parse hook analysis: {str(e)}")
+
+        if i < _max_retries - 1:
+            logger.warning(f"retrying hook analysis... {i + 1}")
+
+    logger.warning("falling back to heuristic hook analysis")
+    return _fallback_hook_analysis(video_subject, video_script)
+
+
+def build_thumbnail_prompt_builder(
+    video_subject: str,
+    video_script: str = "",
+    language: str = DEFAULT_SOCIAL_LANGUAGE,
+) -> str:
+    prompt = f"""
+You are a world-class YouTube Shorts & TikTok Thumbnail Art Director specializing in viral, 9:16 high-CTR (Click-Through Rate) thumbnails with dramatic visual storytelling (like MrBeast, Vox, and top documentary creators).
+
+Based on the provided video subject and script, generate a comprehensive, highly creative visual concept and an exact ChatGPT / DALL-E 3 prompt.
+
+## Design Requirements:
+1. **Aspect Ratio:** 9:16 vertical (for YouTube Shorts / TikTok / Reels).
+2. **Typography (Top 25%):** Bold, massive 3D text in Turkish with high contrast (bright yellow, intense red, or pure white with thick black outline and dramatic drop shadow).
+3. **Central Subject:** Emotional, relatable human character or prominent focus object matching the opening hook of the video.
+4. **Visual Metaphors & Curiosity Magnets:** Include contrasting visual elements that tell a story (e.g., fast spinning clocks with motion blur, a "Dün" polaroid picture vs "Bugün" thought bubble, split before/after, dramatic scale differences).
+5. **Lighting & Style:** Cinematic lighting, volumetric glow, high dynamic range, hyper-detailed photography, high color saturation.
+
+## Output Format
+Return strictly a single valid JSON object with NO markdown fence or extra text:
+{{
+  "suggested_title": "Büyük Harflerle Çarpıcı 3D Başlık (Türkçe)",
+  "visual_concept": "Görselin Türkçe kısa özeti ve hikaye anlatımı",
+  "prompt": "An exact, hyper-detailed English prompt ready to copy-paste directly into ChatGPT or DALL-E 3 to produce a stunning 9:16 vertical thumbnail."
+}}
+
+## Video Context
+### Subject:
+{video_subject}
+
+### Script:
+{video_script}
+""".strip()
+    return prompt
+
+
+def _parse_thumbnail_prompt(response: str, video_subject: str = "") -> dict:
+    data = None
+    try:
+        data = json.loads(_strip_code_fence(response))
+    except Exception:
+        match = re.search(r"\{.*\}", response or "", re.DOTALL)
+        if match:
+            try:
+                data = json.loads(match.group())
+            except Exception:
+                pass
+
+    if not isinstance(data, dict):
+        raise ValueError("thumbnail prompt response is not a valid JSON object")
+
+    suggested_title = str(data.get("suggested_title", "")).strip() or (video_subject or "ŞOK GERÇEK").upper()
+    visual_concept = str(data.get("visual_concept", "")).strip() or "Videonun konusunu anlatan çarpıcı 9:16 dikey kapak görseli."
+    prompt_text = str(data.get("prompt", "")).strip()
+
+    if not prompt_text:
+        raise ValueError("missing prompt field in response")
+
+    return {
+        "suggested_title": suggested_title[:150],
+        "visual_concept": visual_concept[:300],
+        "prompt": prompt_text,
+    }
+
+
+def _fallback_thumbnail_prompt(video_subject: str, video_script: str = "") -> dict:
+    subj = (video_subject or "İnanılmaz Gerçek").strip()
+    title_upper = subj.upper()
+    prompt_text = (
+        f"A viral, high-CTR 9:16 vertical YouTube Shorts thumbnail for a video titled '{subj}'. "
+        f"At the very top 25%, bold massive 3D text in vibrant yellow and fire-red with thick black outline: '{title_upper}'. "
+        f"In the center, a dramatic and emotional main character looking directly at the camera or in deep thought, "
+        f"surrounded by visual storytelling elements and metaphors representing {subj}. "
+        f"Dramatic cinematic volumetric lighting, spinning motion blur accents, hyper-realistic, 8k resolution, "
+        f"rich vibrant colors, ultra-high contrast YouTube thumbnail aesthetic."
+    )
+    return {
+        "suggested_title": title_upper,
+        "visual_concept": f"{subj} konusuna odaklanan, yüksek tıklama alan 9:16 dikey YouTube Shorts kapak konsepti.",
+        "prompt": prompt_text,
+    }
+
+
+def generate_thumbnail_prompt(
+    video_subject: str,
+    video_script: str = "",
+    language: str = DEFAULT_SOCIAL_LANGUAGE,
+) -> dict:
+    """
+    Generates a viral 9:16 YouTube Shorts thumbnail prompt for ChatGPT / DALL-E 3
+    based on the video subject and script.
+    """
+    video_subject = _limit_social_text(video_subject, MAX_SOCIAL_SUBJECT_LENGTH, "video_subject")
+    video_script = _limit_social_text(video_script, MAX_SOCIAL_SCRIPT_LENGTH, "video_script")
+    language = _normalize_social_language(language)
+
+    prompt = build_thumbnail_prompt_builder(
+        video_subject=video_subject,
+        video_script=video_script,
+        language=language,
+    )
+    logger.info(f"generating thumbnail prompt for video: subject='{video_subject[:50]}'...")
+
+    for i in range(_max_retries):
+        try:
+            response = _generate_response(prompt)
+            if isinstance(response, str) and "Error: " in response:
+                logger.error(f"failed to generate thumbnail prompt: {response}")
+                break
+            result = _parse_thumbnail_prompt(response, video_subject=video_subject)
+            logger.success("thumbnail prompt generated successfully")
+            return result
+        except Exception as e:
+            logger.warning(f"failed to parse thumbnail prompt: {str(e)}")
+
+        if i < _max_retries - 1:
+            logger.warning(f"retrying thumbnail prompt generation... {i + 1}")
+
+    logger.warning("falling back to heuristic thumbnail prompt")
+    return _fallback_thumbnail_prompt(video_subject, video_script)
+
+
+
+
 
 if __name__ == "__main__":
     video_subject = "生命的意义是什么"

@@ -1354,6 +1354,9 @@ def _apply_restored_params(params):
     st.session_state["match_materials_to_script"] = bool(
         params.get("match_materials_to_script", False)
     )
+    _set_stable_widget_value("watermark_text_input", params.get("watermark_text") or "")
+    _set_stable_widget_value("watermark_position_select", params.get("watermark_position") or "bottom-right")
+    _set_stable_widget_value("watermark_opacity_slider", float(params.get("watermark_opacity") or 0.7))
 
     # 音频设置。TTS server 未写入旧任务，根据历史 voice_name 推断。
     voice_name = params.get("voice_name") or voice.NO_VOICE_NAME
@@ -5012,6 +5015,49 @@ def _render_video_settings(panel, params):
                 _delete_runtime_config("app", "video_codec")
             else:
                 _set_runtime_config("app", "video_codec", selected_video_codec)
+
+            # Watermark / Filigran Settings
+            watermark_expander = st.expander("🔒 Filigran / Watermark Desteği", expanded=False)
+            with watermark_expander:
+                wm_text_key = localized_widget_key("watermark_text_input")
+                params.watermark_text = st.text_input(
+                    "Filigran Metni (@KanalAdı veya İsim)",
+                    value=st.session_state.get(wm_text_key, _saved_ui_choice("watermark_text", ["", "@Kanalim"], "")),
+                    placeholder="Örn: @Kanalim (Boş bırakılırsa eklenmez)",
+                    key=wm_text_key,
+                    help="Videonun köşesine şık, yarı saydam kanal logonuzu veya metninizi ekler.",
+                )
+                _set_runtime_config("ui", "watermark_text", params.watermark_text)
+
+                if params.watermark_text:
+                    pos_col, op_col = st.columns(2)
+                    with pos_col:
+                        wm_pos_options = ["bottom-right", "top-right", "bottom-left", "top-left"]
+                        wm_pos_labels = {
+                            "bottom-right": "Sağ Alt",
+                            "top-right": "Sağ Üst",
+                            "bottom-left": "Sol Alt",
+                            "top-left": "Sol Üst",
+                        }
+                        params.watermark_position = stable_selectbox(
+                            "Konum",
+                            options=wm_pos_options,
+                            default_value=_saved_ui_choice("watermark_position", wm_pos_options, "bottom-right"),
+                            format_func=lambda v: wm_pos_labels.get(v, v),
+                            key="watermark_position_select",
+                        )
+                        _set_runtime_config("ui", "watermark_position", params.watermark_position)
+                    with op_col:
+                        wm_opacity_key = localized_widget_key("watermark_opacity_slider")
+                        params.watermark_opacity = st.slider(
+                            "Saydamlık (Opaklık)",
+                            min_value=0.1,
+                            max_value=1.0,
+                            value=float(st.session_state.get(wm_opacity_key, 0.7)),
+                            step=0.05,
+                            key=wm_opacity_key,
+                        )
+                        _set_runtime_config("ui", "watermark_opacity", params.watermark_opacity)
 
             if params.video_source == "loomloom":
                 _render_loomloom_video_settings(params)

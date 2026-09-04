@@ -421,8 +421,8 @@
             border: 1px solid var(--border-color);
             border-radius: 16px;
             width: 100%;
-            max-width: 1100px;
-            max-height: 90vh;
+            max-width: 1220px;
+            max-height: 92vh;
             overflow: hidden;
             display: flex;
             flex-direction: column;
@@ -490,14 +490,40 @@
         }
 
         .modal-details {
+            flex: 1.1;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border-color);
+            background: var(--bg-card);
+            overflow: hidden;
+        }
+
+        .modal-details-header {
+            padding: 16px 20px 12px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: rgba(18, 21, 30, 0.98);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+
+        .modal-details-body {
             flex: 1;
-            padding: 24px;
+            padding: 16px 20px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 16px;
-            border-left: 1px solid var(--border-color);
-            background: var(--bg-card);
+            gap: 14px;
+        }
+
+        .modal-details-footer {
+            padding: 12px 20px;
+            display: flex;
+            gap: 10px;
+            border-top: 1px solid var(--border-color);
+            background: rgba(18, 21, 30, 0.98);
+            flex-shrink: 0;
         }
 
         .detail-row {
@@ -830,6 +856,355 @@
             from { transform: translateY(20px); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
         }
+        /* Studio Tabs */
+        .backlot-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 6px;
+            background: #141722;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 5px;
+            border-radius: 10px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+
+        .tab-btn {
+            min-height: 40px;
+            background: #1c2130;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-secondary);
+            padding: 8px 4px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            text-align: center;
+            user-select: none;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tab-btn:hover {
+            color: #fff;
+            background: #282f45;
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .tab-btn.active {
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #ff4757 0%, #e03242 100%) !important;
+            border-color: #ff6b81 !important;
+            box-shadow: 0 3px 12px rgba(255, 71, 87, 0.5);
+        }
+
+        @media (max-width: 950px) {
+            .backlot-tabs {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .tab-pane {
+            display: none;
+            flex-direction: column;
+            gap: 14px;
+            flex: 1;
+        }
+
+        .tab-pane.active {
+            display: flex;
+        }
+
+        /* Hook Analysis Card */
+        .hook-card {
+            background: linear-gradient(135deg, rgba(255, 107, 129, 0.12) 0%, rgba(30, 39, 46, 0.95) 100%);
+            border: 1px solid rgba(255, 107, 129, 0.35);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+        }
+
+        .hook-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .hook-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hook-score-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+
+        .score-excellent {
+            background: rgba(46, 213, 115, 0.2);
+            color: #2ed573;
+            border: 1px solid rgba(46, 213, 115, 0.4);
+        }
+
+        .score-good {
+            background: rgba(255, 229, 0, 0.2);
+            color: #ffe500;
+            border: 1px solid rgba(255, 229, 0, 0.4);
+        }
+
+        .score-poor {
+            background: rgba(255, 71, 87, 0.2);
+            color: #ff4757;
+            border: 1px solid rgba(255, 71, 87, 0.4);
+        }
+
+        .hook-critique-box {
+            background: rgba(0, 0, 0, 0.35);
+            border-left: 3px solid #ff6b81;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+
+        /* Cover Maker Styles */
+        .cover-card {
+            background: rgba(22, 25, 34, 0.9);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .form-input, .form-select {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .form-input:focus, .form-select:focus {
+            border-color: var(--accent-primary);
+        }
+
+        .cover-preview-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px dashed var(--border-color);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .cover-preview-img {
+            max-width: 180px;
+            max-height: 320px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            display: block;
+            object-fit: cover;
+        }
+
+        .dropzone {
+            border: 2px dashed rgba(255, 71, 87, 0.4);
+            background: rgba(255, 71, 87, 0.04);
+            border-radius: 12px;
+            padding: 20px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--accent-primary);
+            background: rgba(255, 71, 87, 0.12);
+            transform: translateY(-2px);
+        }
+
+        .dropzone-icon {
+            font-size: 34px;
+        }
+
+        .dropzone-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .dropzone-subtext {
+            font-size: 11.5px;
+            color: var(--text-secondary);
+        }
+
+        .prompt-box {
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 12px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #e2e8f0;
+            max-height: 180px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            user-select: all;
+        }
+
+        /* Segment Replacer Styles */
+        .segments-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .segments-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 480px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .segment-item {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: var(--transition);
+        }
+
+        .segment-item:hover {
+            border-color: rgba(255, 71, 87, 0.3);
+            background: rgba(255, 71, 87, 0.03);
+        }
+
+        .segment-thumb-wrap {
+            width: 64px;
+            height: 86px;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #000;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .segment-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .segment-time-badge {
+            position: absolute;
+            bottom: 3px;
+            left: 3px;
+            background: rgba(0, 0, 0, 0.85);
+            color: #fff;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 1px 4px;
+            border-radius: 3px;
+        }
+
+        .segment-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .segment-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .segment-input {
+            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 12px;
+            color: var(--text-primary);
+            outline: none;
+        }
+
+        .segment-input:focus {
+            border-color: var(--accent-primary);
+        }
+
+        .segment-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
     </style>
 </head>
 <body>
@@ -887,84 +1262,224 @@
                     <video id="modalVideoPlayer" controls playsinline webkit-playsinline preload="metadata"></video>
                 </div>
                 <div class="modal-details">
-                    <div class="detail-row">
-                        <span class="detail-label">Süre:</span>
-                        <span class="detail-value" id="modalDuration">-</span>
-                    </div>
-                    <div class="detail-row">
-                        <span class="detail-label">Format:</span>
-                        <span class="detail-value" id="modalAspect">-</span>
-                    </div>
-                    <div class="detail-row">
-                        <span class="detail-label">Boyut:</span>
-                        <span class="detail-value" id="modalSize">-</span>
-                    </div>
-                    <div class="detail-row">
-                        <span class="detail-label">Oluşturulma:</span>
-                        <span class="detail-value" id="modalDate">-</span>
-                    </div>
+                    <!-- Fixed Header (Never squished) -->
+                    <div class="modal-details-header">
+                        <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); background: rgba(0, 0, 0, 0.3); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);">
+                            <span>⏱️ <strong style="color: var(--text-primary);" id="modalDuration">-</strong></span>
+                            <span>📐 <strong style="color: var(--text-primary);" id="modalAspect">-</strong></span>
+                            <span>💾 <strong style="color: var(--text-primary);" id="modalSize">-</strong></span>
+                            <span>📅 <strong style="color: var(--text-primary);" id="modalDate">-</strong></span>
+                        </div>
 
-                    <!-- Social Media Kit Section -->
-                    <div class="social-pack-section" id="socialPackSection">
-                        <div class="social-pack-header">
-                            <div class="social-pack-title">
-                                <span class="title-icon">🚀</span>
-                                <span>Viral Sosyal Medya Kiti</span>
-                            </div>
-                            <button id="btnRegenerateSocial" class="btn btn-xs" onclick="requestSocialPack(true)" style="display: none;" title="Yeni başlıklar ve etiketler üret">
-                                <span>🔄</span> Yeniden Üret
+                        <!-- Studio Tabs -->
+                        <div class="backlot-tabs">
+                            <button class="tab-btn active" id="tabBtnSocial" onclick="switchTab('social')">
+                                <span>🚀</span> Sosyal & Kanca
+                            </button>
+                            <button class="tab-btn" id="tabBtnCover" onclick="switchTab('cover')">
+                                <span>🖼️</span> Kapak (Thumbnail)
+                            </button>
+                            <button class="tab-btn" id="tabBtnSegments" onclick="switchTab('segments')">
+                                <span>✂️</span> Klip Değiştirici
+                            </button>
+                            <button class="tab-btn" id="tabBtnScript" onclick="switchTab('script')">
+                                <span>📝</span> Senaryo & Detay
                             </button>
                         </div>
+                    </div>
 
-                        <!-- Empty State -->
-                        <div id="socialPackEmpty" class="social-pack-empty">
-                            <p>Bu video için henüz sosyal medya kiti üretilmemiş.</p>
-                            <button id="btnGenerateSocial" class="btn btn-primary btn-sm" onclick="requestSocialPack(false)">
-                                <span>✨</span> AI ile Sosyal Medya Kiti Oluştur
-                            </button>
-                        </div>
-
-                        <!-- Loading State -->
-                        <div id="socialPackLoading" class="social-pack-loading" style="display: none;">
-                            <div class="spinner"></div>
-                            <span>AI ile başlıklar, açıklama ve etiketler üretiliyor...</span>
-                        </div>
-
-                        <!-- Content State -->
-                        <div id="socialPackContent" class="social-pack-content" style="display: none;">
-                            <div class="social-section-label">
-                                <span>🎯</span> Yüksek Tıklama Alan 3 Başlık:
-                            </div>
-                            <div class="titles-list" id="socialTitlesList"></div>
-
-                            <div class="social-box">
-                                <div class="social-box-header">
-                                    <span class="social-sublabel">Açıklama & Çağrı (CTA)</span>
-                                    <button class="btn btn-xs btn-copy" id="btnCopyDesc" onclick="copyDescText(this)">
-                                        <span>📋</span> Kopyala
+                    <!-- Scrollable Body (Active Tab Panes) -->
+                    <div class="modal-details-body">
+                        <!-- Tab 1: Sosyal Medya & AI Kanca -->
+                        <div class="tab-pane active" id="tabPaneSocial">
+                            <!-- AI Viral Hook Section -->
+                            <div class="hook-card" id="hookSection">
+                                <div class="hook-header">
+                                    <div class="hook-title">
+                                        <span>🎯</span> AI Viral Kanca & Tutma Analizi
+                                    </div>
+                                    <button id="btnRegenerateHook" class="btn btn-xs" onclick="requestHookAnalysis(true)" style="display: none;" title="Yeniden analiz et">
+                                        <span>🔄</span> Yeniden Analiz
                                     </button>
                                 </div>
-                                <div class="social-desc-text" id="socialDescText"></div>
-                            </div>
-
-                            <div class="social-box">
-                                <div class="social-box-header">
-                                    <span class="social-sublabel" id="socialTagsLabel">Viral Etiketler</span>
-                                    <button class="btn btn-xs btn-copy" id="btnCopyAllTags" onclick="copyAllTags(this)">
-                                        <span>📋</span> Tümünü Kopyala
+                                <div id="hookEmpty" class="social-pack-empty">
+                                    <p>İlk 3-5 saniye kancası ve izleyici tutma potansiyeli henüz analiz edilmemiş.</p>
+                                    <button class="btn btn-primary btn-sm" onclick="requestHookAnalysis(false)">
+                                        <span>🎯</span> Kanca & Tutma Skorunu İncele
                                     </button>
                                 </div>
-                                <div class="social-tags-container" id="socialTagsList"></div>
+                                <div id="hookLoading" class="social-pack-loading" style="display: none;">
+                                    <div class="spinner"></div>
+                                    <span>İlk 3 saniye kancası ve tutma potansiyeli denetleniyor...</span>
+                                </div>
+                                <div id="hookContent" style="display: none; flex-direction: column; gap: 10px;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                                        <span class="social-section-label">İzleyici Tutma Skoru:</span>
+                                        <span class="hook-score-badge score-good" id="hookScoreBadge">75/100</span>
+                                    </div>
+                                    <div class="hook-critique-box" id="hookCritiqueText"></div>
+                                    <div class="social-section-label">✨ 3 Alternatif Viral Kanca (Tıkla & Kopyala):</div>
+                                    <div class="titles-list" id="hookRewritesList"></div>
+                                </div>
                             </div>
+
+                            <!-- Social Media Kit Section -->
+                            <div class="social-pack-section" id="socialPackSection">
+                                <div class="social-pack-header">
+                                    <div class="social-pack-title">
+                                        <span class="title-icon">🚀</span>
+                                        <span>Viral Sosyal Medya Kiti</span>
+                                    </div>
+                                    <button id="btnRegenerateSocial" class="btn btn-xs" onclick="requestSocialPack(true)" style="display: none;" title="Yeni başlıklar ve etiketler üret">
+                                        <span>🔄</span> Yeniden Üret
+                                    </button>
+                                </div>
+
+                                <div id="socialPackEmpty" class="social-pack-empty">
+                                    <p>Bu video için henüz sosyal medya kiti üretilmemiş.</p>
+                                    <button id="btnGenerateSocial" class="btn btn-primary btn-sm" onclick="requestSocialPack(false)">
+                                        <span>✨</span> AI ile Sosyal Medya Kiti Oluştur
+                                    </button>
+                                </div>
+
+                                <div id="socialPackLoading" class="social-pack-loading" style="display: none;">
+                                    <div class="spinner"></div>
+                                    <span>AI ile başlıklar, açıklama ve etiketler üretiliyor...</span>
+                                </div>
+
+                                <div id="socialPackContent" class="social-pack-content" style="display: none;">
+                                    <div class="social-section-label">
+                                        <span>🎯</span> Yüksek Tıklama Alan 3 Başlık:
+                                    </div>
+                                    <div class="titles-list" id="socialTitlesList"></div>
+
+                                    <div class="social-box">
+                                        <div class="social-box-header">
+                                            <span class="social-sublabel">Açıklama & Çağrı (CTA)</span>
+                                            <button class="btn btn-xs btn-copy" id="btnCopyDesc" onclick="copyDescText(this)">
+                                                <span>📋</span> Kopyala
+                                            </button>
+                                        </div>
+                                        <div class="social-desc-text" id="socialDescText"></div>
+                                    </div>
+
+                                    <div class="social-box">
+                                        <div class="social-box-header">
+                                            <span class="social-sublabel" id="socialTagsLabel">Viral Etiketler</span>
+                                            <button class="btn btn-xs btn-copy" id="btnCopyAllTags" onclick="copyAllTags(this)">
+                                                <span>📋</span> Tümünü Kopyala
+                                            </button>
+                                        </div>
+                                        <div class="social-tags-container" id="socialTagsList"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Kapak (Thumbnail) Üretici -->
+                        <div class="tab-pane" id="tabPaneCover">
+                            <!-- 1. ChatGPT 9:16 Viral Prompt Generator -->
+                            <div class="cover-card">
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <div class="hook-title"><span>🤖</span> ChatGPT 9:16 Viral Kapak Promptu</div>
+                                    <button class="btn btn-xs" id="btnGenPrompt" onclick="requestCoverPrompt()" style="background: rgba(255, 71, 87, 0.15); border-color: rgba(255, 71, 87, 0.35); color: #fff;">
+                                        <span>✨</span> Prompt Üret
+                                    </button>
+                                </div>
+                                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">
+                                    Videonuzun kancasına, açılış karakterine ve görsel hikayesine özel hazırlanmış, 9:16 dikey YouTube Shorts için en yüksek tıklama oranlı (CTR) ChatGPT / DALL-E promptu.
+                                </div>
+
+                                <div id="promptLoading" class="social-pack-loading" style="display: none;">
+                                    <div class="spinner"></div>
+                                    <span>Yapay zeka viral kapak kompozisyonunu hazırlıyor...</span>
+                                </div>
+
+                                <div id="chatgptPromptContainer" style="display: none; flex-direction: column; gap: 10px;">
+                                    <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px;">
+                                        <span style="background: rgba(255, 230, 0, 0.15); color: #ffe600; border: 1px solid rgba(255, 230, 0, 0.3); padding: 4px 8px; border-radius: 6px; font-weight: 700;" id="promptSuggestedTitle"></span>
+                                        <span style="background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); padding: 4px 8px; border-radius: 6px;" id="promptVisualConcept"></span>
+                                    </div>
+                                    <div class="prompt-box" id="chatgptPromptText"></div>
+                                    <div style="display: flex; gap: 8px;">
+                                        <button class="btn btn-primary btn-sm" id="btnCopyPrompt" onclick="copyChatgptPrompt(this)" style="flex: 1; justify-content: center;">
+                                            <span>📋</span> ChatGPT Promptunu Kopyala
+                                        </button>
+                                        <button class="btn btn-sm" onclick="window.open('https://chatgpt.com/', '_blank')" style="background: rgba(16, 163, 127, 0.2); border-color: rgba(16, 163, 127, 0.4); color: #10a37f;" title="Yeni sekmede ChatGPT'yi aç">
+                                            <span>🚀</span> ChatGPT'de Aç
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2. Dropzone: Upload ChatGPT Generated Image -->
+                            <div class="cover-card">
+                                <div class="hook-title"><span>📥</span> ChatGPT Görselini Videoya Kapak Yap</div>
+                                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">
+                                    ChatGPT'de ürettiğiniz görseli buraya sürükleyip bırakın veya dosya seçin. Görsel otomatik olarak 1080x1920 dikey Shorts formatına optimize edilir.
+                                </div>
+                                <div class="dropzone" id="coverDropzone" onclick="document.getElementById('coverFileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+                                    <input type="file" id="coverFileInput" accept="image/*" style="display: none;" onchange="handleCoverFileUpload(this.files[0])">
+                                    <div class="dropzone-icon">📁</div>
+                                    <div class="dropzone-title">ChatGPT görselini buraya sürükleyin veya dosya seçin</div>
+                                    <div class="dropzone-subtext">JPG, PNG, WebP desteklenir (Otomatik 1080x1920 dikey formata dönüştürülür)</div>
+                                </div>
+                                <div id="uploadLoading" class="social-pack-loading" style="display: none;">
+                                    <div class="spinner"></div>
+                                    <span>Görsel 1080x1920 dikey formata dönüştürülüyor...</span>
+                                </div>
+                            </div>
+
+                            <!-- 4. Cover Preview & Download Box -->
+                            <div class="cover-preview-box" id="coverPreviewBox" style="display: none;">
+                                <div style="font-size: 12px; font-weight: 700; color: #2ed573; display: flex; align-items: center; gap: 6px;">
+                                    <span>✅</span> Aktif Video Kapağı (1080x1920)
+                                </div>
+                                <img id="coverPreviewImg" class="cover-preview-img" src="" alt="Kapak Önizleme">
+                                <div style="display: flex; gap: 8px;">
+                                    <a id="btnDownloadCover" class="btn btn-primary btn-sm" href="#" download="cover.jpg">
+                                        <span>📥</span> Kapağı İndir (JPG)
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Sahne & Klip Değiştirici -->
+                        <div class="tab-pane" id="tabPaneSegments">
+                            <div class="cover-card">
+                                <div class="segments-header">
+                                    <div class="hook-title"><span>✂️</span> Sahne & Klip Değiştirici</div>
+                                    <button class="btn btn-xs" onclick="reloadSegments()" title="Sahneleri Yeniden Algıla ve Eşle">
+                                        <span>🔄</span> Sahneleri Yeniden Algıla
+                                    </button>
+                                </div>
+                                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">
+                                    Videonun sahneleri gerçek zaman çizelgesi ve arama kelimeleriyle eşleştirildi. Beğenmediğiniz bir sahneyi yeni bir kliple 3-4 saniyede değiştirin.
+                                </div>
+                                <div id="segmentsLoading" class="social-pack-loading" style="display: none;">
+                                    <div class="spinner"></div>
+                                    <span>Video sahneleri taranıyor ve önizleme kareleri hazırlanıyor...</span>
+                                </div>
+                                <div class="segments-list" id="segmentsList">
+                                    <!-- Injected via JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 4: Senaryo & Detay -->
+                        <div class="tab-pane" id="tabPaneScript">
+                            <div style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">
+                                <span>Senaryo Metni:</span>
+                                <button class="btn btn-xs" onclick="copyToClipboard(document.getElementById('modalScript').innerText, this)">
+                                    <span>📋</span> Kopyala
+                                </button>
+                            </div>
+                            <div class="script-box" id="modalScript" style="max-height: 280px;">-</div>
                         </div>
                     </div>
 
-                    <div style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 4px;">
-                        Senaryo Metni:
-                    </div>
-                    <div class="script-box" id="modalScript" style="max-height: 110px;">-</div>
-
-                    <div style="margin-top: auto; display: flex; gap: 10px; padding-top: 14px;">
+                    <!-- Fixed Footer Action Buttons -->
+                    <div class="modal-details-footer">
                         <a id="modalDownloadBtn" class="btn btn-primary" style="flex: 1; justify-content: center;" href="#" download>
                             <span>&#11015;</span> MP4 İndir
                         </a>
@@ -1118,9 +1633,12 @@
                 card.className = 'video-card';
 
                 const isLandscape = v.aspect === '16:9';
-                const thumbUrl = v.has_thumbnail 
-                    ? `${API_PREFIX}/api/videos/${v.id}/thumbnail` 
-                    : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400"><rect fill="%23161922" width="100%" height="100%"/><text fill="%23747d8c" font-size="20" font-family="sans-serif" x="50%" y="50%" text-anchor="middle">Önizleme Yok</text></svg>';
+                const cacheBuster = v.cover_updated_at ? `?t=${v.cover_updated_at}` : (v.has_thumbnail ? `?t=${Date.now()}` : '');
+                const thumbUrl = v.has_cover
+                    ? `${API_PREFIX}/api/videos/${v.id}/cover${cacheBuster}`
+                    : (v.has_thumbnail 
+                        ? `${API_PREFIX}/api/videos/${v.id}/thumbnail${cacheBuster}` 
+                        : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400"><rect fill="%23161922" width="100%" height="100%"/><text fill="%23747d8c" font-size="20" font-family="sans-serif" x="50%" y="50%" text-anchor="middle">Önizleme Yok</text></svg>');
 
                 card.innerHTML = `
                     <div class="card-thumb-wrap ${isLandscape ? 'landscape' : ''}" onclick="openVideoModal('${v.id}')">
@@ -1130,6 +1648,7 @@
                         </div>
                         <span class="badge-aspect">${v.aspect || '9:16'}</span>
                         <span class="badge-duration">${formatDuration(v.duration)}</span>
+                        ${v.has_cover ? '<span class="badge-social" style="background: rgba(46, 213, 115, 0.25); color: #2ed573; border-color: rgba(46, 213, 115, 0.5); left: 10px; bottom: 10px; right: auto; top: auto; font-weight: 700;">🖼️ Kapaklı</span>' : ''}
                         ${v.has_social_pack ? '<span class="badge-social">🚀 Kit Hazır</span>' : ''}
                     </div>
                     <div class="card-body">
@@ -1138,16 +1657,26 @@
                             <span>${formatDate(v.created_at)}</span>
                             <span>${formatFileSize(v.file_size)}</span>
                         </div>
-                        <div class="card-actions">
-                            <button class="btn btn-primary" onclick="openVideoModal('${v.id}')">
-                                <span>&#9654;</span> İzle
-                            </button>
-                            <a class="btn" href="${API_PREFIX}/api/videos/${v.id}/download" download title="İndir">
-                                <span>&#11015;</span>
-                            </a>
-                            <button class="btn btn-danger" onclick="promptDelete('${v.id}')" title="Kalıcı Olarak Sil">
-                                <span>&#128465;</span>
-                            </button>
+                        <div class="card-actions" style="flex-direction: column; gap: 6px;">
+                            <div style="display: flex; gap: 6px; width: 100%;">
+                                <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="openVideoModal('${v.id}', 'social')">
+                                    <span>&#9654;</span> İzle & Stüdyo
+                                </button>
+                                <a class="btn" href="${API_PREFIX}/api/videos/${v.id}/download" download title="İndir" style="flex: 0 0 36px; padding: 0; justify-content: center;">
+                                    <span>&#11015;</span>
+                                </a>
+                                <button class="btn btn-danger" onclick="promptDelete('${v.id}')" title="Kalıcı Olarak Sil" style="flex: 0 0 36px; padding: 0; justify-content: center;">
+                                    <span>&#128465;</span>
+                                </button>
+                            </div>
+                            <div style="display: flex; gap: 6px; width: 100%;">
+                                <button class="btn" style="flex: 1; font-size: 11.5px; padding: 6px 4px; justify-content: center; background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1);" onclick="openVideoModal('${v.id}', 'cover')" title="Shorts / Reels Kapak Görseli Oluştur">
+                                    <span>🖼️</span> Kapak Yap
+                                </button>
+                                <button class="btn" style="flex: 1; font-size: 11.5px; padding: 6px 4px; justify-content: center; background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1);" onclick="openVideoModal('${v.id}', 'segments')" title="Sahnelerdeki Klipleri Hızlıca Değiştir">
+                                    <span>✂️</span> Klip Değiştir
+                                </button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -1309,7 +1838,389 @@
             return div.innerHTML;
         }
 
-        async function openVideoModal(videoId) {
+        // Tab switching
+        function switchTab(tabId) {
+            const tabs = ['social', 'cover', 'segments', 'script'];
+            tabs.forEach(t => {
+                const pane = document.getElementById('tabPane' + t.charAt(0).toUpperCase() + t.slice(1));
+                const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+                if (pane) pane.classList.remove('active');
+                if (btn) btn.classList.remove('active');
+            });
+
+            const activePane = document.getElementById('tabPane' + tabId.charAt(0).toUpperCase() + tabId.slice(1));
+            const activeBtn = document.getElementById('tabBtn' + tabId.charAt(0).toUpperCase() + tabId.slice(1));
+            if (activePane) activePane.classList.add('active');
+            if (activeBtn) activeBtn.classList.add('active');
+
+            if (tabId === 'segments' && currentVideo) {
+                loadSegments(currentVideo.id);
+            }
+        }
+
+        // Hook Analysis Functions
+        function displayHookAnalysis(hook) {
+            const emptyEl = document.getElementById('hookEmpty');
+            const loadingEl = document.getElementById('hookLoading');
+            const contentEl = document.getElementById('hookContent');
+            const btnRegen = document.getElementById('btnRegenerateHook');
+            const badgeEl = document.getElementById('hookScoreBadge');
+            const critiqueEl = document.getElementById('hookCritiqueText');
+            const rewritesList = document.getElementById('hookRewritesList');
+
+            if (!hook || typeof hook.score === 'undefined') {
+                emptyEl.style.display = 'flex';
+                loadingEl.style.display = 'none';
+                contentEl.style.display = 'none';
+                btnRegen.style.display = 'none';
+                return;
+            }
+
+            emptyEl.style.display = 'none';
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'flex';
+            btnRegen.style.display = 'inline-flex';
+
+            // Score and badge
+            const score = hook.score || 0;
+            const grade = hook.grade || (score >= 80 ? '⚡ Mükemmel Kanca' : (score >= 60 ? '⚡ İyi Kanca' : '⚠️ Zayıf Kanca'));
+            badgeEl.innerText = `${score}/100 • ${grade}`;
+            badgeEl.className = 'hook-score-badge ' + (score >= 80 ? 'score-excellent' : (score >= 60 ? 'score-good' : 'score-poor'));
+
+            // Critique
+            critiqueEl.innerText = hook.critique || 'Kanca analizi tamamlandı.';
+
+            // Rewrites
+            rewritesList.innerHTML = '';
+            const alts = hook.alternatives || [];
+            alts.forEach((alt, idx) => {
+                const item = document.createElement('div');
+                item.className = 'social-title-item';
+                item.innerHTML = `
+                    <div class="social-title-header">
+                        <span class="social-title-badge badge-hook">🎯 Alternatif Kanca #${idx + 1}</span>
+                        <button class="btn btn-xs btn-copy" onclick="copyToClipboard(decodeURIComponent('${encodeURIComponent(alt)}'), this)">
+                            <span>📋</span> Kopyala
+                        </button>
+                    </div>
+                    <div class="social-title-text">${escapeHtml(alt)}</div>
+                `;
+                rewritesList.appendChild(item);
+            });
+        }
+
+        async function requestHookAnalysis(force = false) {
+            if (!currentVideo) return;
+
+            document.getElementById('hookEmpty').style.display = 'none';
+            document.getElementById('hookContent').style.display = 'none';
+            document.getElementById('hookLoading').style.display = 'flex';
+            document.getElementById('btnRegenerateHook').style.display = 'none';
+
+            try {
+                const res = await fetch(`${API_PREFIX}/api/videos/${currentVideo.id}/hook_analysis/generate?force=${force}`, {
+                    method: 'POST'
+                });
+                if (!res.ok) throw new Error('Kanca analizi yapılamadı');
+                const data = await res.json();
+                if (data.success && data.hook) {
+                    currentVideo.hook_analysis = data.hook;
+                    displayHookAnalysis(data.hook);
+                    showToast('Kanca analizi hazır!');
+                } else {
+                    throw new Error('Geçersiz sunucu yanıtı');
+                }
+            } catch (e) {
+                showToast('Hata: ' + e.message);
+                displayHookAnalysis(currentVideo.hook_analysis);
+            }
+        }
+
+        // Cover Studio Functions
+        let generatedCoverPrompt = '';
+
+        async function requestCoverPrompt() {
+            if (!currentVideo) return;
+            const loadingEl = document.getElementById('promptLoading');
+            const containerEl = document.getElementById('chatgptPromptContainer');
+            const btnEl = document.getElementById('btnGenPrompt');
+
+            loadingEl.style.display = 'flex';
+            containerEl.style.display = 'none';
+            btnEl.disabled = true;
+
+            try {
+                const res = await fetch(`${API_PREFIX}/api/videos/${currentVideo.id}/cover/prompt`, {
+                    method: 'POST'
+                });
+                if (!res.ok) throw new Error('Prompt üretilemedi');
+                const json = await res.json();
+                if (json.success && json.data) {
+                    const d = json.data;
+                    generatedCoverPrompt = d.prompt || '';
+                    document.getElementById('promptSuggestedTitle').innerText = '🎯 ' + (d.suggested_title || 'ÖNERİLEN BAŞLIK');
+                    document.getElementById('promptVisualConcept').innerText = '💡 ' + (d.visual_concept || '');
+                    document.getElementById('chatgptPromptText').innerText = generatedCoverPrompt;
+                    containerEl.style.display = 'flex';
+                    showToast('ChatGPT viral kapak promptu hazır!');
+                } else {
+                    throw new Error('Geçersiz yanıt');
+                }
+            } catch (e) {
+                showToast('Hata: ' + e.message);
+            } finally {
+                loadingEl.style.display = 'none';
+                btnEl.disabled = false;
+            }
+        }
+
+        function copyChatgptPrompt(btn) {
+            const text = document.getElementById('chatgptPromptText').innerText;
+            if (!text) return;
+            copyToClipboard(text, btn, () => {
+                showToast('ChatGPT Promptu kopyalandı! ChatGPT ekranına yapıştırabilirsiniz.');
+            });
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const el = document.getElementById('coverDropzone');
+            if (el) el.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const el = document.getElementById('coverDropzone');
+            if (el) el.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const el = document.getElementById('coverDropzone');
+            if (el) el.classList.remove('dragover');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleCoverFileUpload(e.dataTransfer.files[0]);
+            }
+        }
+
+        async function handleCoverFileUpload(file) {
+            if (!file || !currentVideo) return;
+            const uploadLoading = document.getElementById('uploadLoading');
+            const previewBox = document.getElementById('coverPreviewBox');
+            const previewImg = document.getElementById('coverPreviewImg');
+
+            uploadLoading.style.display = 'flex';
+            previewBox.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch(`${API_PREFIX}/api/videos/${currentVideo.id}/cover/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || 'Kapak yüklenemedi');
+                }
+                const data = await res.json();
+                previewImg.src = `${API_PREFIX}${data.cover_url}`;
+                document.getElementById('btnDownloadCover').href = `${API_PREFIX}${data.cover_url}`;
+                previewBox.style.display = 'flex';
+                currentVideo.has_cover = true;
+                currentVideo.cover_updated_at = Date.now();
+                showToast('Görsel başarıyla yüklendi ve 1080x1920 dikey kapak yapıldı!');
+                loadVideos(false);
+            } catch (e) {
+                showToast('Hata: ' + e.message);
+            } finally {
+                uploadLoading.style.display = 'none';
+            }
+        }
+
+        async function requestAiGenerateCover() {
+            if (!currentVideo) return;
+            const loadingEl = document.getElementById('aiDrawLoading');
+            const btnEl = document.getElementById('btnAiDraw');
+            const previewBox = document.getElementById('coverPreviewBox');
+            const previewImg = document.getElementById('coverPreviewImg');
+
+            loadingEl.style.display = 'flex';
+            btnEl.disabled = true;
+
+            const promptToSend = generatedCoverPrompt || document.getElementById('chatgptPromptText').innerText || '';
+
+            try {
+                showToast('Yapay zeka 9:16 görseli çiziyor...');
+                const res = await fetch(`${API_PREFIX}/api/videos/${currentVideo.id}/cover/ai-generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: promptToSend })
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || 'AI görsel üretilemedi');
+                }
+                const data = await res.json();
+                previewImg.src = `${API_PREFIX}${data.cover_url}`;
+                document.getElementById('btnDownloadCover').href = `${API_PREFIX}${data.cover_url}`;
+                previewBox.style.display = 'flex';
+                currentVideo.has_cover = true;
+                currentVideo.cover_updated_at = Date.now();
+                showToast('AI 9:16 kapak görseli başarıyla üretildi!');
+                loadVideos(false);
+            } catch (e) {
+                showToast('Hata: ' + e.message);
+            } finally {
+                loadingEl.style.display = 'none';
+                btnEl.disabled = false;
+            }
+        }
+
+        function checkExistingCover(videoId) {
+            const previewBox = document.getElementById('coverPreviewBox');
+            const img = document.getElementById('coverPreviewImg');
+            const url = `${API_PREFIX}/api/videos/${videoId}/cover`;
+
+            const testImg = new Image();
+            testImg.onload = function() {
+                img.src = `${url}?t=${Date.now()}`;
+                document.getElementById('btnDownloadCover').href = url;
+                previewBox.style.display = 'flex';
+            };
+            testImg.onerror = function() {
+                previewBox.style.display = 'none';
+            };
+            testImg.src = url;
+        }
+
+        // Segments / Scene Replacer Functions
+        let currentSegments = [];
+
+        async function loadSegments(videoId, force = false) {
+            const loadingEl = document.getElementById('segmentsLoading');
+            const listEl = document.getElementById('segmentsList');
+            loadingEl.style.display = 'flex';
+            listEl.innerHTML = '';
+
+            try {
+                const url = `${API_PREFIX}/api/videos/${videoId}/segments` + (force ? '?force=true' : '');
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Sahneler yüklenemedi');
+                const data = await res.json();
+                currentSegments = data.segments || [];
+                renderSegments(currentSegments);
+            } catch (e) {
+                showToast('Sahneler yüklenirken hata: ' + e.message);
+            } finally {
+                loadingEl.style.display = 'none';
+            }
+        }
+
+        function reloadSegments() {
+            if (currentVideo) {
+                showToast('Sahneler zaman çizelgesiyle taranıyor...');
+                loadSegments(currentVideo.id, true);
+            }
+        }
+
+        function renderSegments(segments) {
+            const listEl = document.getElementById('segmentsList');
+            listEl.innerHTML = '';
+
+            if (!segments.length) {
+                listEl.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 16px;">Sahne bulunamadı.</div>';
+                return;
+            }
+
+            segments.forEach(seg => {
+                const item = document.createElement('div');
+                item.className = 'segment-item';
+                item.id = `segmentItem_${seg.index}`;
+
+                const previewUrl = `${API_PREFIX}/api/videos/${currentVideo.id}/segments/${seg.index}/preview?t=${Date.now()}`;
+                const timeText = `${formatDuration(seg.start_time)} - ${formatDuration(seg.end_time)} (${seg.duration}s)`;
+
+                item.innerHTML = `
+                    <div class="segment-thumb-wrap">
+                        <img class="segment-thumb" id="segThumb_${seg.index}" src="${previewUrl}" alt="Sahne ${seg.index + 1}" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'64\\' height=\\'86\\' fill=\\'%23222\\'><rect width=\\'100%\\' height=\\'100%\\'/></svg>'">
+                        <span class="segment-time-badge">${formatDuration(seg.start_time)}</span>
+                    </div>
+                    <div class="segment-info">
+                        <div class="segment-title">
+                            <span>🎬 Sahne ${seg.index + 1}</span>
+                            <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">(${timeText})</span>
+                        </div>
+                        <input type="text" class="segment-input" id="segInput_${seg.index}" value="${escapeHtml(seg.search_term || '')}" placeholder="Arama kelimesi girin (İngilizce)">
+                    </div>
+                    <div class="segment-actions">
+                        <button class="btn btn-xs btn-primary" id="btnReplaceSeg_${seg.index}" onclick="replaceSegmentClip(${seg.index})">
+                            <span>🎲</span> Yeni Klip Tak
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+
+        async function replaceSegmentClip(segIndex) {
+            if (!currentVideo) return;
+
+            const inputEl = document.getElementById(`segInput_${segIndex}`);
+            const btnEl = document.getElementById(`btnReplaceSeg_${segIndex}`);
+            const term = inputEl ? inputEl.value.trim() : '';
+
+            const origBtnText = btnEl.innerHTML;
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<span>⏳</span> Takılıyor...';
+
+            try {
+                showToast(`Sahne ${segIndex + 1} için yeni klip indiriliyor ve takılıyor...`);
+                const res = await fetch(`${API_PREFIX}/api/videos/${currentVideo.id}/segments/${segIndex}/replace`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        search_term: term
+                    })
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.detail || 'Sahne klibi değiştirilemedi');
+                }
+
+                const data = await res.json();
+                showToast(`Sahne ${segIndex + 1} başarıyla değiştirildi!`);
+
+                // Refresh segment preview thumbnail
+                const thumb = document.getElementById(`segThumb_${segIndex}`);
+                if (thumb && data.preview_url) {
+                    thumb.src = `${API_PREFIX}${data.preview_url}`;
+                }
+
+                // Refresh video player to reflect changed video
+                const player = document.getElementById('modalVideoPlayer');
+                const currTime = player.currentTime;
+                player.src = `${API_PREFIX}/api/videos/${currentVideo.id}/stream?t=${Date.now()}`;
+                player.load();
+                player.currentTime = currTime;
+                player.play().catch(() => {});
+
+                // Refresh library cards in background
+                fetchVideos();
+            } catch (e) {
+                showToast('Hata: ' + e.message);
+            } finally {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origBtnText;
+            }
+        }
+
+        async function openVideoModal(videoId, initialTab = 'social') {
             try {
                 const res = await fetch(`${API_PREFIX}/api/videos/${videoId}`);
                 if (!res.ok) throw new Error('Video bulunamadı');
@@ -1324,12 +2235,30 @@
                 document.getElementById('modalScript').innerText = v.script || '(Senaryo metni bulunamadı)';
                 document.getElementById('modalDownloadBtn').href = `${API_PREFIX}/api/videos/${v.id}/download`;
 
-                // Display or initialize Social Media Kit
+                // Display Social Media Kit
                 displaySocialPack(v.social_pack);
+
+                // Display Hook Analysis
+                displayHookAnalysis(v.hook_analysis);
+
+                // Setup Cover inputs
+                const coverTitleInput = document.getElementById('coverTitleInput');
+                if (coverTitleInput) coverTitleInput.value = (v.title || v.subject || '').toUpperCase();
+                const promptBox = document.getElementById('chatgptPromptContainer');
+                if (promptBox) promptBox.style.display = 'none';
+                generatedCoverPrompt = '';
+                checkExistingCover(v.id);
+
+                // Switch to requested active tab
+                switchTab(initialTab || 'social');
 
                 document.getElementById('videoModal').classList.add('active');
 
                 const player = document.getElementById('modalVideoPlayer');
+                const coverBuster = v.cover_updated_at ? `?t=${v.cover_updated_at}` : '';
+                player.poster = v.has_cover 
+                    ? `${API_PREFIX}/api/videos/${v.id}/cover${coverBuster}` 
+                    : (v.has_thumbnail ? `${API_PREFIX}/api/videos/${v.id}/thumbnail${coverBuster}` : '');
                 player.src = `${API_PREFIX}/api/videos/${v.id}/stream`;
                 player.load();
                 player.play().catch(() => {});
@@ -1342,6 +2271,7 @@
             const player = document.getElementById('modalVideoPlayer');
             player.pause();
             player.removeAttribute('src');
+            player.removeAttribute('poster');
             player.load();
             document.getElementById('videoModal').classList.remove('active');
             currentVideo = null;
