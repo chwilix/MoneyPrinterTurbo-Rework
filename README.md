@@ -55,33 +55,107 @@ graph TD
 
 ---
 
-## ⚡ Hızlı Başlangıç (3 Adımda Çalıştırma)
+## 📦 Kurulum Rehberi (2 Farklı Yöntem)
 
-### 1. Adım: MoneyPrinterTurbo'yu Başlatın
-Docker Desktop açıkken proje dizininde terminali açıp şu komutu çalıştırın:
-```bash
-docker-compose up -d
-```
-*(WebUI: `http://localhost:8501` - API: `http://localhost:8080`)*
-
-### 2. Adım: Codex Köprüsünü Açın (Metin/Senaryo İçin)
-Masaüstündeki kısayoldan veya proje ana dizinindeki **`codex_bridge.bat`** dosyasına çift tıklayın.
-* Bu pencere açık kaldığı sürece ChatGPT Plus hesabınız üzerinden senaryolar ücretsiz üretilir.
-
-### 3. Adım: (Opsiyonel / Önerilen) Fooocus'u Açın (Görseller İçin)
-Masaüstündeki kısayoldan veya proje ana dizinindeki **`fooocus_ai.bat`** dosyasına çift tıklayın.
-* Kendi NVIDIA ekran kartınızla stüdyo kalitesinde resimler üretmek istediğinizde bu pencereyi açık tutun.
-* Ekran kartınızı kullanmak istemediğiniz zamanlarda pencereyi kapatabilirsiniz; sistem otomatik olarak bulut motorunu devreye sokar.
+Sistemi ihtiyacınıza göre **Docker ile (Önerilen & En Pratik)** veya **Manuel (Python ile Yerel)** olarak iki şekilde kurabilirsiniz:
 
 ---
 
-## 🖥️ Web Arayüzünden Video Üretimi
+### Yöntem 1: Docker ile Kurulum (En Kolay & Önerilen)
 
-1. Tarayıcınızdan **`http://localhost:8501`** adresine gidin.
-2. **Ayarlar (Settings) > LLM Ayarları** sekmesinde:
-   - **LLM Sağlayıcı:** `OpenAI`
-   - **Kimlik Doğrulama:** `OpenAI Codex (ChatGPT Plus/Pro OAuth)` seçili olduğundan ve yeşil onay aldığından emin olun.
-3. **Temel Ayarlar** sekmesinde video konunuzu yazın, seslendirmenizi seçin ve **"Video Oluştur"** butonuna basın!
+Docker yöntemi sisteminize hiçbir ekstra bağımlılık (FFmpeg, ImageMagick vb.) kurmadan tek komutla her şeyi hazır hale getirir.
+
+> 📺 **Docker Kurulum Rehberi Videosu:**  
+> Bilgisayarınızda henüz Docker Desktop kurulu değilse, sıfırdan adım adım kurulum için bu rehber videosunu izleyebilirsiniz:  
+> 👉 **[YouTube: Adım Adım Docker Kurulumu ve Kullanımı](https://www.youtube.com/watch?v=u7GPEvqtocs)**
+
+#### Kurulum Adımları:
+1. **Docker Desktop** uygulamasını açın ve çalıştığından emin olun.
+2. Projeyi klonlayın ve klasöre girin:
+   ```bash
+   git clone https://github.com/chwilix/MoneyPrinterTurbo-Rework.git
+   cd MoneyPrinterTurbo-Rework
+   ```
+3. Konteynerleri arka planda başlatın:
+   ```bash
+   docker-compose up -d
+   ```
+4. İşlem tamam! 
+   - **Web Arayüzü:** `http://localhost:8501`
+   - **API Servisi:** `http://localhost:8080`
+
+---
+
+### Yöntem 2: Docker Olmadan (Manuel / Python Yerel Kurulum)
+
+Eğer Docker kullanmak istemiyorsanız doğrudan Python ortamınızda da çalıştırabilirsiniz.
+
+#### Önkoşullar:
+1. **Python:** 3.10 veya 3.11 sürümü yüklü olmalıdır.
+2. **Git:** Yüklü olmalıdır.
+3. **FFmpeg:** Bilgisayarınıza [FFmpeg](https://ffmpeg.org/download.html) kurun ve `bin` klasörünü sistem PATH ortam değişkenlerine ekleyin.
+4. **ImageMagick:** [ImageMagick](https://imagemagick.org/script/download.php) kurun. *(Windows kurulumunda "Install legacy utilities (e.g. convert)" seçeneğini mutlaka işaretleyin).*
+
+#### Kurulum Adımları:
+1. Projeyi klonlayın ve klasöre girin:
+   ```bash
+   git clone https://github.com/chwilix/MoneyPrinterTurbo-Rework.git
+   cd MoneyPrinterTurbo-Rework
+   ```
+2. Python sanal ortamı (virtual environment) oluşturup aktif edin:
+   ```bash
+   # Windows için:
+   python -m venv .venv
+   .\.venv\Scripts\activate
+
+   # Linux / macOS için:
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
+3. Gerekli kütüphaneleri yükleyin:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. İki ayrı terminal açarak servisleri başlatın:
+   - **1. Terminal (API Motoru):**
+     ```bash
+     python main.py
+     ```
+   - **2. Terminal (Web Arayüzü):**
+     ```bash
+     streamlit run ./webui/Main.py --server.port=8501
+     ```
+
+---
+
+## 🤖 Yapay Zeka Motorlarının Kurulumu (ChatGPT & Fooocus)
+
+Videolarınızın senaryolarını **ChatGPT Plus** ile, görsellerini **kendi ekran kartınızla (Fooocus)** üretmek için bu iki motoru ayarlayın:
+
+### 1. ChatGPT Plus (Codex CLI) Kurulumu (Metin & Senaryo)
+1. Terminalde Codex CLI'ı kurun ve oturum açın:
+   ```bash
+   npm install -g @openai/codex
+   codex login --device-auth
+   ```
+   *(Ekrana gelen linki tarayıcıda açıp ChatGPT Plus hesabınızla giriş yapın).*
+2. Proje dizinindeki **`codex_bridge.bat`** dosyasını çalıştırın. (Port 8765 aktif olacaktır).
+
+### 2. Fooocus AI Kurulumu (Görsel & Video Çizimi)
+1. [Fooocus Resmi Sürümünü (v2.5.0+)](https://github.com/lllyasviel/Fooocus/releases) indirin ve masaüstünüze veya proje klasörünüze çıkartın.
+2. `Fooocus/models/checkpoints/` dizinine **`juggernautXL_v8Rundiffusion.safetensors`** modelini yerleştirin.
+3. Proje dizinindeki **`fooocus_ai.bat`** dosyasını çalıştırın. (Port 7865 aktif olacaktır).
+
+---
+
+## ⚡ Hızlı Başlangıç (Günlük Kullanım)
+
+1. **Web Arayüzünü Açın:** `docker-compose up -d` (veya yerel `streamlit run ./webui/Main.py`).
+2. **`codex_bridge.bat`**'ı açın (Senaryolar ChatGPT Plus ile yazılır).
+3. **`fooocus_ai.bat`**'ı açın (Görseller kendi RTX ekran kartınızla stüdyo kalitesinde çizilir).
+4. Tarayıcınızdan **`http://localhost:8501`** adresine gidin.
+   - **LLM Ayarları:** `OpenAI` > `OpenAI Codex (ChatGPT Plus/Pro OAuth)` seçin (Yeşil kutucuk görünecektir).
+   - Konunuzu girip **"Video Oluştur"** butonuna basın!
 
 ---
 
@@ -91,7 +165,7 @@ Masaüstündeki kısayoldan veya proje ana dizinindeki **`fooocus_ai.bat`** dosy
 | :--- | :--- |
 | **`codex_bridge.bat`** | ChatGPT Plus (Codex) metin köprüsünü Windows üzerinde Port 8765'te çalıştırır. |
 | **`fooocus_ai.bat`** | Yerel Fooocus AI motorunu NVIDIA RTX ekran kartıyla Port 7865'te başlatır. |
-| **`codex_bridge.py`** | Docker ile yerel yapay zeka modelleri arasındaki API çevirici sunucu. |
+| **`codex_bridge.py`** | Web arayüzü ile yapay zekalar arasındaki akıllı API dağıtıcı köprü. |
 | **`app/services/llm.py`** | Codex CLI OAuth bağlantı mantığı ve zaman aşımı optimizasyonları. |
 | **`webui/Main.py`** | Genişletilmiş ve Türkçeleştirilmiş Streamlit kullanıcı arayüzü. |
 | **`webui/i18n/tr.json`** | Eksiksiz Türkçe dil çeviri dosyası. |
