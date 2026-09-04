@@ -528,6 +528,239 @@
             white-space: pre-wrap;
         }
 
+        /* Social Kit Section */
+        .social-pack-section {
+            background: linear-gradient(135deg, rgba(255, 71, 87, 0.08) 0%, rgba(26, 32, 44, 0.95) 100%);
+            border: 1px solid rgba(255, 71, 87, 0.35);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .social-pack-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .social-pack-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .social-pack-empty {
+            padding: 16px 12px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .social-pack-empty p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin: 0;
+        }
+
+        .social-pack-loading {
+            padding: 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 3px solid rgba(255, 71, 87, 0.2);
+            border-top-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .social-pack-content {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .social-section-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .titles-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .social-title-item {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: var(--transition);
+        }
+
+        .social-title-item:hover {
+            border-color: rgba(255, 71, 87, 0.4);
+            background: rgba(255, 71, 87, 0.04);
+        }
+
+        .social-title-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .social-title-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-hook {
+            background: rgba(255, 107, 129, 0.2);
+            color: #ff6b81;
+            border: 1px solid rgba(255, 107, 129, 0.4);
+        }
+
+        .badge-stat {
+            background: rgba(30, 144, 255, 0.2);
+            color: #70a1ff;
+            border: 1px solid rgba(30, 144, 255, 0.4);
+        }
+
+        .badge-bold {
+            background: rgba(255, 165, 2, 0.2);
+            color: #eccc68;
+            border: 1px solid rgba(255, 165, 2, 0.4);
+        }
+
+        .social-title-text {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f1f2f6;
+            line-height: 1.4;
+            user-select: text;
+        }
+
+        .social-box {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .social-box-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .social-sublabel {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .social-desc-text {
+            font-size: 12.5px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+            max-height: 100px;
+            overflow-y: auto;
+            user-select: text;
+        }
+
+        .social-tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .tag-pill {
+            background: rgba(255, 71, 87, 0.12);
+            border: 1px solid rgba(255, 71, 87, 0.25);
+            color: #ff6b81;
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .tag-pill:hover {
+            background: rgba(255, 71, 87, 0.28);
+            border-color: #ff4757;
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        .btn-xs {
+            padding: 3px 8px;
+            font-size: 11px;
+            border-radius: 5px;
+        }
+
+        .btn-copied {
+            background: #2ed573 !important;
+            border-color: #2ed573 !important;
+            color: #fff !important;
+        }
+
+        .badge-social {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            background: rgba(46, 213, 115, 0.9);
+            backdrop-filter: blur(4px);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+
         /* Delete Confirm Dialog */
         .confirm-dialog {
             background: var(--bg-secondary);
@@ -670,10 +903,65 @@
                         <span class="detail-value" id="modalDate">-</span>
                     </div>
 
-                    <div style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 8px;">
+                    <!-- Social Media Kit Section -->
+                    <div class="social-pack-section" id="socialPackSection">
+                        <div class="social-pack-header">
+                            <div class="social-pack-title">
+                                <span class="title-icon">🚀</span>
+                                <span>Viral Sosyal Medya Kiti</span>
+                            </div>
+                            <button id="btnRegenerateSocial" class="btn btn-xs" onclick="requestSocialPack(true)" style="display: none;" title="Yeni başlıklar ve etiketler üret">
+                                <span>🔄</span> Yeniden Üret
+                            </button>
+                        </div>
+
+                        <!-- Empty State -->
+                        <div id="socialPackEmpty" class="social-pack-empty">
+                            <p>Bu video için henüz sosyal medya kiti üretilmemiş.</p>
+                            <button id="btnGenerateSocial" class="btn btn-primary btn-sm" onclick="requestSocialPack(false)">
+                                <span>✨</span> AI ile Sosyal Medya Kiti Oluştur
+                            </button>
+                        </div>
+
+                        <!-- Loading State -->
+                        <div id="socialPackLoading" class="social-pack-loading" style="display: none;">
+                            <div class="spinner"></div>
+                            <span>AI ile başlıklar, açıklama ve etiketler üretiliyor...</span>
+                        </div>
+
+                        <!-- Content State -->
+                        <div id="socialPackContent" class="social-pack-content" style="display: none;">
+                            <div class="social-section-label">
+                                <span>🎯</span> Yüksek Tıklama Alan 3 Başlık:
+                            </div>
+                            <div class="titles-list" id="socialTitlesList"></div>
+
+                            <div class="social-box">
+                                <div class="social-box-header">
+                                    <span class="social-sublabel">Açıklama & Çağrı (CTA)</span>
+                                    <button class="btn btn-xs btn-copy" id="btnCopyDesc" onclick="copyDescText(this)">
+                                        <span>📋</span> Kopyala
+                                    </button>
+                                </div>
+                                <div class="social-desc-text" id="socialDescText"></div>
+                            </div>
+
+                            <div class="social-box">
+                                <div class="social-box-header">
+                                    <span class="social-sublabel" id="socialTagsLabel">Viral Etiketler</span>
+                                    <button class="btn btn-xs btn-copy" id="btnCopyAllTags" onclick="copyAllTags(this)">
+                                        <span>📋</span> Tümünü Kopyala
+                                    </button>
+                                </div>
+                                <div class="social-tags-container" id="socialTagsList"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 4px;">
                         Senaryo Metni:
                     </div>
-                    <div class="script-box" id="modalScript">-</div>
+                    <div class="script-box" id="modalScript" style="max-height: 110px;">-</div>
 
                     <div style="margin-top: auto; display: flex; gap: 10px; padding-top: 14px;">
                         <a id="modalDownloadBtn" class="btn btn-primary" style="flex: 1; justify-content: center;" href="#" download>
@@ -841,6 +1129,7 @@
                         </div>
                         <span class="badge-aspect">${v.aspect || '9:16'}</span>
                         <span class="badge-duration">${formatDuration(v.duration)}</span>
+                        ${v.has_social_pack ? '<span class="badge-social">🚀 Kit Hazır</span>' : ''}
                     </div>
                     <div class="card-body">
                         <div class="card-title" title="${v.title}">${v.title || 'Başlıksız Video'}</div>
@@ -865,6 +1154,160 @@
             });
         }
 
+        function displaySocialPack(pack) {
+            const emptyEl = document.getElementById('socialPackEmpty');
+            const loadingEl = document.getElementById('socialPackLoading');
+            const contentEl = document.getElementById('socialPackContent');
+            const btnRegen = document.getElementById('btnRegenerateSocial');
+            const titlesList = document.getElementById('socialTitlesList');
+            const descText = document.getElementById('socialDescText');
+            const tagsList = document.getElementById('socialTagsList');
+            const tagsLabel = document.getElementById('socialTagsLabel');
+
+            if (!pack || !pack.titles || !pack.titles.length) {
+                emptyEl.style.display = 'flex';
+                loadingEl.style.display = 'none';
+                contentEl.style.display = 'none';
+                btnRegen.style.display = 'none';
+                return;
+            }
+
+            emptyEl.style.display = 'none';
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'flex';
+            btnRegen.style.display = 'inline-flex';
+
+            // Render Titles
+            titlesList.innerHTML = '';
+            const badges = [
+                { label: '🎯 Kanca / Merak', cls: 'badge-hook' },
+                { label: '📊 Rakam / Bilgi', cls: 'badge-stat' },
+                { label: '💥 Çarpıcı İddia', cls: 'badge-bold' }
+            ];
+
+            pack.titles.forEach((title, idx) => {
+                const b = badges[idx] || { label: '✨ Alternatif', cls: 'badge-bold' };
+                const item = document.createElement('div');
+                item.className = 'social-title-item';
+                item.innerHTML = `
+                    <div class="social-title-header">
+                        <span class="social-title-badge ${b.cls}">${b.label}</span>
+                        <button class="btn btn-xs btn-copy" onclick="copyToClipboard(decodeURIComponent('${encodeURIComponent(title)}'), this)">
+                            <span>📋</span> Kopyala
+                        </button>
+                    </div>
+                    <div class="social-title-text">${escapeHtml(title)}</div>
+                `;
+                titlesList.appendChild(item);
+            });
+
+            // Render Description
+            descText.innerText = pack.description || '';
+
+            // Render Hashtags
+            tagsList.innerHTML = '';
+            const tags = pack.hashtags || [];
+            tagsLabel.innerText = `Viral Etiketler (${tags.length} adet)`;
+
+            tags.forEach(tag => {
+                const pill = document.createElement('span');
+                pill.className = 'tag-pill';
+                pill.innerText = tag;
+                pill.title = 'Tıkla ve kopyala';
+                pill.onclick = () => copyToClipboard(tag, pill);
+                tagsList.appendChild(pill);
+            });
+        }
+
+        async function requestSocialPack(force = false) {
+            if (!currentVideo) return;
+
+            document.getElementById('socialPackEmpty').style.display = 'none';
+            document.getElementById('socialPackContent').style.display = 'none';
+            document.getElementById('socialPackLoading').style.display = 'flex';
+            document.getElementById('btnRegenerateSocial').style.display = 'none';
+
+            try {
+                const res = await fetch(`${API_PREFIX}/api/videos/${currentVideo.id}/social_pack/generate?force=${force}`, {
+                    method: 'POST'
+                });
+                if (!res.ok) throw new Error('Sosyal medya kiti üretilemedi');
+                const data = await res.json();
+                if (data.success && data.pack) {
+                    currentVideo.social_pack = data.pack;
+                    const found = allVideos.find(v => v.id === currentVideo.id);
+                    if (found) found.has_social_pack = true;
+                    displaySocialPack(data.pack);
+                    showToast('Sosyal medya kiti hazır!');
+                    renderVideos(allVideos);
+                } else {
+                    throw new Error('Geçersiz sunucu yanıtı');
+                }
+            } catch (e) {
+                showToast('Hata: ' + e.message);
+                displaySocialPack(currentVideo.social_pack);
+            }
+        }
+
+        function copyDescText(btn) {
+            const text = document.getElementById('socialDescText').innerText;
+            copyToClipboard(text, btn);
+        }
+
+        function copyAllTags(btn) {
+            if (!currentVideo || !currentVideo.social_pack || !currentVideo.social_pack.hashtags) return;
+            const allTags = currentVideo.social_pack.hashtags.join(' ');
+            copyToClipboard(allTags, btn);
+        }
+
+        function copyToClipboard(text, btnElement) {
+            if (!text) return;
+            const originalHtml = btnElement ? btnElement.innerHTML : '';
+
+            const finishCopy = () => {
+                if (btnElement) {
+                    btnElement.innerHTML = '<span>&#10003;</span> Kopyalandı!';
+                    btnElement.classList.add('btn-copied');
+                    setTimeout(() => {
+                        btnElement.innerHTML = originalHtml;
+                        btnElement.classList.remove('btn-copied');
+                    }, 1800);
+                }
+                showToast('Panoya kopyalandı!');
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(finishCopy).catch(() => fallbackCopy(text, finishCopy));
+            } else {
+                fallbackCopy(text, finishCopy);
+            }
+        }
+
+        function fallbackCopy(text, callback) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-999999px";
+            textArea.style.top = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                if (callback) callback();
+            } catch (err) {
+                showToast('Kopyalama başarısız oldu');
+            }
+            textArea.remove();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
         async function openVideoModal(videoId) {
             try {
                 const res = await fetch(`${API_PREFIX}/api/videos/${videoId}`);
@@ -879,6 +1322,9 @@
                 document.getElementById('modalDate').innerText = formatDate(v.created_at);
                 document.getElementById('modalScript').innerText = v.script || '(Senaryo metni bulunamadı)';
                 document.getElementById('modalDownloadBtn').href = `${API_PREFIX}/api/videos/${v.id}/download`;
+
+                // Display or initialize Social Media Kit
+                displaySocialPack(v.social_pack);
 
                 const player = document.getElementById('modalVideoPlayer');
                 player.src = `${API_PREFIX}/api/videos/${v.id}/stream`;

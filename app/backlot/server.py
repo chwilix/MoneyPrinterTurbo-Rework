@@ -97,6 +97,25 @@ async def download_video(video_id: str):
     )
 
 
+@app.get("/api/videos/{video_id}/social_pack")
+async def get_social_pack(video_id: str):
+    video = backlot_service.get_video(video_id)
+    if not video:
+        raise HTTPException(status_code=404, detail="Video not found")
+    pack = video.get("social_pack")
+    return {"has_pack": bool(pack), "pack": pack}
+
+
+@app.post("/api/videos/{video_id}/social_pack/generate")
+async def generate_social_pack(video_id: str, force: bool = Query(default=True)):
+    pack = backlot_service.get_or_generate_social_pack(video_id, force_regenerate=force)
+    if not pack:
+        raise HTTPException(
+            status_code=500, detail="Sosyal medya kiti oluşturulamadı"
+        )
+    return {"success": True, "pack": pack}
+
+
 @app.delete("/api/videos/{video_id}")
 async def delete_video(video_id: str):
     success = backlot_service.delete_video(video_id)

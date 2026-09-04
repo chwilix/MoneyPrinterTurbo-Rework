@@ -1245,6 +1245,167 @@ def generate_social_metadata(
     return _fallback_social_metadata(video_subject, video_script, platform)
 
 
+# =============================================================================
+# Viral Social Media & Shorts Pack (3 High-CTR Titles, Description, Hashtags)
+# =============================================================================
+
+def build_social_pack_prompt(
+    video_subject: str,
+    video_script: str = "",
+    language: str = DEFAULT_SOCIAL_LANGUAGE,
+) -> str:
+    video_subject = _limit_social_text(
+        video_subject, MAX_SOCIAL_SUBJECT_LENGTH, "video_subject"
+    )
+    video_script = _limit_social_text(
+        video_script, MAX_SOCIAL_SCRIPT_LENGTH, "video_script"
+    )
+    language_instruction = _social_language_instruction(language)
+
+    prompt = f"""
+# Role: Viral Short-Video Copywriter & Social Media Growth Strategist (YouTube Shorts, TikTok, Instagram Reels)
+
+## Goal
+Generate a high-converting "Viral Social Media Pack" for this short video to maximize views, Click-Through-Rate (CTR), watch time, and engagement.
+
+## Requirements
+1. Respond ONLY with a single valid minified JSON object. No markdown, no code fences, no commentary.
+2. The JSON must contain exactly these keys: "titles", "description", "hashtags".
+3. "titles": An array of exactly 3 different high-CTR viral title options:
+   - Option 1 (Curiosity Hook / Question): Makes viewers stop scrolling with suspense or an intriguing question.
+   - Option 2 (Numbers / Surprising Fact): High curiosity using numbers, statistics, or shocking facts.
+   - Option 3 (Bold / Punchy Statement): Short, punchy, high-impact curiosity gap statement.
+   Each title must be under 90 characters, clean, and catchy.
+4. "description": An engaging short-form video caption (100-300 characters) that hooks viewers and ends with an engaging Call-to-Action (CTA) (e.g. "Daha fazlası için videoyu beğenmeyi ve abone olmayı unutmayın!"). Do NOT include hashtags in the description text.
+5. "hashtags": An array of 8 to 12 viral and relevant hashtags (e.g. #shorts, #viral, #keşfet, #fyp, plus topic-specific tags). Each hashtag must start with "#", contain no spaces or special symbols.
+6. {language_instruction}
+
+## Output JSON Example
+{{"titles":["Bunu Biliyor Muydunuz? Şok Edici Gerçek!","1000 Kat Hızlı: Bilmeniz Gereken 3 Şey","Asla İnanmayacağınız O Gizem"],"description":"Bu videoda herkesin merak ettiği o gerçeği açığa çıkarıyoruz! Sonuna kadar izleyin ve fikirlerinizi yorumlarda paylaşın. Abone olmayı unutmayın!","hashtags":["#shorts","#viral","#trend","#keşfet","#bilgi","#fyp","#foryou","#ilginç"]}}
+
+## Video Context
+### Subject:
+{video_subject}
+
+### Script:
+{video_script}
+""".strip()
+    return prompt
+
+
+def _parse_social_pack(response: str) -> dict:
+    data = None
+    try:
+        data = json.loads(_strip_code_fence(response))
+    except Exception:
+        match = re.search(r"\{.*\}", response or "", re.DOTALL)
+        if match:
+            try:
+                data = json.loads(match.group())
+            except Exception:
+                pass
+
+    if not isinstance(data, dict):
+        raise ValueError("social pack response is not a JSON object")
+
+    raw_titles = data.get("titles", [])
+    if isinstance(raw_titles, str):
+        raw_titles = [raw_titles]
+    elif not isinstance(raw_titles, list):
+        raw_titles = []
+
+    titles = [_clamp_text(t, 100) for t in raw_titles if t and str(t).strip()]
+    description = _clamp_text(data.get("description", "") or data.get("caption", ""), 1500)
+    hashtags = _normalize_hashtags(data.get("hashtags", []), 12)
+
+    if not titles and not description:
+        raise ValueError("social pack response is missing both titles and description")
+
+    return {
+        "titles": titles[:5] if titles else [],
+        "description": description,
+        "hashtags": hashtags,
+    }
+
+
+def _fallback_social_pack(video_subject: str, video_script: str) -> dict:
+    subject = (video_subject or "").strip()
+    script = (video_script or "").strip()
+
+    base_title = subject
+    if not base_title and script:
+        base_title = re.split(r"(?<=[.!?。！？])\s+", script)[0]
+    base_title = _clamp_text(base_title, 70) or "İnanılmaz Video"
+
+    titles = [
+        f"Bunu Biliyor muydunuz? {base_title}",
+        f"{base_title}: Bilmeniz Gerekenler!",
+        f"Gerçek Ortaya Çıktı: {base_title}",
+    ]
+
+    desc = _clamp_text(script or subject, 500)
+    if desc:
+        desc += "\n\nDaha fazlası için beğenmeyi ve abone olmayı unutmayın! 👍"
+    else:
+        desc = f"{base_title} hakkında harika bir video! Takipte kalın."
+
+    hashtags = _normalize_hashtags(
+        DEFAULT_SOCIAL_HASHTAGS + ["#keşfet", "#fyp", "#trend", "#shortsvideo"], 10
+    )
+
+    return {
+        "titles": titles,
+        "description": desc,
+        "hashtags": hashtags,
+    }
+
+
+def generate_social_pack(
+    video_subject: str,
+    video_script: str = "",
+    language: str = DEFAULT_SOCIAL_LANGUAGE,
+) -> dict:
+    """
+    Generates a viral social media pack containing 3 high-CTR titles,
+    1 engaging description/caption, and 8-12 hashtags.
+    """
+    video_subject = _limit_social_text(
+        video_subject, MAX_SOCIAL_SUBJECT_LENGTH, "video_subject"
+    )
+    video_script = _limit_social_text(
+        video_script, MAX_SOCIAL_SCRIPT_LENGTH, "video_script"
+    )
+    language = _normalize_social_language(language)
+    prompt = build_social_pack_prompt(
+        video_subject=video_subject,
+        video_script=video_script,
+        language=language,
+    )
+    logger.info(f"generating viral social pack: subject='{video_subject[:50]}'...")
+
+    for i in range(_max_retries):
+        try:
+            response = _generate_response(prompt)
+            if isinstance(response, str) and "Error: " in response:
+                logger.error(f"failed to generate social pack: {response}")
+                break
+            pack = _parse_social_pack(response)
+            if len(pack.get("titles", [])) > 0:
+                logger.success(
+                    f"social pack generated successfully: {len(pack['titles'])} titles, {len(pack.get('hashtags', []))} hashtags"
+                )
+                return pack
+        except Exception as e:
+            logger.warning(f"failed to parse social pack: {str(e)}")
+
+        if i < _max_retries - 1:
+            logger.warning(f"retrying social pack generation... {i + 1}")
+
+    logger.warning("falling back to heuristic social pack")
+    return _fallback_social_pack(video_subject, video_script)
+
+
+
 if __name__ == "__main__":
     video_subject = "生命的意义是什么"
     script = generate_script(

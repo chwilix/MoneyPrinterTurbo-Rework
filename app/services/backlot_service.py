@@ -158,6 +158,15 @@ def ingest_task_video(
         "tags": tags or [],
     }
 
+    # 4. Generate social media kit automatically for new videos
+    try:
+        from app.services import llm
+        social_pack = llm.generate_social_pack(video_subject=subject, video_script=video_script)
+        if social_pack:
+            metadata["social_pack"] = social_pack
+    except Exception as e:
+        logger.warning(f"could not auto-generate social pack during ingestion for {video_id}: {e}")
+
     with open(dest_meta, "w", encoding="utf-8") as f:
         json.dump(metadata, f, ensure_ascii=False, indent=2)
 
@@ -273,6 +282,12 @@ def list_videos(query: str = "") -> List[Dict[str, Any]]:
                 if q not in title and q not in script:
                     continue
 
+            metadata["has_social_pack"] = bool(
+                metadata.get("social_pack")
+                and isinstance(metadata.get("social_pack"), dict)
+                and metadata.get("social_pack", {}).get("titles")
+            )
+
             results.append(metadata)
     except Exception as e:
         logger.error(f"failed to scan backlot videos: {e}")
@@ -304,6 +319,70 @@ def get_video(video_id: str) -> Optional[Dict[str, Any]]:
     metadata["video_path"] = video_path
     metadata["thumbnail_path"] = thumb_path if os.path.isfile(thumb_path) else None
     return metadata
+
+
+def get_or_generate_social_pack(
+    video_id: str,
+    force_regenerate: bool = False,
+    auto_generate: bool = True,
+) -> Optional[Dict[str, Any]]:
+    """Retrieves or generates the Viral Social Media Kit for a Backlot video.
+
+    If force_regenerate is False and social_pack is already present in metadata.json,
+    it returns the cached social pack immediately.
+    If not present and auto_generate is True, it calls llm.generate_social_pack,
+    saves the result to metadata.json, and returns it.
+    """
+    videos_dir = get_backlot_videos_dir(create=True)
+    item_dir = os.path.join(videos_dir, video_id)
+    if not os.path.isdir(item_dir):
+        logger.warning(f"video directory not found: {video_id}")
+        return None
+
+    meta_path = os.path.join(item_dir, "metadata.json")
+    metadata = {}
+    if os.path.isfile(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f:
+                metadata = json.load(f)
+        except Exception as e:
+            logger.warning(f"failed to read metadata.json for {video_id}: {e}")
+
+    # Check if valid cached social_pack already exists
+    existing_pack = metadata.get("social_pack")
+    if (
+        not force_regenerate
+        and isinstance(existing_pack, dict)
+        and existing_pack.get("titles")
+    ):
+        return existing_pack
+
+    if not auto_generate and not force_regenerate:
+        return None
+
+    # Generate via LLM
+    subject = metadata.get("subject") or metadata.get("title") or video_id
+    script = metadata.get("script") or ""
+    try:
+        from app.services import llm
+
+        social_pack = llm.generate_social_pack(
+            video_subject=subject, video_script=script
+        )
+    except Exception as e:
+        logger.error(f"failed to generate social pack for {video_id}: {e}")
+        return None
+
+    if social_pack:
+        metadata["social_pack"] = social_pack
+        try:
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump(metadata, f, ensure_ascii=False, indent=2)
+            logger.info(f"saved social pack to metadata.json for video {video_id}")
+        except Exception as e:
+            logger.error(f"failed to save metadata with social pack for {video_id}: {e}")
+
+    return social_pack
 
 
 def delete_video(video_id: str) -> bool:
