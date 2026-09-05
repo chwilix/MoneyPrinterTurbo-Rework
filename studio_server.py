@@ -53,6 +53,12 @@ class CarItemsRequest(BaseModel):
     theme: Optional[str] = "viral"
 
 
+class ModifyCarModeRequest(BaseModel):
+    current_prompt: str
+    instruction: str
+    mode_title: Optional[str] = ""
+
+
 def check_port(host: str, port: int, timeout: float = 1.0) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -446,6 +452,41 @@ Metinde [ARAÇ] ve [MATERYAL] etiketlerini mutlaka koru ki sistem dinamik olarak
     user_prompt = f"YENİ SAHNE / MEKAN FİKRİ: {idea}\\nLütfen yukarıdaki 7 sahnelik mimariye ve 'CHWILI' plaka kuralına sadık kalarak eksiksiz bir yeni sahne modu oluştur."
     raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
     return {"success": True, "mode_prompt": raw_result.strip()}
+
+
+@app.post("/api/modify-car-mode")
+def modify_car_mode(req: ModifyCarModeRequest):
+    current_prompt = (req.current_prompt or "").strip()
+    instruction = (req.instruction or "").strip()
+    title = (req.mode_title or "").strip()
+
+    if not current_prompt:
+        raise HTTPException(status_code=400, detail="Mevcut mod promptu belirtilmelidir.")
+    if not instruction:
+        raise HTTPException(status_code=400, detail="Lütfen mod üzerinde yapılacak değişikliği belirtin.")
+
+    system_prompt = """Sen CarTok, Sora, Kling AI ve Runway için ultra lüks ve hiper-gerçekçi otomobil video promptları konusunda dünyanın en iyi sinematografi yönetmenisin.
+Kullanıcı sana mevcut bir lüks araç tanıtım video modu şablonunu ve üzerinde yapmak istediği değişiklikleri/düzenlemeleri verecektir.
+
+GÖREVİN:
+1. Kullanıcının belirttiği tüm değişiklikleri mevcut moda kusursuz ve organik biçimde entegre et.
+2. AŞAĞIDAKİ KURALLARA KESİNLİKLE VE TAVİZSİZ SADIK KAL:
+   - Metindeki [ARAÇ] ve [MATERYAL] etiketlerini BİREBİR KORU ki sistem dinamik olarak araç ve kaplama değiştirebilsin.
+   - Aracın hem ön hem de arka tamponunda kalın kabartmalı "CHWILI" yazan özel lüks plaka kuralını ASLA DEĞİŞTİRME VEYA SİLME.
+   - 7 sahneli sinematik mimariyi ve sıralamayı (1. Egzoz/Ateş, 2. Malzeme Dokusu, 3. Yüksek Açı, 4. Önden Farlar & CHWILI Plakası, 5. Yan Profil/Orbital, 6. İç Mekân Kokpit, 7. Arkadan CHWILI Plaka ve Kapanış + Final Sunumu + Sinematografi Tarzı) eksiksiz koru.
+3. Çıktıyı doğrudan saf metin olarak ver. Başka hiçbir açıklama, selamlama veya markdown kod bloğu (```) ekleme."""
+
+    user_prompt = f"""MEVCUT MOD BAŞLIĞI: {title}
+MEVCUT PROMPT METNİ:
+{current_prompt}
+
+KULLANICININ İSTEDİĞİ DEĞİŞİKLİK / DÜZENLEME TALİMATI:
+{instruction}
+
+Lütfen yukarıdaki kurallara ve 'CHWILI' plaka şartına tam sadık kalarak bu modu kullanıcının isteklerine göre revize edilmiş eksiksiz haliyle üret."""
+
+    raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
+    return {"success": True, "modified_prompt": raw_result.strip()}
 
 
 @app.post("/api/generate-car-items")
@@ -1040,10 +1081,16 @@ def index_page():
           <!-- 3. Modes Picker Card -->
           <div class="glass-panel rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
-              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                <i class="fa-solid fa-clapperboard text-emerald-400"></i>
-                3. Sinematik Sahne Modları
-              </h3>
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-clapperboard text-emerald-400"></i>
+                  3. Sinematik Sahne Modları
+                </h3>
+                <button onclick="resetCarModes()" title="Tüm modları varsayılan 7 orijinal moda sıfırla"
+                        class="text-[10px] px-1.5 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition flex items-center gap-1">
+                  <i class="fa-solid fa-rotate-left"></i> Sıfırla
+                </button>
+              </div>
               <span id="modes-count-badge" class="text-[11px] font-bold text-emerald-300 bg-emerald-950/40 border border-emerald-800/50 px-2 py-0.5 rounded-lg">
                 7 Hazır Mod
               </span>
@@ -1054,27 +1101,75 @@ def index_page():
             </div>
           </div>
 
-          <!-- 4. AI New Mode Generator Card (Codex Bridge) -->
+          <!-- 4. AI Mode Studio (Modifier & Generator) (Codex Bridge) -->
           <div id="car-ai-generator-box" class="glass-panel rounded-2xl p-5 space-y-3.5 border border-purple-800/60 bg-gradient-to-br from-purple-950/20 via-zinc-900/90 to-zinc-950 shadow-xl">
             <div class="flex items-center justify-between">
               <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
                 <i class="fa-solid fa-brain text-purple-400"></i>
-                🤖 Yapay Zekaya Yeni Mod Yazdır
+                🤖 Yapay Zeka Mod Stüdyosu
               </h3>
               <span class="text-[10px] bg-purple-950 text-purple-300 border border-purple-800/60 px-2 py-0.5 rounded-full font-bold">Codex 8765</span>
             </div>
-            
-            <p class="text-xs text-zinc-400 leading-relaxed">
-              Aklınıza gelen sahne veya ortam fikrini yazın. ChatGPT sizin için aynı 7 sahneli mimaride, 8K sinematik ve <strong>"CHWILI"</strong> plakalı eksiksiz yeni bir mod üretsin!
-            </p>
 
-            <div class="space-y-2">
+            <!-- Tab Switcher: Edit vs New -->
+            <div class="flex rounded-xl bg-zinc-900/90 p-1 border border-zinc-800">
+              <button id="btn-tab-edit-mode" onclick="switchCarModeAiTab('edit')"
+                      class="flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-purple-600 text-white shadow">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                <span>Seçili Modu AI ile Düzenle</span>
+              </button>
+              <button id="btn-tab-new-mode" onclick="switchCarModeAiTab('new')"
+                      class="flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white">
+                <i class="fa-solid fa-plus text-purple-400"></i>
+                <span>Sıfırdan Yeni Mod</span>
+              </button>
+            </div>
+
+            <!-- TAB 1: Edit Current Mode with AI -->
+            <div id="panel-ai-edit-mode" class="space-y-2.5">
+              <div class="flex items-center justify-between text-xs bg-zinc-900/80 px-2.5 py-1.5 rounded-lg border border-zinc-800">
+                <span class="text-zinc-400">Düzenlenen:</span>
+                <span id="ai-edit-mode-target-title" class="font-extrabold text-amber-300 truncate max-w-[200px]">
+                  Mod 1: Karanlık Showroom & Mimari Tavan
+                </span>
+              </div>
+
+              <!-- Quick Tweak Suggestion Chips -->
+              <div class="flex flex-wrap gap-1">
+                <button onclick="quickTweakMode('Zemini ıslak yağmurlu yap, su birikintileri ve yansımalar ekle')" 
+                        class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300 transition">🌧️ Islak & Yağmur</button>
+                <button onclick="quickTweakMode('Işıkları fütüristik mor ve neon mavi yap, cyberpunk lazer çizgileri ekle')" 
+                        class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300 transition">⚡ Neon Cyberpunk</button>
+                <button onclick="quickTweakMode('Agresif drift sahnesi ve lastik dumanı bulutu ekle, kamera açısını hızlandır')" 
+                        class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300 transition">🏁 Drift & Lastik Dumanı</button>
+                <button onclick="quickTweakMode('Egzozdan alevli backfire patlamaları çıksın ve motor sesi çok vahşi olsun')" 
+                        class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300 transition">🔥 Alevli Egzoz</button>
+                <button onclick="quickTweakMode('Mekanı karlı ve buzlu bir dağ geçidine uyarla, kar taneleri uçuşsun')" 
+                        class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300 transition">❄️ Kar & Buz</button>
+              </div>
+
+              <textarea id="car-ai-edit-instruction" rows="3" placeholder="Bu modda neyi değiştirmek veya eklemek istiyorsunuz? (Örn: Işıklar kırmızı olsun, zemin ıslak mermer olsun, egzoz sesi daha tok ve vahşi olsun...)"
+                        class="w-full bg-zinc-900/90 border border-zinc-700/80 rounded-xl p-3 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition custom-scrollbar"></textarea>
+
+              <button id="btn-modify-car-mode" onclick="modifyCurrentCarMode()"
+                      class="w-full py-2.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-600 hover:from-purple-500 hover:to-amber-500 text-white text-xs font-extrabold rounded-xl shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                <span>ChatGPT ile Bu Modu Güncelle</span>
+              </button>
+            </div>
+
+            <!-- TAB 2: Create Brand New Mode from Scratch -->
+            <div id="panel-ai-new-mode" class="hidden space-y-2.5">
+              <p class="text-xs text-zinc-400 leading-relaxed">
+                Aklınıza gelen yepyeni bir ortam veya atmosfer fikrini yazın. ChatGPT sizin için 7 sahneli ve <strong>"CHWILI"</strong> plakalı yeni bir mod üretsin:
+              </p>
+
               <textarea id="car-ai-idea" rows="3" placeholder="Örn: Antik Mısır piramitleri önünde şiddetli bir kum fırtınasında altın sarısı kum tepeleri ve fırtına aydınlatması..."
                         class="w-full bg-zinc-900/90 border border-zinc-700/80 rounded-xl p-3 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition custom-scrollbar"></textarea>
 
               <button id="btn-generate-car-mode" onclick="generateNewCarMode()"
                       class="w-full py-2.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-600 hover:from-purple-500 hover:to-amber-500 text-white text-xs font-extrabold rounded-xl shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50">
-                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                <i class="fa-solid fa-plus text-amber-300"></i>
                 <span>ChatGPT ile 7 Sahneli Yeni Mod Üret</span>
               </button>
             </div>
@@ -1094,11 +1189,18 @@ def index_page():
                 <h3 id="preview-mode-title" class="text-base font-extrabold text-white">Mod 1: Karanlık Showroom & Mimari Tavan</h3>
               </div>
 
-              <button onclick="copyCarPrompt()" 
-                      class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition transform hover:scale-[1.02] active:scale-95 shrink-0">
-                <i class="fa-solid fa-copy"></i>
-                <span>Tüm Promptu Kopyala</span>
-              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleManualPromptEdit()" id="btn-manual-edit-toggle" title="Prompt şablonunu elle manuel düzenle"
+                        class="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white font-bold text-xs rounded-xl border border-zinc-700 flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-pen"></i>
+                  <span id="btn-manual-edit-label">Elle Düzenle</span>
+                </button>
+                <button onclick="copyCarPrompt()" 
+                        class="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition transform hover:scale-[1.02] active:scale-95 shrink-0">
+                  <i class="fa-solid fa-copy"></i>
+                  <span>Tüm Promptu Kopyala</span>
+                </button>
+              </div>
             </div>
 
             <!-- Badges Summary -->
@@ -1117,9 +1219,22 @@ def index_page():
               </span>
             </div>
 
-            <!-- Prompt Code Box -->
-            <div class="relative">
+            <!-- Prompt Code Box (Read-only view) -->
+            <div id="car-prompt-view-container" class="relative">
               <pre id="car-prompt-text" class="p-4 bg-zinc-950/90 border border-zinc-800 rounded-xl text-xs text-zinc-200 leading-relaxed max-h-[620px] overflow-y-auto custom-scrollbar font-mono whitespace-pre-wrap select-all"></pre>
+            </div>
+
+            <!-- Prompt Manual Edit Box (Hidden by default) -->
+            <div id="car-prompt-edit-container" class="hidden space-y-2">
+              <div class="flex items-center justify-between text-xs text-amber-300 font-bold bg-amber-950/30 p-2 rounded-lg border border-amber-800/50">
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> Şablonu Elle Düzenliyorsunuz ([ARAÇ] ve [MATERYAL] etiketlerini koruyun):</span>
+                <div class="flex gap-2">
+                  <button onclick="saveManualPromptEdit()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition">💾 Değişiklikleri Kaydet</button>
+                  <button onclick="cancelManualPromptEdit()" class="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white rounded-lg text-xs transition">Vazgeç</button>
+                </div>
+              </div>
+              <textarea id="car-prompt-edit-textarea" rows="22"
+                        class="w-full bg-zinc-950 border border-amber-500/60 rounded-xl p-4 text-xs font-mono text-zinc-200 leading-relaxed focus:outline-none focus:border-amber-400 transition custom-scrollbar"></textarea>
             </div>
 
             <!-- Helper Box -->
@@ -1252,7 +1367,7 @@ def index_page():
       } catch (e) {}
     }
 
-    const CAR_MODES = [
+    const DEFAULT_CAR_MODES = [
       {
         id: 1,
         title: "Mod 1: Karanlık Showroom & Mimari Tavan",
@@ -1786,6 +1901,27 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       }
     ];
 
+    function loadSavedCarModes() {
+      try {
+        const saved = localStorage.getItem('mpt_car_modes');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn("Storage modes error:", e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_CAR_MODES));
+    }
+
+    let CAR_MODES = loadSavedCarModes();
+
+    function saveCarModesToStorage() {
+      try {
+        localStorage.setItem('mpt_car_modes', JSON.stringify(CAR_MODES));
+      } catch (e) {}
+    }
+
     function selectCarVehicle(name) {
       currentCarVehicle = name;
       customCarVehicle = "";
@@ -2128,6 +2264,168 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       if (badge) badge.innerText = customCarMaterial || currentCarMaterial;
     }
 
+    function deleteCarMode(id, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (CAR_MODES.length <= 1) {
+        showToast("En az 1 sahne modu listede bulunmalıdır!", "error");
+        return;
+      }
+      const target = CAR_MODES.find(m => m.id === id);
+      const title = target ? target.title : `Mod ${id}`;
+      if (!confirm(`"${title}" sahne modunu silmek istediğinizden emin misiniz?`)) {
+        return;
+      }
+      CAR_MODES = CAR_MODES.filter(m => m.id !== id);
+      saveCarModesToStorage();
+      if (currentCarModeId === id) {
+        currentCarModeId = CAR_MODES[0].id;
+      }
+      renderCarModes();
+      updateCarPromptPreview();
+      showToast(`"${title}" silindi.`);
+    }
+
+    function resetCarModes() {
+      if (confirm("Tüm modları varsayılan 7 orijinal moda sıfırlamak istiyor musunuz? (Özel oluşturduğunuz modlar silinecektir)")) {
+        CAR_MODES = JSON.parse(JSON.stringify(DEFAULT_CAR_MODES));
+        saveCarModesToStorage();
+        currentCarModeId = CAR_MODES[0].id;
+        renderCarModes();
+        updateCarPromptPreview();
+        showToast("Tüm modlar varsayılan listeye sıfırlandı.");
+      }
+    }
+
+    function switchCarModeAiTab(tab) {
+      const pEdit = document.getElementById('panel-ai-edit-mode');
+      const pNew = document.getElementById('panel-ai-new-mode');
+      const bEdit = document.getElementById('btn-tab-edit-mode');
+      const bNew = document.getElementById('btn-tab-new-mode');
+
+      if (tab === 'edit') {
+        if (pEdit) pEdit.classList.remove('hidden');
+        if (pNew) pNew.classList.add('hidden');
+        if (bEdit) bEdit.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-purple-600 text-white shadow";
+        if (bNew) bNew.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white";
+      } else {
+        if (pEdit) pEdit.classList.add('hidden');
+        if (pNew) pNew.classList.remove('hidden');
+        if (bNew) bNew.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-purple-600 text-white shadow";
+        if (bEdit) bEdit.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white";
+      }
+    }
+
+    function openAiEditForMode(id, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      selectCarMode(id);
+      switchCarModeAiTab('edit');
+      const genBox = document.getElementById('car-ai-generator-box');
+      if (genBox) genBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const inp = document.getElementById('car-ai-edit-instruction');
+      if (inp) inp.focus();
+    }
+
+    function quickTweakMode(instruction) {
+      const inp = document.getElementById('car-ai-edit-instruction');
+      if (inp) inp.value = instruction;
+      modifyCurrentCarMode();
+    }
+
+    async function modifyCurrentCarMode() {
+      const currentMode = CAR_MODES.find(m => m.id === currentCarModeId) || CAR_MODES[0];
+      const inp = document.getElementById('car-ai-edit-instruction');
+      const instruction = (inp ? inp.value : "").trim();
+      if (!instruction) {
+        showToast("Lütfen modda yapılmasını istediğiniz düzenlemeyi yazın!", "error");
+        return;
+      }
+
+      const btn = document.getElementById('btn-modify-car-mode');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>ChatGPT Modu Düzenliyor...</span>`;
+      }
+      showToast("ChatGPT modu istekleriniz doğrultusunda güncelliyor...", "info");
+
+      try {
+        const res = await fetch('/api/modify-car-mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            current_prompt: currentMode.template,
+            instruction: instruction,
+            mode_title: currentMode.title
+          })
+        });
+        if (!res.ok) {
+          let errDetail = `Hata (${res.status})`;
+          try { const errData = await res.json(); if (errData.detail) errDetail = errData.detail; } catch(_) {}
+          throw new Error(errDetail);
+        }
+        const data = await res.json();
+        if (!data || !data.modified_prompt) {
+          throw new Error("Geçersiz yanıt alındı.");
+        }
+
+        currentMode.template = data.modified_prompt;
+        saveCarModesToStorage();
+        renderCarModes();
+        updateCarPromptPreview();
+        showToast(`✅ "${currentMode.title}" başarıyla güncellendi!`);
+        if (inp) inp.value = "";
+      } catch (err) {
+        console.error("Modify mode error:", err);
+        showToast("Mod düzenlenemedi: " + err.message, "error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i><span>ChatGPT ile Bu Modu Güncelle</span>`;
+        }
+      }
+    }
+
+    function toggleManualPromptEdit() {
+      const viewContainer = document.getElementById('car-prompt-view-container');
+      const editContainer = document.getElementById('car-prompt-edit-container');
+      const editArea = document.getElementById('car-prompt-edit-textarea');
+      const btnLabel = document.getElementById('btn-manual-edit-label');
+      const currentMode = CAR_MODES.find(m => m.id === currentCarModeId) || CAR_MODES[0];
+
+      if (editContainer && editContainer.classList.contains('hidden')) {
+        editContainer.classList.remove('hidden');
+        if (viewContainer) viewContainer.classList.add('hidden');
+        if (editArea) editArea.value = currentMode.template;
+        if (btnLabel) btnLabel.innerText = "Düzenlemeyi Kapat";
+      } else {
+        cancelManualPromptEdit();
+      }
+    }
+
+    function cancelManualPromptEdit() {
+      const viewContainer = document.getElementById('car-prompt-view-container');
+      const editContainer = document.getElementById('car-prompt-edit-container');
+      const btnLabel = document.getElementById('btn-manual-edit-label');
+
+      if (editContainer) editContainer.classList.add('hidden');
+      if (viewContainer) viewContainer.classList.remove('hidden');
+      if (btnLabel) btnLabel.innerText = "Elle Düzenle";
+    }
+
+    function saveManualPromptEdit() {
+      const editArea = document.getElementById('car-prompt-edit-textarea');
+      const currentMode = CAR_MODES.find(m => m.id === currentCarModeId) || CAR_MODES[0];
+      const newText = (editArea ? editArea.value : "").trim();
+      if (!newText) {
+        showToast("Prompt şablonu boş bırakılamaz!", "error");
+        return;
+      }
+      currentMode.template = newText;
+      saveCarModesToStorage();
+      cancelManualPromptEdit();
+      updateCarPromptPreview();
+      showToast("✅ Mod şablonu elle güncellendi ve kaydedildi!");
+    }
+
     function renderCarModes() {
       const box = document.getElementById('car-modes-container');
       if (!box) return;
@@ -2136,23 +2434,41 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
         const isActive = (m.id === currentCarModeId);
         const card = document.createElement('div');
         card.onclick = () => selectCarMode(m.id);
-        card.className = `p-2.5 rounded-xl border cursor-pointer transition flex items-start gap-2.5 ${
+        card.className = `group/card relative p-2.5 rounded-xl border cursor-pointer transition flex items-start gap-2.5 ${
           isActive 
             ? 'border-emerald-500 bg-emerald-950/30 text-white shadow-lg' 
             : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
         }`;
         card.innerHTML = `
-          <div class="text-lg shrink-0 mt-0.5">${m.icon}</div>
-          <div class="flex-1 min-w-0">
-            <div class="font-extrabold text-xs text-white leading-snug">${m.title}</div>
-            <div class="text-[10px] text-zinc-400 truncate mt-0.5">${m.desc}</div>
+          <div class="text-lg shrink-0 mt-0.5">${m.icon || '🎬'}</div>
+          <div class="flex-1 min-w-0 pr-12">
+            <div class="font-extrabold text-xs text-white leading-snug flex items-center gap-1.5">
+              <span class="truncate">${escapeHtml(m.title)}</span>
+              ${isActive ? '<i class="fa-solid fa-circle-check text-emerald-400 text-xs shrink-0"></i>' : ''}
+            </div>
+            <div class="text-[10px] text-zinc-400 truncate mt-0.5">${escapeHtml(m.desc || '')}</div>
           </div>
-          ${isActive ? '<i class="fa-solid fa-circle-check text-emerald-400 text-xs mt-1"></i>' : ''}
+          <div class="absolute right-2 top-2 flex items-center gap-1 opacity-0 group-hover/card:opacity-100 transition">
+            <button type="button" title="Bu modu AI ile düzenle" onclick="openAiEditForMode(${m.id}, event)"
+                    class="p-1.5 rounded-lg text-zinc-400 hover:text-purple-300 hover:bg-zinc-800 text-xs transition">
+              <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+            </button>
+            <button type="button" title="Bu modu sil" onclick="deleteCarMode(${m.id}, event)"
+                    class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 text-xs transition">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
         `;
         box.appendChild(card);
       });
       const badge = document.getElementById('modes-count-badge');
       if (badge) badge.innerText = `${CAR_MODES.length} Hazır Mod`;
+
+      const targetTitleEl = document.getElementById('ai-edit-mode-target-title');
+      const activeMode = CAR_MODES.find(m => m.id === currentCarModeId) || CAR_MODES[0];
+      if (targetTitleEl && activeMode) {
+        targetTitleEl.innerText = activeMode.title;
+      }
     }
 
     function updateCarPromptPreview() {
@@ -2183,6 +2499,18 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
 
       const sMatBadge = document.getElementById('selected-material-badge');
       if (sMatBadge) sMatBadge.innerText = material;
+
+      const targetTitleEl = document.getElementById('ai-edit-mode-target-title');
+      if (targetTitleEl && mode) {
+        targetTitleEl.innerText = mode.title;
+      }
+
+      // If manual edit area is open, keep its value synced if not dirty
+      const editContainer = document.getElementById('car-prompt-edit-container');
+      const editArea = document.getElementById('car-prompt-edit-textarea');
+      if (editContainer && !editContainer.classList.contains('hidden') && editArea) {
+        editArea.value = mode.template;
+      }
     }
 
     function copyCarPrompt() {
@@ -2200,8 +2528,11 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
         return;
       }
       const btn = document.getElementById('btn-generate-car-mode');
-      btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>ChatGPT Yeni Modu Yazıyor...</span>`;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>ChatGPT Yeni Modu Yazıyor...</span>`;
+      }
+      showToast("ChatGPT yeni sahne modunu oluşturuyor...", "info");
       
       try {
         const res = await fetch('/api/generate-car-mode', {
@@ -2219,9 +2550,9 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
           throw new Error(errDetail);
         }
         const data = await res.json();
-        const newId = CAR_MODES.length + 1;
+        const newId = Date.now();
         const firstLine = (data.mode_prompt || "").split(String.fromCharCode(10))[0] || "";
-        const titleText = (firstLine.includes("Mod") ? firstLine : `Mod ${newId}: ${idea.slice(0, 25)}...`).replace(/[*#]/g, '').trim();
+        const titleText = (firstLine.includes("Mod") ? firstLine : `Mod: ${idea.slice(0, 25)}...`).replace(/[*#]/g, '').trim();
         const newMode = {
           id: newId,
           title: titleText,
@@ -2230,16 +2561,19 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
           template: data.mode_prompt
         };
         CAR_MODES.push(newMode);
+        saveCarModesToStorage();
         currentCarModeId = newId;
         renderCarModes();
         updateCarPromptPreview();
-        showToast(`Yeni mod (${newMode.title}) başarıyla oluşturuldu!`);
+        showToast(`✅ Yeni mod (${newMode.title}) başarıyla oluşturuldu!`);
         ideaInput.value = "";
       } catch (err) {
         showToast("Mod üretilemedi: " + err.message, "error");
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i><span>ChatGPT ile 7 Sahneli Yeni Mod Üret</span>`;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-plus text-amber-300"></i><span>ChatGPT ile 7 Sahneli Yeni Mod Üret</span>`;
+        }
       }
     }
 
@@ -2253,6 +2587,9 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       });
       if (!matExists && CAR_MATERIALS.length > 0 && CAR_MATERIALS[0].items && CAR_MATERIALS[0].items.length > 0) {
         currentCarMaterial = CAR_MATERIALS[0].items[0];
+      }
+      if (!CAR_MODES.some(m => m.id === currentCarModeId) && CAR_MODES.length > 0) {
+        currentCarModeId = CAR_MODES[0].id;
       }
       renderCarVehicles();
       renderCarMaterials();
