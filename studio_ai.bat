@@ -31,6 +31,11 @@ echo.
 echo [BILGI] Kanal Studyosu web arayuzu aciliyor...
 start http://127.0.0.1:8505
 
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" studio_server.py
+    goto :check_exit
+)
+
 where uv >nul 2>nul
 if %errorlevel% equ 0 goto :run_uv
 
