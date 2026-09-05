@@ -39,10 +39,32 @@ Bu sürüm, **MoneyPrinterTurbo** projesini API maliyetlerinden tamamen arındı
 ### 4. 🎬 Backlot Studio & Viral Sosyal Medya Kiti
 * Otomatik sahne değiştirici, AI kanca (hook) analizi, viral kapak stüdyosu ve tek tıkla kopyalanabilen başlık/açıklama/etiket setleri.
 
-### 5. 🏛️ Kanal Stüdyosu: Tarihin Garip & Karanlık Olayları (Port 8505)
-* **Viral Fikir & Kanca Fabrikası:** "Tarihin Garip, Karanlık ve Bilinmeyen Olayları" nişine özel, YouTube Shorts / TikTok algoritmalarını tetikleyen 5 adet şok edici kancalı video fikrini tek tıkla üretir.
-* **Tam Prodüksiyon Paketi:** 0-3 sn kaydırma durdurucu kanca, akıcı hikaye anlatımı, Fooocus RTX 4050 için sahne sahne sinematik görsel promptları ve YouTube SEO etiketleri.
+### 5. 🏛️ Kanal Stüdyosu: Karanlık Tarih & Korku Nişi (Port 8505)
+* **Viral Fikir & Kanca Fabrikası:** Hem "Tarihin Garip, Karanlık ve Bilinmeyen Olayları" hem de "Korku & Paranormal Hikayeleri" nişlerine özel, YouTube Shorts ve TikTok algoritmalarını tetikleyen 5 adet şok edici kancalı video fikrini tek tıkla üretir.
+* **Tam Prodüksiyon Paketi:** 0-3 sn kaydırma durdurucu kanca (hook), TTS motoruna uygun pürüzsüz saf Türkçe metin, Fooocus RTX 4050 için sahne sahne sinematik görsel promptları (yakın plan insan portresi ve tekinsiz atmosfer yönergeleri) ve YouTube SEO etiketleri.
 * **`studio_ai.bat`:** Masaüstündeki `Kanal Stüdyosu` kısayoluyla bağımsız olarak açılır.
+
+### 6. 🏎️ CarTok & Egzotik Araç Stüdyosu (Chwili Spec & 1 of 1 Bespoke)
+* **Kling AI, Runway Gen-3 & Sora için 8K Sinematik Promptlar:** 7 sahneli tam sinematik mimari (Egzoz alevi/sesi, malzeme mikro dokusu, yüksek açı, ön farlar, 360 orbital gimbal yan profil, iç mekan kokpit ve arkadan kapanış).
+* **Marka & Plaka İmzası:** Aracın hem ön hem de arka tamponunda gövdeyle kusursuz uyumlu, kabartmalı ve net okunabilir **`CHWILI`** plaka entegrasyonu.
+* **Dinamik Araç & Materyal Yönetimi:** 
+  * Arayüz üzerinden tek tıkla dilediğiniz aracı veya kaplama malzemesini ekleme (`+`) ve silme (`×`).
+  * `localStorage` entegrasyonu sayesinde eklenen tüm araçlar ve kaplamalar tarayıcıda kalıcı olarak saklanır.
+  * **ChatGPT AI Drawer:** Aklınızdaki temaya göre tek tıkla yeni lüks araç modelleri veya egzotik kaplama koleksiyonları türetir (`/api/generate-car-items`).
+* **Akıllı Mod Stüdyosu:** 
+  * Mevcut video modlarını silme (`🗑️`) veya fabrika ayarlarına anında sıfırlama (`🔄 Sıfırla`).
+  * **AI ile Mod Düzenle (`/api/modify-car-mode`):** Hazır hızlı yönlendirmeler (Işık & Yağmur, Drone FPV, Neon & Siberpunk vb.) veya özel komutlarla mevcut modu ChatGPT'ye saniyeler içinde revize ettirme.
+  * **Elle Manuel Düzenleme (`✏️ Elle Düzenle`):** Şablon kodunu arayüzde doğrudan düzenleyip kaydetme imkânı.
+
+### 7. 🔥 Otomatik Çift Dilli (TR & EN) Viral Başlık ve Etiket Fabrikası
+* **Anında Otomatik Üretim (Local Dynamic):** Araç veya kaplama seçildiği anda sağ sütunda hem Türkçe hem de İngilizce viral açıklamalar ve ilgili etiketler anında oluşturulur.
+* **🤖 ChatGPT ile AI Viral Başlıklar (`/api/generate-car-captions`):** `Chwili Spec` markasına özel, 1-10 puanlama kancalı (hook), algoritma dostu ve izleyicileri yoruma boğan başlıklar üretir.
+* **Tek Tıkla Kopyalama Kolaylığı:**
+  * **🇹🇷 TR Paketi:** Sadece başlık, sadece etiket veya tüm paket (`Başlık + Etiket`).
+  * **🇬🇧 EN Pack:** Sadece caption, sadece tags veya all-in-one pack (`Caption + Tags`).
+
+### 8. 🔇 Sessiz Uvicorn Loglama & Optimize Performans
+* Arka planda terminali dolduran `GET /api/status` yoklama logları susturularak temiz ve kesintisiz geliştirme ortamı sağlanmıştır.
 
 ---
 
@@ -50,11 +72,11 @@ Bu sürüm, **MoneyPrinterTurbo** projesini API maliyetlerinden tamamen arındı
 
 ```mermaid
 graph TD
-    Studio["🏛️ Kanal Stüdyosu (Port 8505)<br/>Karanlık Tarih & Viral Fikir Fabrikası"] -->|Fikir & Senaryo Talebi| Bridge["🌉 Codex Bridge (Port 8765)<br/>FastAPI / Python"]
+    Studio["🏛️ Kanal Stüdyosu (Port 8505)<br/>Karanlık Tarih, Korku & CarTok 8K Fabrikası<br/>TR/EN Viral Başlık & Etiket Motoru"] -->|Fikir, Senaryo, Mod & Başlık Talebi| Bridge["🌉 Codex Bridge (Port 8765)<br/>FastAPI / Python"]
     UI["🖥️ Web Arayüzü (Port 8501)<br/>MoneyPrinterTurbo"] -->|Video İsteği| API["⚙️ MPT API (Port 8080)<br/>Docker / Python"]
     API -->|LLM & Görsel Talepleri| Bridge
     
-    Bridge -->|Senaryo & Metin| Codex["💬 ChatGPT Plus / Pro<br/>(Codex CLI OAuth)"]
+    Bridge -->|Senaryo, Mod & Sosyal Medya Metinleri| Codex["💬 ChatGPT Plus / Pro<br/>(Codex CLI OAuth)"]
     Bridge -->|Yerel Görsel Üretimi| Fooocus["🎨 Fooocus Engine (Port 7865)<br/>NVIDIA RTX 4050 + Juggernaut XL"]
     Bridge -.->|Yedek Bulut| Flux["☁️ Flux Cloud (Pollinations)"]
 ```
@@ -156,15 +178,25 @@ Videolarınızın senaryolarını **ChatGPT Plus** ile, görsellerini **kendi ek
 
 ## ⚡ Hızlı Başlangıç (Günlük Kullanım)
 
+### A. Tarih & Korku Shorts Üretimi (MoneyPrinterTurbo Otomasyonu)
 1. **Web Arayüzünü Açın:** `docker-compose up -d` (veya yerel `streamlit run ./webui/Main.py`).
 2. **`codex_bridge.bat`**'ı açın (Senaryolar ChatGPT Plus ile yazılır).
 3. **`fooocus_ai.bat`**'ı açın (Görseller kendi RTX ekran kartınızla stüdyo kalitesinde çizilir).
 4. **`studio_ai.bat`** (veya masaüstündeki **Kanal Stüdyosu**)'nu açın:
-   - Tarih nişine özel 5 viral fikir bulun.
+   - Tarih veya Korku nişine özel 5 viral fikir bulun.
    - Beğendiğiniz fikri seçip tek tıkla senaryo, kanca ve Fooocus promptlarını hazırlayın.
    - **"MoneyPrinterTurbo Formatında Kopyala"** butonuna basın.
 5. Tarayıcınızdan **`http://localhost:8501`** (MoneyPrinterTurbo) adresine gidin.
    - Senaryonuzu yapıştırın ve **"Video Oluştur"** butonuna basın!
+
+### B. CarTok & Egzotik Araç Üretimi (Chwili Spec - Kling AI / Sora / Runway)
+1. **`studio_ai.bat`**'ı açın ve üst menüden **`🏎️ CarTok (Lüks Otomobil)`** sekmesine geçin.
+2. Dilediğiniz süper otomobili ve lüks kaplama materyalini seçin (isterseniz `+` ile yenisini ekleyin veya AI Drawer ile konsept türetin).
+3. İstediğiniz sahne modunu seçin (veya `🤖 AI ile Mod Düzenle` ile mekanı yağmurlu, siberpunk vb. yapın).
+4. **"Tüm Promptu Kopyala"** butonuna basarak 7 sahneli 8K promptu **Kling AI (v1.5 / High Quality), Runway Gen-3 Alpha** veya **Sora**'ya yapıştırın.
+5. Videonuz üretilirken, hemen alttaki **Viral Başlık & Etiket Fabrikası**'ndan:
+   - 🇹🇷 **Türkçe Paylaşım Paketi:** Tek tıkla kanca + açıklama ve Türkçe etiketleri kopyalayın.
+   - 🇬🇧 **English Pack:** Tek tıkla global kitle için İngilizce caption ve trending etiketleri kopyalayın.
 
 ---
 
@@ -174,8 +206,8 @@ Videolarınızın senaryolarını **ChatGPT Plus** ile, görsellerini **kendi ek
 | :--- | :--- |
 | **`codex_bridge.bat`** | ChatGPT Plus (Codex) metin köprüsünü Windows üzerinde Port 8765'te çalıştırır. |
 | **`fooocus_ai.bat`** | Yerel Fooocus AI motorunu NVIDIA RTX ekran kartıyla Port 7865'te başlatır. |
-| **`studio_ai.bat`** | Tarihin Garip Olayları için Kanal Stüdyosu web portalını Port 8505'te başlatır. |
-| **`studio_server.py`** | Kanal Stüdyosu'nun modern FastAPI web sunucusu ve AI prompt fabrikası. |
+| **`studio_ai.bat`** | Kanal Stüdyosu (Tarih, Korku, CarTok & Başlık Fabrikası) portalını Port 8505'te başlatır. |
+| **`studio_server.py`** | Modern FastAPI web portalı; Senaryo, CarTok 8K Prompt, AI Mod Düzenleyici ve TR/EN Viral Başlık/Etiket motoru. |
 | **`codex_bridge.py`** | Web arayüzü ile yapay zekalar arasındaki akıllı API dağıtıcı köprü. |
 | **`app/services/llm.py`** | Codex CLI OAuth bağlantı mantığı ve zaman aşımı optimizasyonları. |
 | **`webui/Main.py`** | Genişletilmiş ve Türkçeleştirilmiş Streamlit kullanıcı arayüzü. |
