@@ -20,12 +20,14 @@ PORT = 8505
 
 class IdeaRequest(BaseModel):
     category: str
+    niche: Optional[str] = "tarih"
     custom_topic: Optional[str] = None
 
 
 class ScriptRequest(BaseModel):
     title: str
     concept: str
+    niche: Optional[str] = "tarih"
     duration_seconds: int = 45
     clip_pace_seconds: int = 4
     custom_instructions: Optional[str] = None
@@ -115,7 +117,49 @@ def get_system_status():
 
 @app.post("/api/generate-ideas")
 def generate_ideas(req: IdeaRequest):
-    system_prompt = """Sen YouTube Shorts, TikTok ve Instagram Reels algoritmalarını derinlemesine bilen, acımasız ve son derece OBJEKTİF bir viral video stratejistisin.
+    is_horror = (req.niche or "").lower() == "korku"
+
+    if is_horror:
+        system_prompt = """Sen YouTube Shorts, TikTok ve Instagram Reels algoritmalarını derinlemesine bilen, korku, gerilim ve paranormal içeriklerde uzmanlaşmış acımasız ve son derece OBJEKTİF bir viral video stratejistisin.
+Uzmanlık alanın: 'Tüyler Ürpertici Korku Hikayeleri, Paranormal Olaylar, Gerçek Yaşanmış Dehşet, Lanetli Mekanlar ve Şehir Efsaneleri'.
+Görevin: İzleyicileri ilk 3 saniyede donduracak, tüylerini diken diken edecek 5 farklı korku hikayesi fikri üretmek ve her fikri YouTube algoritması kriterlerine göre ACIMASIZCA ve GERÇEKÇİ şekilde puanlamak.
+
+KESİNLİKLE DİKKAT ETMEN GEREKEN PUANLAMA KURALLARI (HER ŞEYE YÜKSEK PUAN VERME!):
+1. Gerçek hayatta YouTube algoritmasında her video S Tier olamaz! Puan verirken cömert olma, dürüst ve eleştirel ol.
+2. 5 fikirden:
+   - En fazla 1 tanesi gerçekten olağanüstü ise 'S Tier' (90-95 puan) olabilir.
+   - 1 veya 2 tanesi 'A Tier' (80-89 puan) - Çok güçlü ve tüyler ürpertici.
+   - 2 tanesi 'B Tier' (70-79 puan) - İyi ama biraz klişe korku ögeleri içeriyor.
+   - 1 tanesi 'C Tier' (60-69 puan) - Görselleştirmesi zor veya gerilimi yavaş yükselen fikir.
+3. Kanca Gücü (hook_strength), Merak Faktörü (curiosity_factor) ve Fooocus Görsel Gücü (visual_potential) puanlarını bağımsız değerlendir (55-98 arası).
+4. Tier dereceleri:
+   - 'S Tier' (90-99): Viral dehşet patlaması, gece uykusunu kaçıracak düzeyde.
+   - 'A Tier' (80-89): Yüksek izlenme garantili, güçlü tutma oranı ve atmosfer.
+   - 'B Tier' (70-79): Ortalama üstü, bilindik ama ilgi çekici.
+   - 'C Tier' (60-69): Geliştirilmeye muhtaç veya görseli zayıf.
+5. score_reason alanında fikrin neden bu puanı aldığını 1 cümleyle dürüstçe açıkla.
+
+Aşağıdaki JSON formatında tam 5 adet fikir üret:
+{
+  "ideas": [
+    {
+      "id": 1,
+      "title": "Tıklanma Rekoru Kıracak Korku Başlığı (Emoji ile)",
+      "hook": "İlk 3 saniyede izleyiciyi donduracak dehşet verici kanca cümle",
+      "summary": "Hikayenin 2-3 cümlelik özeti ve neden bu kadar tüyler ürpertici olduğu",
+      "viral_score": 88,
+      "tier": "A Tier",
+      "hook_strength": 93,
+      "curiosity_factor": 90,
+      "visual_potential": 82,
+      "score_reason": "Kancası aşırı güçlü fakat görselin tekinsizliğini korumak için ışıklandırma karanlık tutulmalı.",
+      "historical_era": "Korku & Paranormal"
+    }
+  ]
+}
+"""
+    else:
+        system_prompt = """Sen YouTube Shorts, TikTok ve Instagram Reels algoritmalarını derinlemesine bilen, acımasız ve son derece OBJEKTİF bir viral video stratejistisin.
 Uzmanlık alanın: 'Tarihin Garip, Karanlık, Gizemli ve Bilinmeyen Olayları'.
 Görevin: İzleyicileri ekranda tutacak 5 farklı tarihi olay fikri üretmek ve her fikri YouTube algoritması kriterlerine göre ACIMASIZCA ve GERÇEKÇİ şekilde puanlamak.
 
@@ -154,30 +198,32 @@ Aşağıdaki JSON formatında tam 5 adet fikir üret:
 }
 """
 
-    user_prompt = f"Seçilen Kategori: {req.category}\n"
+    niche_label = "Korku & Paranormal" if is_horror else "Tarihsel Kaos"
+    user_prompt = f"Niş Alanı: {niche_label}\nSeçilen Kategori: {req.category}\n"
     if req.custom_topic:
         user_prompt += f"Özel Odak Konusu: {req.custom_topic}\n"
-    user_prompt += "Lütfen izleyicileri ekrana bağlayacak ve her biri puanlanmış en güçlü 5 viral tarihi fikir üret."
+    user_prompt += f"Lütfen izleyicileri ekrana bağlayacak ve her biri puanlanmış en güçlü 5 viral {niche_label} fikri üret."
 
     raw_response = call_codex_chat(user_prompt, system_prompt, temperature=0.85)
 
     try:
         return extract_json_object(raw_response)
     except Exception:
+        fallback_era = "Korku & Paranormal" if is_horror else "Bilinmeyen Tarih"
         return {
             "ideas": [
                 {
                     "id": 1,
-                    "title": "Tarihin En Esrarengiz Olayı",
-                    "hook": "Bunu duyduğunuzda tarihin sandığınız kadar sıkıcı olmadığını anlayacaksınız...",
+                    "title": "Açıklanamayan Korkunç Olay" if is_horror else "Tarihin En Esrarengiz Olayı",
+                    "hook": "Bu kapının ardında yaşananları öğrendiğinizde gece uyuyamayacaksınız..." if is_horror else "Bunu duyduğunuzda tarihin sandığınız kadar sıkıcı olmadığını anlayacaksınız...",
                     "summary": raw_response[:250],
-                    "viral_score": 84,
+                    "viral_score": 85,
                     "tier": "A Tier",
                     "hook_strength": 88,
-                    "curiosity_factor": 85,
-                    "visual_potential": 80,
-                    "score_reason": "Güçlü merak unsuru fakat görsel çeşitliliği dengelenmeli.",
-                    "historical_era": "Bilinmeyen Tarih",
+                    "curiosity_factor": 87,
+                    "visual_potential": 82,
+                    "score_reason": "Güçlü gerilim faktörü ve karanlık tekinsiz atmosfer.",
+                    "historical_era": fallback_era,
                 }
             ],
         }
@@ -188,8 +234,64 @@ def generate_script(req: ScriptRequest):
     clip_pace = max(2, min(8, req.clip_pace_seconds or 4))
     target_scenes = max(4, math.ceil(req.duration_seconds / clip_pace))
     target_words = round(req.duration_seconds * 1.85)
+    is_horror = (req.niche or "").lower() == "korku"
 
-    system_prompt = f"""Sen YouTube Shorts ve TikTok için senaryo yazan ödüllü bir belgesel yazarı ve viral video uzmanısın.
+    if is_horror:
+        system_prompt = f"""Sen YouTube Shorts ve TikTok için tüyler ürpertici korku ve gerilim hikayeleri yazan ödüllü bir korku yazarı ve viral video ustasısın.
+Uzmanlık konun: 'Korku Hikayeleri, Gerçek Yaşanmış Dehşet, Paranormal Olaylar ve Şehir Efsaneleri'.
+Ses tonu: Tüyler ürpertici, fısıltılı bir tekinsizlik hissi veren, gerilimi her cümlede tırmandıran, izleyicinin arkasına baktıran, Stephen King ve HBO korku dizisi kalitesinde.
+
+AŞAĞIDAKİ KURALLARA KESİNLİKLE UY:
+1. Senaryo MoneyPrinterTurbo seslendirme motorunda okunacaktır. Bu yüzden [Müzik], (Çığlık), [Ses Efekti], **Sahne 1** gibi parantez içi veya sahne başlığı yönlendirmeleri METNİN İÇİNE ASLA YAZMA! 'full_script' alanına sadece ve sadece seslendirmenin ağzından kesintisiz çıkacak saf Türkçe konuşma metnini yaz!
+2. 0-3. Saniye Kancası (Hook) izleyiciyi anında donduracak ve kaydırmasını imkansız kılacak kadar ürpertici ve şok edici olmalı.
+3. HEDEF SÜRE VE KELİME SAYISI (ÇOK ÖNEMLİ):
+   Bu video tam {req.duration_seconds} saniye sürecektir. Türkçe TTS seslendirme motorunun doğal okuma hızı saniyede ortalama 1.85 kelimedir (Türkçe eklemeli ve uzun kelimeler içerir).
+   Bu nedenle 'full_script' metnini KESİNLİKLE TAM OLARAK {target_words} kelime civarında (en fazla {target_words + 5}, en az {target_words - 5} kelime) tut! Kelime sayısını aşarsan video hedeflenen {req.duration_seconds} saniyeyi aşar! Cümleler kısa, vurucu, gerilim dolu ve dinamik olmalı.
+4. SAHNE BÖLÜMLEME & FOOOCUS GÖRSEL PROMPTLARI (YÜZ VE KORKU ATMOSFERİ KALİTESİ İÇİN ÇOK ÖNEMLİ):
+   Shorts izleyicisinin dikkati dağılmamalı. Her görsel ekranda tam {clip_pace} saniye kalacaktır.
+   Bu nedenle senaryoyu TAM OLARAK {target_scenes} ADET SAHNEYE BÖL! (Ne 1 eksik ne 1 fazla, KESİNLİKLE TAM {target_scenes} ADET SAHNE OLMALIDIR!)
+   
+   FOOOCUS / JUGGERNAUT XL İLE KUSURSUZ KORKU VE TEKİNSİZLİK GÖRSEL KURALLARI:
+   a) İNSAN / KURBAN / TANIK SAHNELERİNDE:
+      - ASLA geniş açı veya uzaktan kalabalık çizdirme! Difüzyon modeli uzaktaki yüzleri bozar.
+      - İnsan olan sahnelerde ZORUNLU OLARAK kamerayı yaklaştır: "cinematic dramatic close-up portrait of a terrified person, wide horrified bloodshot eyes staring into pitch darkness, pale skin with cold sweat, single flickering candle or cold moonlight rim lighting, pitch black background, shallow depth of field, 8k photography, photorealistic, sharp facial focus, 9:16 portrait composition".
+   b) TEKİNSİZ MEKAN / ATMOSFER SAHNELERİNDE:
+      - İnsan yüzü içermeyen gerilim sahneleri kullan: "Atmospheric environment shot of an abandoned decaying hallway in an old asylum, flickering single lightbulb, thick volumetric fog, peeling wallpaper, cold blue tint, no people, 8k photorealistic, 9:16", "Dramatic silhouette of a tall shadowy ominous figure standing motionless at the end of a dark foggy forest path, eerie moonlight, 8k, 9:16", "Macro cinematic shot of an ancient cursed wooden door with deep claw marks, rusty lock, dramatic chiaroscuro lighting, eerie atmosphere, 9:16".
+   c) KAMERA AÇILARINI ÇEŞİTLENDİR:
+      - Sahne 1: Dehşet Dolu Yakın Plan Portre (Extreme Close-up Terror)
+      - Sahne 2: Tekinsiz Boş Mekan veya Koridor (Atmospheric Creepy Environment)
+      - Sahne 3: Gölgeli Silüet veya Sisler İçinde Tehdit (Shadowy Entity Silhouette)
+      - Sahne 4: Lanetli / Ürkütücü Nesne Makrosu (Macro Creepy Detail / Cursed Object)
+      - Sahne 5: Kapı Aralığından Bakış / Gerilim Çekimi (Peeking through doorway / High tension)
+   Her sahne için:
+   - 'scene_num': Sahne sırası (1'den {target_scenes}'e kadar)
+   - 'text_snippet': O sahneye karşılık gelen seslendirme parçası
+   - 'image_prompt': Yukarıdaki kurallara uygun İngilizce, 8k photorealistic, hyperdetailed, cinematic dramatic lighting, eerie horror atmosphere, 9:16 portrait composition promptu.
+5. Finalde izleyiciye 'Siz bu durumda kalsaydınız ne yapardınız? Işıkları kapatmadan önce yorumlarda buluşalım.' gibi tüyleri diken diken eden bir soru sor.
+
+Çıktıyı kesinlikle aşağıdaki JSON formatında ver:
+{{
+  "title": "Viral YouTube Shorts Korku Başlığı",
+  "hook": "0-3 saniyede okunacak ilk kanca cümle",
+  "full_script": "Seslendirmenin okuyacağı eksiksiz, pürüzsüz Türkçe senaryo metni (TAM OLARAK {target_words} kelime). Parantez içi efektler yazma!",
+  "word_count": {target_words},
+  "estimated_seconds": {req.duration_seconds},
+  "clip_pace_seconds": {clip_pace},
+  "scenes": [
+    {{
+      "scene_num": 1,
+      "text_snippet": "Bu sahnede geçen {clip_pace} saniyelik seslendirme parçası",
+      "image_prompt": "Cinematic dramatic close-up portrait of ..., 8k resolution, photorealistic, sharp focus on terrified face, dramatic volumetric rim lighting, eerie horror atmosphere, 9:16 portrait composition"
+    }}
+  ],
+  "youtube_meta": {{
+    "description": "YouTube Shorts açıklaması (2-3 cümlelik merak ve ürperti uyandırıcı özet)",
+    "tags": ["korku", "paranormal", "gizem", "shorts", "dehşet", "korkuhikayeleri", "karanlık", "şehirfsaneleri"]
+  }}
+}}
+"""
+    else:
+        system_prompt = f"""Sen YouTube Shorts ve TikTok için senaryo yazan ödüllü bir belgesel yazarı ve viral video uzmanısın.
 Uzmanlık konun: 'Tarihin Garip, Karanlık ve Bilinmeyen Olayları'.
 Ses tonu: Gizemli, hızlı tempolu, sürükleyici, merakı bir an olsun düşürmeyen, Netflix/HBO belgeseli kalitesinde.
 
@@ -243,7 +345,9 @@ AŞAĞIDAKİ KURALLARA KESİNLİKLE UY:
 }}
 """
 
-    user_prompt = f"""Konu Başlığı: {req.title}
+    niche_label = "Korku & Paranormal" if is_horror else "Tarihsel Kaos"
+    user_prompt = f"""Niş Alanı: {niche_label}
+Konu Başlığı: {req.title}
 Fikir / Olay Detayı: {req.concept}
 Hedef Süre: {req.duration_seconds} saniye
 Klip Temposu: Her görsel {clip_pace} saniye kalacak
@@ -258,9 +362,11 @@ Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} 
     try:
         return extract_json_object(raw_response)
     except Exception:
+        fallback_hook = "Gece ışıkları kapatmadan önce bu hikayeyi dinlemeyin..." if is_horror else "Tarihin en karanlık sırrı..."
+        fallback_tags = ["korku", "paranormal", "shorts"] if is_horror else ["tarih", "shorts", "gizem"]
         return {
             "title": req.title,
-            "hook": "Tarihin en karanlık sırrı...",
+            "hook": fallback_hook,
             "full_script": raw_response,
             "word_count": len(raw_response.split()),
             "estimated_seconds": req.duration_seconds,
@@ -268,7 +374,7 @@ Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} 
             "scenes": [],
             "youtube_meta": {
                 "description": req.title,
-                "tags": ["tarih", "shorts", "gizem"],
+                "tags": fallback_tags,
             },
         }
 
@@ -373,54 +479,48 @@ def index_page():
 
       <!-- Category & Custom Topic Bar -->
       <div class="glass-panel rounded-2xl p-6 shadow-xl space-y-4">
+        
+        <!-- Niche Toggle Switcher -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-layer-group text-rose-500"></i> Kanal Nişi:
+            </span>
+            <div class="inline-flex p-1 bg-zinc-900 border border-zinc-700/60 rounded-xl">
+              <button id="niche-btn-tarih" onclick="selectNiche('tarih')" 
+                      class="px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow">
+                <span>🏛️ Karanlık Tarih (Tarihsel Kaos)</span>
+              </button>
+              <button id="niche-btn-korku" onclick="selectNiche('korku')" 
+                      class="px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+                <span>💀 Korku Hikayeleri & Paranormal</span>
+              </button>
+            </div>
+          </div>
+          <div id="niche-badge" class="text-xs px-3 py-1 rounded-full bg-rose-950/60 border border-rose-800/60 text-rose-300 font-semibold flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            <span>🏛️ Tarihsel Kaos Modu Aktif</span>
+          </div>
+        </div>
+
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
           <div>
-            <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <h2 id="niche-heading" class="text-base font-bold text-white flex items-center gap-2">
               <i class="fa-solid fa-compass text-rose-500"></i>
-              Tarih Nişini ve Kategorisini Seçin
+              <span>Tarih Nişini ve Kategorisini Seçin</span>
             </h2>
-            <p class="text-xs text-zinc-400">Her kategori izleyicilerin psikolojik merak dürtüsünü tetikleyecek şekilde eğitilmiştir.</p>
+            <p id="niche-subheading" class="text-xs text-zinc-400">Her kategori izleyicilerin psikolojik merak dürtüsünü tetikleyecek şekilde eğitilmiştir.</p>
           </div>
 
           <button id="btn-generate-ideas" onclick="generateIdeas()" 
                   class="py-3 px-6 bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-extrabold rounded-xl text-sm shadow-xl shadow-rose-950/50 flex items-center justify-center gap-2 transition transform hover:scale-[1.02] disabled:opacity-50">
             <i class="fa-solid fa-fire text-amber-300"></i>
-            <span>5 Viral Tarih Fikri Bul & Puanla</span>
+            <span id="btn-generate-ideas-text">5 Viral Tarih Fikri Bul & Puanla</span>
           </button>
         </div>
 
-        <!-- Categories Pills -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs font-medium">
-          <button onclick="setCategory('Karanlık & Korkunç Olaylar', this)" class="cat-btn active p-3 rounded-xl border border-rose-500 bg-rose-950/40 text-white text-left transition shadow">
-            <div class="text-base mb-1">🩸</div>
-            <div class="font-bold">Karanlık & Korkunç</div>
-            <div class="text-[10px] text-zinc-400">Veba, ritüeller, gizemler</div>
-          </button>
-          <button onclick="setCategory('Tuhaf & Saçma Savaşlar', this)" class="cat-btn p-3 rounded-xl border border-zinc-800 bg-zinc-900/60 text-zinc-300 text-left hover:border-zinc-700 transition">
-            <div class="text-base mb-1">⚔️</div>
-            <div class="font-bold">Tuhaf Savaşlar</div>
-            <div class="text-[10px] text-zinc-400">Kendi ordusunu vuranlar</div>
-          </button>
-          <button onclick="setCategory('Deli Hükümdarlar & Entrikalar', this)" class="cat-btn p-3 rounded-xl border border-zinc-800 bg-zinc-900/60 text-zinc-300 text-left hover:border-zinc-700 transition">
-            <div class="text-base mb-1">👑</div>
-            <div class="font-bold">Deli Hükümdarlar</div>
-            <div class="text-[10px] text-zinc-400">Akılalmaz çılgınlıklar</div>
-          </button>
-          <button onclick="setCategory('Gizemli Kayıplar & Lanetler', this)" class="cat-btn p-3 rounded-xl border border-zinc-800 bg-zinc-900/60 text-zinc-300 text-left hover:border-zinc-700 transition">
-            <div class="text-base mb-1">🚢</div>
-            <div class="font-bold">Gizemli Kayıplar</div>
-            <div class="text-[10px] text-zinc-400">İz bırakmadan yok olanlar</div>
-          </button>
-          <button onclick="setCategory('Tehlikeli Deneyler & Tıbbi Hatalar', this)" class="cat-btn p-3 rounded-xl border border-zinc-800 bg-zinc-900/60 text-zinc-300 text-left hover:border-zinc-700 transition">
-            <div class="text-base mb-1">🧪</div>
-            <div class="font-bold">Korkunç Deneyler</div>
-            <div class="text-[10px] text-zinc-400">Tarihin karanlık tıbbı</div>
-          </button>
-          <button onclick="setCategory('Antik Çağ Sırları & Yasak Bilgiler', this)" class="cat-btn p-3 rounded-xl border border-zinc-800 bg-zinc-900/60 text-zinc-300 text-left hover:border-zinc-700 transition">
-            <div class="text-base mb-1">🏛️</div>
-            <div class="font-bold">Antik Sırlar</div>
-            <div class="text-[10px] text-zinc-400">Mısır, Roma, Sümer</div>
-          </button>
+        <!-- Dynamic Categories Container -->
+        <div id="categories-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs font-medium">
         </div>
 
         <!-- Custom Search Bar -->
@@ -505,7 +605,7 @@ def index_page():
             </div>
             <h4 class="text-base font-bold text-zinc-300">Henüz Fikir Üretilmedi</h4>
             <p class="text-xs text-zinc-500 max-w-md mx-auto mt-1.5">
-              Yukarıdaki kategorilerden birini seçin ve <strong>"5 Viral Tarih Fikri Bul & Puanla"</strong> butonuna basın. Yapay zeka her fikri kendi içinde puanlayarak getirecektir.
+              Yukarıdaki niş ve kategorilerden birini seçin ve <strong>"Viral Fikir Bul & Puanla"</strong> butonuna basın. Yapay zeka her fikri kendi içinde puanlayarak getirecektir.
             </p>
           </div>
         </div>
@@ -675,9 +775,113 @@ def index_page():
   </div>
 
   <script>
+    let currentNiche = 'tarih';
     let currentCategory = 'Karanlık & Korkunç Olaylar';
     let currentScriptData = null;
     let currentLoadedIdeas = [];
+
+    const NICHES_DATA = {
+      tarih: {
+        title: "Tarih Nişini ve Kategorisini Seçin",
+        subtitle: "Her kategori izleyicilerin psikolojik merak dürtüsünü tetikleyecek şekilde eğitilmiştir.",
+        btnText: "5 Viral Tarih Fikri Bul & Puanla",
+        placeholder: "Özel bir tarihi olay araştırmak istiyorsanız yazın (Örn: 1518 Dans Salgını, Dyatlov Geçidi, Vlad Tepeş)...",
+        badge: '<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>🏛️ Tarihsel Kaos Modu Aktif</span>',
+        badgeClass: 'text-xs px-3 py-1 rounded-full bg-rose-950/60 border border-rose-800/60 text-rose-300 font-semibold flex items-center gap-1.5',
+        categories: [
+          { name: 'Karanlık & Korkunç Olaylar', icon: '🩸', short: 'Karanlık & Korkunç', desc: 'Veba, ritüeller, gizemler' },
+          { name: 'Tuhaf & Saçma Savaşlar', icon: '⚔️', short: 'Tuhaf Savaşlar', desc: 'Kendi ordusunu vuranlar' },
+          { name: 'Deli Hükümdarlar & Entrikalar', icon: '👑', short: 'Deli Hükümdarlar', desc: 'Akılalmaz çılgınlıklar' },
+          { name: 'Gizemli Kayıplar & Lanetler', icon: '🚢', short: 'Gizemli Kayıplar', desc: 'İz bırakmadan yok olanlar' },
+          { name: 'Tehlikeli Deneyler & Tıbbi Hatalar', icon: '🧪', short: 'Korkunç Deneyler', desc: 'Tarihin karanlık tıbbı' },
+          { name: 'Antik Çağ Sırları & Yasak Bilgiler', icon: '🏛️', short: 'Antik Sırlar', desc: 'Mısır, Roma, Sümer' }
+        ]
+      },
+      korku: {
+        title: "Korku & Paranormal Kategorisini Seçin",
+        subtitle: "Her kategori izleyicilerin tüylerini diken diken edecek ve ekrana kilitleyecek psikolojik korku ögeleri içerir.",
+        btnText: "5 Viral Korku Fikri Bul & Puanla",
+        placeholder: "Özel bir korku/paranormal konu araştırmak istiyorsanız yazın (Örn: Dyatlov Geçidi Laneti, Backrooms, Cursed VHS, Robert Bebek)...",
+        badge: '<span class="w-2 h-2 rounded-full bg-purple-500"></span><span>💀 Korku & Paranormal Modu Aktif</span>',
+        badgeClass: 'text-xs px-3 py-1 rounded-full bg-purple-950/60 border border-purple-800/60 text-purple-300 font-semibold flex items-center gap-1.5',
+        categories: [
+          { name: 'Gerçek Yaşanmış Korkunç Olaylar', icon: '👁️', short: 'Gerçek Yaşanmış', desc: 'Tanıkların dehşet anıları' },
+          { name: 'Şehir Efsaneleri & Creepypasta', icon: '🕯️', short: 'Şehir Efsaneleri', desc: 'Karanlık halk kabusları' },
+          { name: 'Lanetli & Terk Edilmiş Yerler', icon: '🏚️', short: 'Lanetli Mekanlar', desc: 'Girenlerin çıkamadığı yerler' },
+          { name: 'Paranormal & Açıklanamayan Varlıklar', icon: '👻', short: 'Paranormal Varlıklar', desc: 'Açıklanamayan gölgeler' },
+          { name: 'Karanlık Web & Dijital Korku', icon: '💻', short: 'Dijital Korku & Kasetler', desc: 'Kayıp kasetler, şifreler' },
+          { name: 'Korkunç Mitoloji & Yaratıklar', icon: '🐺', short: 'Mitoloji & Yaratıklar', desc: 'Wendigo, cinler, canavarlar' }
+        ]
+      }
+    };
+
+    function selectNiche(niche) {
+      currentNiche = niche;
+      const tBtn = document.getElementById('niche-btn-tarih');
+      const kBtn = document.getElementById('niche-btn-korku');
+      const badge = document.getElementById('niche-badge');
+      const heading = document.getElementById('niche-heading');
+      const subheading = document.getElementById('niche-subheading');
+      const btnIdeasText = document.getElementById('btn-generate-ideas-text');
+      const customTopic = document.getElementById('custom-topic');
+
+      const data = NICHES_DATA[niche];
+
+      if (niche === 'tarih') {
+        if (tBtn) tBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow";
+        if (kBtn) kBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+      } else {
+        if (kBtn) kBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-purple-600 to-rose-600 text-white shadow";
+        if (tBtn) tBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+      }
+
+      if (badge) {
+        badge.className = data.badgeClass;
+        badge.innerHTML = data.badge;
+      }
+      if (heading) {
+        heading.innerHTML = `<i class="fa-solid fa-compass ${niche === 'korku' ? 'text-purple-500' : 'text-rose-500'}"></i><span>${data.title}</span>`;
+      }
+      if (subheading) {
+        subheading.innerText = data.subtitle;
+      }
+      if (btnIdeasText) {
+        btnIdeasText.innerText = data.btnText;
+      }
+      if (customTopic) {
+        customTopic.placeholder = data.placeholder;
+      }
+
+      currentCategory = data.categories[0].name;
+      renderCategories();
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('categories-container');
+      if (!container) return;
+      const cats = NICHES_DATA[currentNiche].categories;
+      container.innerHTML = '';
+      
+      const activeBorderClass = currentNiche === 'korku' ? 'border-purple-500' : 'border-rose-500';
+      const activeBgClass = currentNiche === 'korku' ? 'bg-purple-950/40' : 'bg-rose-950/40';
+
+      cats.forEach((cat, idx) => {
+        const isActive = (cat.name === currentCategory) || (!currentCategory && idx === 0);
+        const btn = document.createElement('button');
+        btn.onclick = () => setCategory(cat.name, btn);
+        btn.className = `cat-btn p-3 rounded-xl border text-left transition shadow ${
+          isActive 
+            ? `active ${activeBorderClass} ${activeBgClass} text-white` 
+            : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700'
+        }`;
+        btn.innerHTML = `
+          <div class="text-base mb-1">${cat.icon}</div>
+          <div class="font-bold">${cat.short}</div>
+          <div class="text-[10px] text-zinc-400">${cat.desc}</div>
+        `;
+        container.appendChild(btn);
+      });
+    }
 
     function selectIdeaByIndex(idx) {
       if (!currentLoadedIdeas || !currentLoadedIdeas[idx]) return;
@@ -708,12 +912,15 @@ def index_page():
 
     function setCategory(cat, el) {
       currentCategory = cat;
+      const activeBorderClass = currentNiche === 'korku' ? 'border-purple-500' : 'border-rose-500';
+      const activeBgClass = currentNiche === 'korku' ? 'bg-purple-950/40' : 'bg-rose-950/40';
+
       document.querySelectorAll('.cat-btn').forEach(btn => {
-        btn.classList.remove('active', 'border-rose-500', 'bg-rose-950/40', 'text-white');
+        btn.classList.remove('active', 'border-rose-500', 'bg-rose-950/40', 'border-purple-500', 'bg-purple-950/40', 'text-white');
         btn.classList.add('border-zinc-800', 'bg-zinc-900/60', 'text-zinc-300');
       });
       el.classList.remove('border-zinc-800', 'bg-zinc-900/60', 'text-zinc-300');
-      el.classList.add('active', 'border-rose-500', 'bg-rose-950/40', 'text-white');
+      el.classList.add('active', activeBorderClass, activeBgClass, 'text-white');
     }
 
     async function checkStatus() {
@@ -794,15 +1001,16 @@ def index_page():
       const btn = document.getElementById('btn-generate-ideas');
       const topic = document.getElementById('custom-topic').value.trim();
       const container = document.getElementById('ideas-container');
+      const isHorror = currentNiche === 'korku';
       
       btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>ChatGPT Fikirleri Puanlıyor...</span>`;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>${isHorror ? 'Korku Fikirleri Taranıyor...' : 'Tarih Fikirleri Taranıyor...'}</span>`;
       
       container.innerHTML = `
         <div class="md:col-span-2 glass-panel rounded-2xl p-16 text-center text-zinc-400">
-          <i class="fa-solid fa-circle-notch fa-spin text-3xl text-rose-500 mb-3"></i>
-          <h4 class="text-sm font-bold text-white">Tarihin En Şok Edici Olayları Taranıyor...</h4>
-          <p class="text-xs text-zinc-500 mt-1">Kancalar, merak faktörleri ve görsel potansiyeller tek tek puanlanıyor.</p>
+          <i class="fa-solid fa-circle-notch fa-spin text-3xl ${isHorror ? 'text-purple-500' : 'text-rose-500'} mb-3"></i>
+          <h4 class="text-sm font-bold text-white">${isHorror ? 'Korku & Paranormal Arşivleri Taranıyor...' : 'Tarihin En Şok Edici Olayları Taranıyor...'}</h4>
+          <p class="text-xs text-zinc-500 mt-1">${isHorror ? 'Korku kancaları, gerilim atmosferi ve tüyler ürpertici görsel potansiyeller puanlanıyor.' : 'Kancalar, merak faktörleri ve görsel potansiyeller tek tek puanlanıyor.'}</p>
         </div>
       `;
 
@@ -810,7 +1018,7 @@ def index_page():
         const res = await fetch('/api/generate-ideas', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ category: currentCategory, custom_topic: topic })
+          body: JSON.stringify({ niche: currentNiche, category: currentCategory, custom_topic: topic })
         });
         if (!res.ok) {
           let errDetail = `Sunucu Hatası (HTTP ${res.status})`;
@@ -932,7 +1140,7 @@ def index_page():
         `;
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-fire text-amber-300"></i><span>5 Viral Tarih Fikri Bul & Puanla</span>`;
+        btn.innerHTML = `<i class="fa-solid fa-fire text-amber-300"></i><span id="btn-generate-ideas-text">${NICHES_DATA[currentNiche].btnText}</span>`;
       }
     }
 
@@ -942,14 +1150,15 @@ def index_page():
       const duration = parseInt(document.getElementById('video-duration').value) || 45;
       const pace = parseInt(document.getElementById('clip-pace').value) || 4;
       const expectedScenes = Math.max(4, Math.round(duration / pace));
+      const isHorror = currentNiche === 'korku';
 
       const placeholder = document.getElementById('script-placeholder');
       const content = document.getElementById('script-content');
       
       placeholder.innerHTML = `
         <div class="py-16 text-center text-zinc-400">
-          <i class="fa-solid fa-circle-notch fa-spin text-4xl text-rose-500 mb-4"></i>
-          <h4 class="text-base font-bold text-white">Full Prodüksiyon Paketi Hazırlanıyor...</h4>
+          <i class="fa-solid fa-circle-notch fa-spin text-4xl ${isHorror ? 'text-purple-500' : 'text-rose-500'} mb-4"></i>
+          <h4 class="text-base font-bold text-white">${isHorror ? 'Korku Prodüksiyon Paketi Hazırlanıyor...' : 'Full Prodüksiyon Paketi Hazırlanıyor...'}</h4>
           <p class="text-xs text-zinc-500 max-w-sm mx-auto mt-1">
             ${duration} saniyelik senaryo ve ${expectedScenes} adet Fooocus sahne promptu (her ${pace} saniyede 1 görsel) oluşturuluyor.
           </p>
@@ -962,7 +1171,7 @@ def index_page():
         const res = await fetch('/api/generate-script', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ title, concept, duration_seconds: duration, clip_pace_seconds: pace })
+          body: JSON.stringify({ niche: currentNiche, title, concept, duration_seconds: duration, clip_pace_seconds: pace })
         });
         if (!res.ok) {
           let errDetail = `Sunucu Hatası (HTTP ${res.status})`;
@@ -1090,6 +1299,9 @@ def index_page():
       if (!str) return '';
       return String(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
+
+    // Initial render of categories
+    renderCategories();
   </script>
 </body>
 </html>
