@@ -73,17 +73,29 @@ def check_port(host: str, port: int, timeout: float = 1.0) -> bool:
         return False
 
 
+def get_bridge_host() -> str:
+    """Yerel veya Docker ortamına göre Codex Bridge host adresini belirler."""
+    if check_port("127.0.0.1", 8765, timeout=0.15):
+        return "127.0.0.1"
+    if check_port("host.docker.internal", 8765, timeout=0.3):
+        return "host.docker.internal"
+    return "127.0.0.1"
+
+
 def check_codex_bridge(timeout: float = 1.0) -> bool:
     """Codex Bridge'in acik olup olmadigini hizli HTTP veya socket ile kontrol eder."""
-    for test_url in ("http://127.0.0.1:8765/ping", "http://127.0.0.1:8765/"):
-        try:
-            req = urllib.request.Request(test_url, headers={"User-Agent": "Studio"})
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                if resp.status == 200:
-                    return True
-        except Exception:
-            pass
-    return check_port("127.0.0.1", 8765, timeout=timeout)
+    for host in ("127.0.0.1", "host.docker.internal"):
+        for test_url in (f"http://{host}:8765/ping", f"http://{host}:8765/"):
+            try:
+                req = urllib.request.Request(test_url, headers={"User-Agent": "Studio"})
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    if resp.status == 200:
+                        return True
+            except Exception:
+                pass
+        if check_port(host, 8765, timeout=timeout):
+            return True
+    return False
 
 
 def call_codex_chat(prompt: str, system_prompt: str, temperature: float = 0.7) -> str:
@@ -94,8 +106,9 @@ def call_codex_chat(prompt: str, system_prompt: str, temperature: float = 0.7) -
         "model_name": ""
     }
 
+    bridge_host = get_bridge_host()
     req = urllib.request.Request(
-        "http://127.0.0.1:8765/exec",
+        f"http://{bridge_host}:8765/exec",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
@@ -153,8 +166,8 @@ def get_system_status(response: Response):
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
     codex_ok = check_codex_bridge(timeout=1.0)
-    fooocus_ok = check_port("127.0.0.1", 7865, timeout=0.15)
-    mpt_ok = check_port("127.0.0.1", 8501, timeout=0.5)
+    fooocus_ok = check_port("127.0.0.1", 7865, timeout=0.15) or check_port("host.docker.internal", 7865, timeout=0.15)
+    mpt_ok = check_port("127.0.0.1", 8501, timeout=0.5) or check_port("host.docker.internal", 8501, timeout=0.5)
     return {
         "codex_bridge": codex_ok,
         "fooocus": fooocus_ok,

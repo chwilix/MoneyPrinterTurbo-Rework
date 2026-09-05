@@ -26,3 +26,29 @@ services:
     command: [ "python3", "main.py" ]
     volumes: *common-volumes
     restart: always
+
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: "moneyprinterturbo-studio"
+    environment:
+      - TZ=Europe/Istanbul
+    ports:
+      - "127.0.0.1:8505:8505"
+    command: [ "python3", "studio_server.py" ]
+    volumes: *common-volumes
+    restart: always
+
+  backlot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: "moneyprinterturbo-backlot"
+    environment:
+      - TZ=Europe/Istanbul
+    ports:
+      - "127.0.0.1:8090:8090"
+    command: [ "python3", "app/backlot/server.py" ]
+    volumes: *common-volumes
+    restart: always
