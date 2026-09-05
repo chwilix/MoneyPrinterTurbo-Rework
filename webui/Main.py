@@ -4763,47 +4763,51 @@ def _render_script_settings(panel, params):
             field_label = tr("Fooocus Scene Prompts") if is_fooocus_source else tr("Video Keywords")
             field_help = tr("Fooocus Scene Prompts Help") if is_fooocus_source else tr("Video Keywords Help")
 
-            params.video_terms = st.text_area(
-                field_label,
-                help=field_help,
-                height=160 if is_fooocus_source else 100,
-                key="video_terms",
-            )
-
-            # Sahneleri ekleme / silme ve yönetme araç çubuğu (Fooocus modu seçildiğinde)
             if is_fooocus_source:
                 raw_text = str(st.session_state.get("video_terms", "") or "").strip()
                 lines = [line.strip() for line in raw_text.split("\n") if line.strip()]
                 scene_count = len(lines)
 
-                col_info, col_add, col_del = st.columns([2, 1, 1])
-                with col_info:
-                    if scene_count > 0:
-                        st.caption(f"🎬 **{scene_count} Sahne Tanımlı** (Her satır = 1 Sahne / Görsel)")
-                    else:
-                        st.caption("ℹ️ *Henüz sahne eklenmedi. Stüdyo'dan kopyalanan promptları yapıştırabilir veya 'Sahne Ekle' butonuna basabilirsiniz.*")
-                with col_add:
-                    if st.button("➕ Sahne Ekle", key="btn_add_scene_line", use_container_width=True):
-                        new_line = f"Cinematic historical scene {scene_count + 1}, 8k photorealistic, volumetric dramatic lighting, 9:16 portrait"
-                        st.session_state["video_terms"] = (raw_text + "\n" + new_line) if raw_text else new_line
-                        st.rerun()
-                with col_del:
-                    if scene_count > 0 and st.button("❌ Son Sahneyi Sil", key="btn_del_scene_line", use_container_width=True):
-                        remaining = lines[:-1]
-                        st.session_state["video_terms"] = "\n".join(remaining)
-                        st.rerun()
+                def _cb_add_scene():
+                    curr = str(st.session_state.get("video_terms", "") or "").strip()
+                    ls = [l.strip() for l in curr.split("\n") if l.strip()]
+                    new_line = f"Cinematic historical scene {len(ls) + 1}, 8k photorealistic, volumetric dramatic lighting, 9:16 portrait"
+                    st.session_state["video_terms"] = (curr + "\n" + new_line) if curr else new_line
 
-                if scene_count > 0:
-                    with st.expander(f"👁️ Sahne Detayları & Tek Tek Silme ({scene_count} Sahne)", expanded=False):
-                        for s_idx, s_text in enumerate(lines):
-                            col_s_text, col_s_del = st.columns([5, 1])
-                            with col_s_text:
-                                st.markdown(f"**🎬 Sahne {s_idx + 1}:** {s_text}")
-                            with col_s_del:
-                                if st.button("🗑️", key=f"btn_del_single_scene_{s_idx}", help=f"{s_idx + 1}. sahneyi sil"):
-                                    new_remaining = [l for i, l in enumerate(lines) if i != s_idx]
-                                    st.session_state["video_terms"] = "\n".join(new_remaining)
-                                    st.rerun()
+                def _cb_del_last_scene():
+                    curr = str(st.session_state.get("video_terms", "") or "").strip()
+                    ls = [l.strip() for l in curr.split("\n") if l.strip()]
+                    if ls:
+                        st.session_state["video_terms"] = "\n".join(ls[:-1])
+
+                def _cb_clear_scenes():
+                    st.session_state["video_terms"] = ""
+
+                st.caption(
+                    "💡 **Tek Giriş Alanı:** Kanal Stüdyosu'ndan 'Tüm Promptları Kopyala' butonuna basıp aşağıdaki kutunun içine doğrudan yapıştırın (`Ctrl+V`). "
+                    "**Her satır = 1 Sahne / Görseldir.**"
+                )
+
+                c_info, c_add, c_del, c_clr = st.columns([2, 1.2, 1.2, 0.8])
+                with c_info:
+                    if scene_count > 0:
+                        st.markdown(f"🎬 **Tanımlı Sahne:** `{scene_count} Adet`")
+                    else:
+                        st.markdown("🎬 **Tanımlı Sahne:** `0 (Boş)`")
+                with c_add:
+                    st.button("➕ Sahne Ekle", on_click=_cb_add_scene, key="btn_add_scene_cb", use_container_width=True)
+                with c_del:
+                    st.button("❌ Sonuncuyu Sil", on_click=_cb_del_last_scene, key="btn_del_scene_cb", use_container_width=True, disabled=(scene_count == 0))
+                with c_clr:
+                    st.button("🧹 Temizle", on_click=_cb_clear_scenes, key="btn_clr_scene_cb", use_container_width=True, disabled=(scene_count == 0))
+
+            params.video_terms = st.text_area(
+                field_label,
+                help=field_help,
+                height=180 if is_fooocus_source else 100,
+                key="video_terms",
+                placeholder="Cinematic scene 1, 8k...\nCinematic scene 2, 8k...\nCinematic scene 3, 8k..." if is_fooocus_source else None,
+            )
 
 
 def _render_video_settings(panel, params):

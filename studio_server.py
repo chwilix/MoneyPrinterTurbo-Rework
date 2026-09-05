@@ -25,7 +25,8 @@ class IdeaRequest(BaseModel):
 class ScriptRequest(BaseModel):
     title: str
     concept: str
-    duration_seconds: int = 50
+    duration_seconds: int = 45
+    clip_pace_seconds: int = 4
     custom_instructions: Optional[str] = None
 
 
@@ -81,32 +82,43 @@ def get_system_status():
 
 @app.post("/api/generate-ideas")
 def generate_ideas(req: IdeaRequest):
-    system_prompt = """Sen YouTube Shorts, TikTok ve Instagram Reels algoritmalarını mükemmel bilen, izleyicileri ekrana kilitleyen viral bir içerik stratejistisin.
+    system_prompt = """Sen YouTube Shorts, TikTok ve Instagram Reels algoritmalarını derinlemesine bilen, acımasız ve son derece OBJEKTİF bir viral video stratejistisin.
 Uzmanlık alanın: 'Tarihin Garip, Karanlık, Gizemli ve Bilinmeyen Olayları'.
-Hedef: İzleyicinin videoyu ilk 2 saniyede kaydırmasını imkansız kılacak (merak ve şok unsurlu) fikirler üretmek ve her fikri kendi içinde puanlayıp sıralamak.
+Görevin: İzleyicileri ekranda tutacak 5 farklı tarihi olay fikri üretmek ve her fikri YouTube algoritması kriterlerine göre ACIMASIZCA ve GERÇEKÇİ şekilde puanlamak.
 
-Aşağıdaki JSON formatında kesinlikle geçerli bir JSON çıktısı ver. Markdown kod bloğu içine alabilirsin. Format:
+KESİNLİKLE DİKKAT ETMEN GEREKEN PUANLAMA KURALLARI (HER ŞEYE YÜKSEK PUAN VERME!):
+1. Gerçek hayatta YouTube algoritmasında her video S Tier olamaz! Puan verirken cömert olma, dürüst ve eleştirel ol.
+2. 5 fikirden:
+   - En fazla 1 tanesi gerçekten olağanüstü ise 'S Tier' (90-95 puan) olabilir.
+   - 1 veya 2 tanesi 'A Tier' (80-89 puan) - Çok güçlü ve sağlam.
+   - 2 tanesi 'B Tier' (70-79 puan) - İyi ama kancası veya konusu biraz niş ya da klişe.
+   - 1 tanesi 'C Tier' (60-69 puan) - Görselleştirmesi zor veya yavaş başlayan fikir.
+3. Kanca Gücü (hook_strength), Merak Faktörü (curiosity_factor) ve Fooocus Görsel Gücü (visual_potential) puanlarını bağımsız değerlendir (55-98 arası). (Örn: Bir fikrin kancası %92 olabilir ama görsel potansiyeli mekan darlığından dolayı %68 kalabilir).
+4. Tier dereceleri:
+   - 'S Tier' (90-99): Viral patlama potansiyeli, şok edici.
+   - 'A Tier' (80-89): Yüksek izlenme garantili, güçlü tutma oranı.
+   - 'B Tier' (70-79): Ortalama üstü, niş veya biraz daha yavaş.
+   - 'C Tier' (60-69): Geliştirilmeye muhtaç veya görseli zayıf.
+5. score_reason alanında fikrin neden bu puanı aldığını 1 cümleyle dürüstçe açıkla (Örn: 'Kancası çok sürükleyici fakat olayın görsel çeşitliliği sınırlı; neredeyse tüm olay tek bir mahkeme odasında geçiyor.').
+
+Aşağıdaki JSON formatında tam 5 adet fikir üret:
 {
   "ideas": [
     {
       "id": 1,
       "title": "Videonun Tıklanma Rekoru Kıracak Başlığı (Emoji ile)",
-      "hook": "İlk 3 saniyede söylenecek kanca cümle (İzleyiciyi donduracak soru veya şok edici gerçek)",
-      "summary": "Olayın 2-3 cümlelik detaylı özeti ve neden bu kadar garip olduğu",
-      "viral_score": 98,
-      "tier": "S+ Tier",
-      "hook_strength": 96,
-      "curiosity_factor": 99,
-      "visual_potential": 94,
-      "score_reason": "Bu fikri viral yapan psikolojik merak tetikleyicisi",
-      "historical_era": "Tarih ve Dönem (Örn: 1518 Fransa, Antik Roma vb.)"
+      "hook": "İlk 3 saniyede söylenecek şok edici kanca cümle",
+      "summary": "Olayın 2-3 cümlelik özeti ve neden bu kadar garip olduğu",
+      "viral_score": 86,
+      "tier": "A Tier",
+      "hook_strength": 91,
+      "curiosity_factor": 88,
+      "visual_potential": 78,
+      "score_reason": "Kancası çok sürükleyici fakat olayın görsel çeşitliliği biraz sınırlı.",
+      "historical_era": "Tarih ve Dönem"
     }
   ]
 }
-viral_score: 80-99 arası tamsayı puan.
-tier: 'S+ Tier' (95-99), 'S Tier' (90-94), 'A+ Tier' (85-89) veya 'A Tier' (80-84).
-hook_strength, curiosity_factor, visual_potential: 80-99 arası tamsayı yüzdeler.
-Sadece ve sadece tam 5 adet özgün, şok edici fikir üret.
 """
 
     user_prompt = f"Seçilen Kategori: {req.category}\n"
@@ -133,12 +145,12 @@ Sadece ve sadece tam 5 adet özgün, şok edici fikir üret.
                     "title": "Tarihin En Esrarengiz Olayı",
                     "hook": "Bunu duyduğunuzda tarihin sandığınız kadar sıkıcı olmadığını anlayacaksınız...",
                     "summary": raw_response[:250],
-                    "viral_score": 92,
-                    "tier": "S Tier",
-                    "hook_strength": 90,
-                    "curiosity_factor": 95,
-                    "visual_potential": 91,
-                    "score_reason": "Güçlü merak unsuru",
+                    "viral_score": 84,
+                    "tier": "A Tier",
+                    "hook_strength": 88,
+                    "curiosity_factor": 85,
+                    "visual_potential": 80,
+                    "score_reason": "Güçlü merak unsuru fakat görsel çeşitliliği dengelenmeli.",
                     "historical_era": "Bilinmeyen Tarih",
                 }
             ],
@@ -147,44 +159,58 @@ Sadece ve sadece tam 5 adet özgün, şok edici fikir üret.
 
 @app.post("/api/generate-script")
 def generate_script(req: ScriptRequest):
-    system_prompt = """Sen YouTube Shorts ve TikTok için senaryo yazan ödüllü bir belgesel yazarı ve viral video uzmanısın.
+    clip_pace = max(2, min(8, req.clip_pace_seconds or 4))
+    target_scenes = max(4, round(req.duration_seconds / clip_pace))
+    target_words = round(req.duration_seconds * 2.3)
+
+    system_prompt = f"""Sen YouTube Shorts ve TikTok için senaryo yazan ödüllü bir belgesel yazarı ve viral video uzmanısın.
 Uzmanlık konun: 'Tarihin Garip, Karanlık ve Bilinmeyen Olayları'.
 Ses tonu: Gizemli, hızlı tempolu, sürükleyici, merakı bir an olsun düşürmeyen, Netflix/HBO belgeseli kalitesinde.
 
-Aşağıdaki kurallara kesinlikle uy:
-1. Senaryo MoneyPrinterTurbo seslendirme motorunda okunacaktır. Bu yüzden [Müzik], (Gülüş) gibi parantez içi sahne yönlendirmeleri ASLA yazma. Sadece seslendirmenin ağzından çıkacak saf Türkçe konuşma metnini yaz!
-2. 0-3. Saniye Kancası (Hook) izleyicinin kaydırmasını fiziksel olarak durduracak kadar merak uyandırıcı olmalı.
-3. Cümleler kısa, vurucu ve dinamik olmalı. Uzun ve boğucu cümleler kullanma.
-4. Finalde izleyiciye 'Sizce neden böyle oldu? Yorumlarda buluşalım' gibi organik yorum yazdıracak bir soru sor.
-5. Fooocus ve Juggernaut XL motoru için 5-7 adet İngilizce görsel sahne promptu hazırla (Cinematic, photorealistic, 8k, dark moody lighting, oil painting or documentary realism).
+AŞAĞIDAKİ KURALLARA KESİNLİKLE UY:
+1. Senaryo MoneyPrinterTurbo seslendirme motorunda okunacaktır. Bu yüzden [Müzik], (Gülüş), [Ses Efekti], **Sahne 1** gibi parantez içi veya sahne başlığı yönlendirmeleri METNİN İÇİNE ASLA YAZMA! 'full_script' alanına sadece ve sadece seslendirmenin ağzından kesintisiz çıkacak saf Türkçe konuşma metnini yaz!
+2. 0-3. Saniye Kancası (Hook) izleyicinin kaydırmasını fiziksel olarak durduracak kadar şok edici ve merak uyandırıcı olmalı.
+3. HEDEF SÜRE VE KELİME SAYISI:
+   Bu video tam {req.duration_seconds} saniye sürecektir. Konuşma hızı saniyede yaklaşık 2.3 kelimedir. Bu nedenle 'full_script' metnini TAM OLARAK {target_words} kelime civarında (±10 kelime) tut! Cümleler kısa, vurucu ve dinamik olmalı.
+4. SAHNE BÖLÜMLEME & FOOOCUS GÖRSEL PROMPTLARI (ÇOK ÖNEMLİ):
+   Shorts izleyicisinin dikkati dağılmamalı. Her görsel ekranda tam {clip_pace} saniye kalacaktır!
+   Bu nedenle senaryoyu TAM OLARAK {target_scenes} ADET SAHNEYE BÖL! (Ne 1 eksik ne 1 fazla, KESİNLİKLE TAM {target_scenes} ADET SAHNE OLMALIDIR!)
+   Her sahne için:
+   - 'scene_num': Sahne sırası (1'den {target_scenes}'e kadar)
+   - 'text_snippet': O sahneye karşılık gelen yaklaşık {clip_pace} saniyelik konuşma parçası
+   - 'image_prompt': Fooocus & Juggernaut XL motoru için İngilizce, 8k photorealistic, hyperdetailed, cinematic dramatic lighting, eerie historical atmosphere, 9:16 portrait composition promptu.
+5. Finalde izleyiciye 'Sizce neden böyle oldu? Yorumlarda buluşalım' gibi organik yorum yazdıracak bir soru sor.
 
 Çıktıyı kesinlikle aşağıdaki JSON formatında ver:
-{
+{{
   "title": "Viral YouTube Shorts Başlığı",
   "hook": "0-3 saniyede okunacak ilk kanca cümle",
-  "full_script": "Seslendirmenin okuyacağı eksiksiz, pürüzsüz Türkçe senaryo metni (Yaklaşık 80-120 kelime). Parantez içi efektler yazma!",
-  "word_count": 95,
-  "estimated_seconds": 45,
+  "full_script": "Seslendirmenin okuyacağı eksiksiz, pürüzsüz Türkçe senaryo metni (Yaklaşık {target_words} kelime). Parantez içi efektler yazma!",
+  "word_count": {target_words},
+  "estimated_seconds": {req.duration_seconds},
+  "clip_pace_seconds": {clip_pace},
   "scenes": [
-    {
+    {{
       "scene_num": 1,
-      "text_snippet": "Bu sahnede geçen seslendirme parçası",
-      "image_prompt": "Cinematic photo of ..., 8k resolution, photorealistic, hyperdetailed, dramatic volumetric rim lighting, eerie historical atmosphere, 16:9 vertical 9:16 portrait"
-    }
+      "text_snippet": "Bu sahnede geçen {clip_pace} saniyelik seslendirme parçası",
+      "image_prompt": "Cinematic photo of ..., 8k resolution, photorealistic, hyperdetailed, dramatic volumetric rim lighting, eerie historical atmosphere, 9:16 portrait composition"
+    }}
   ],
-  "youtube_meta": {
+  "youtube_meta": {{
     "description": "YouTube Shorts açıklaması (2-3 cümlelik merak uyandırıcı özet)",
     "tags": ["tarih", "gizem", "karanlıktarih", "shorts", "bilgi", "ilginçolaylar"]
-  }
-}
+  }}
+}}
 """
 
     user_prompt = f"""Konu Başlığı: {req.title}
 Fikir / Olay Detayı: {req.concept}
 Hedef Süre: {req.duration_seconds} saniye
+Klip Temposu: Her görsel {clip_pace} saniye kalacak
+Hedef Sahne Sayısı: TAM OLARAK {target_scenes} ADET SAHNE
 Ekstra İstekler: {req.custom_instructions or 'Shorts algoritması için maksimum tutma oranı (retention) sağla.'}
 
-Lütfen bu konu için eksiksiz prodüksiyon paketini JSON olarak oluştur."""
+Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} sahne içerecek şekilde JSON olarak oluştur."""
 
     raw_response = call_codex_chat(user_prompt, system_prompt, temperature=0.75)
 
@@ -204,6 +230,7 @@ Lütfen bu konu için eksiksiz prodüksiyon paketini JSON olarak oluştur."""
             "full_script": raw_response,
             "word_count": len(raw_response.split()),
             "estimated_seconds": req.duration_seconds,
+            "clip_pace_seconds": clip_pace,
             "scenes": [],
             "youtube_meta": {
                 "description": req.title,
@@ -372,6 +399,56 @@ def index_page():
         </div>
       </div>
 
+      <!-- Production Timing & Pacing Bar -->
+      <div class="glass-panel rounded-2xl p-5 shadow-xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 border border-zinc-800/80 bg-zinc-950/60">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center text-white text-lg shadow-md shrink-0">
+            <i class="fa-solid fa-stopwatch-20"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+              <span>Shorts Süre & Sahne Ritmi Ayarı</span>
+              <span class="text-[10px] bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 px-2 py-0.5 rounded-full font-bold">Algoritma Kilidi</span>
+            </h3>
+            <p class="text-xs text-zinc-400">Videonun toplam süresini ve görsellerin ekranda kaçar saniye kalacağını belirleyin.</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <!-- Video Duration -->
+          <div class="space-y-1">
+            <label class="font-bold text-zinc-300 block text-[11px] flex items-center gap-1">
+              <i class="fa-regular fa-clock text-amber-400"></i> Hedef Video Süresi:
+            </label>
+            <select id="video-duration" onchange="updatePacingCalculation()" class="bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-rose-500 font-bold">
+              <option value="30">30 Saniye (Vurucu & Hızlı Shorts - ~70 kelime)</option>
+              <option value="45" selected>45 Saniye (İdeal Shorts - Tavsiye Edilen - ~105 kelime)</option>
+              <option value="60">60 Saniye (Maksimum Süre & Detaylı - ~140 kelime)</option>
+            </select>
+          </div>
+
+          <!-- Clip Pace -->
+          <div class="space-y-1">
+            <label class="font-bold text-zinc-300 block text-[11px] flex items-center gap-1">
+              <i class="fa-solid fa-bolt text-rose-400"></i> Görsel Değişim Sıklığı:
+            </label>
+            <select id="clip-pace" onchange="updatePacingCalculation()" class="bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-rose-500 font-bold">
+              <option value="3">3 sn (Hızlı / TikTok Dinamik Ritmi)</option>
+              <option value="4" selected>4 sn (İdeal Shorts - En Yüksek İzlenme)</option>
+              <option value="5">5 sn (Dengeli / Sinematik Belgesel)</option>
+            </select>
+          </div>
+
+          <!-- Real-time badge -->
+          <div class="pt-3 lg:pt-4">
+            <div id="pacing-calc-badge" class="px-3.5 py-2 rounded-xl bg-purple-950/40 border border-purple-800/40 text-purple-300 font-extrabold flex items-center gap-2 shadow text-xs">
+              <i class="fa-solid fa-calculator text-purple-400"></i>
+              <span id="pacing-calc-text">45 sn video ÷ 4 sn = 11 Sahne & Fooocus Görseli</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Wide Ideas Section with Scoring Grid -->
       <div class="space-y-4">
         <div class="flex items-center justify-between">
@@ -528,10 +605,20 @@ def index_page():
                 </button>
               </div>
 
-              <!-- Important Callout -->
-              <div class="p-3 bg-rose-950/20 border border-rose-900/40 rounded-xl text-xs text-rose-300/90 flex items-center gap-2">
-                <i class="fa-solid fa-lightbulb text-amber-400"></i>
-                <span><strong>Nereye Yapıştıracaksınız?</strong> MoneyPrinter'daki <strong>"Video Anahtar Kelimeleri"</strong> (veya Sahne Editörü) alanına yapıştırın!</span>
+              <!-- Important Callout with Sync Advice -->
+              <div class="p-3.5 bg-rose-950/30 border border-rose-800/50 rounded-xl text-xs text-rose-200/95 space-y-1.5 shadow">
+                <div class="flex items-center gap-2 font-bold text-amber-300">
+                  <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+                  <span>Önemli MoneyPrinterTurbo Senkronizasyonu:</span>
+                </div>
+                <p id="mpt-sync-desc" class="text-[11px] text-zinc-300 leading-relaxed">
+                  Kanal Stüdyosu bu senaryoyu <strong>4 saniyelik görsel temposuna</strong> göre sahnelere böldü.
+                  MoneyPrinter WebUI'da orta paneldeki <strong>"Klip Süresi" (Clip Duration)</strong> ayarını da mutlaka <strong>4 saniye</strong> seçin; böylece her görsel tam zamanında değişir!
+                </p>
+                <div class="pt-1 text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
+                  <i class="fa-solid fa-circle-arrow-down text-rose-400"></i>
+                  <span>Promptları kopyalayıp MoneyPrinter sol paneldeki <strong>"Fooocus Sahne Promptları"</strong> kutusuna yapıştırın.</span>
+                </div>
               </div>
 
               <!-- Scenes Container -->
@@ -612,6 +699,49 @@ def index_page():
     setInterval(checkStatus, 3000);
     checkStatus();
 
+    function updatePacingCalculation() {
+      const dur = parseInt(document.getElementById('video-duration').value) || 45;
+      const pace = parseInt(document.getElementById('clip-pace').value) || 4;
+      const scenes = Math.max(4, Math.round(dur / pace));
+      const el = document.getElementById('pacing-calc-text');
+      if (el) {
+        el.innerText = `${dur} sn video ÷ ${pace} sn = ${scenes} Sahne & Fooocus Görseli`;
+      }
+    }
+
+    function getTierStyle(score, tier) {
+      const t = (tier || '').toUpperCase();
+      if (t.includes('S+') || (t.includes('S') && !t.includes('A')) || score >= 90) {
+        return {
+          wrap: 'bg-gradient-to-r from-amber-500/20 to-rose-500/20 border-amber-500/40 text-amber-300',
+          icon: 'fa-solid fa-trophy text-amber-400',
+          badge: 'bg-amber-600 text-white',
+          name: 'S Tier'
+        };
+      } else if (t.includes('A') || score >= 80) {
+        return {
+          wrap: 'bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border-emerald-500/40 text-emerald-300',
+          icon: 'fa-solid fa-star text-emerald-400',
+          badge: 'bg-emerald-600 text-white',
+          name: 'A Tier'
+        };
+      } else if (t.includes('B') || score >= 70) {
+        return {
+          wrap: 'bg-gradient-to-r from-blue-500/20 to-indigo-500/20 border-blue-500/40 text-blue-300',
+          icon: 'fa-solid fa-bullseye text-blue-400',
+          badge: 'bg-blue-600 text-white',
+          name: 'B Tier'
+        };
+      } else {
+        return {
+          wrap: 'bg-zinc-800/80 border-zinc-700 text-zinc-300',
+          icon: 'fa-solid fa-circle-exclamation text-zinc-400',
+          badge: 'bg-zinc-700 text-zinc-200',
+          name: 'C Tier'
+        };
+      }
+    }
+
     async function generateIdeas() {
       const btn = document.getElementById('btn-generate-ideas');
       const topic = document.getElementById('custom-topic').value.trim();
@@ -637,15 +767,16 @@ def index_page():
         const data = await res.json();
         const ideas = data.ideas || [];
         
-        document.getElementById('idea-count-badge').innerText = `${ideas.length} Viral Fikir Puanlandı`;
+        document.getElementById('idea-count-badge').innerText = `${ideas.length} Fikir Analiz Edildi`;
         container.innerHTML = '';
 
         ideas.forEach((item) => {
-          const score = item.viral_score || 94;
-          const tier = item.tier || 'S Tier';
-          const hookStr = item.hook_strength || 92;
-          const curiosity = item.curiosity_factor || 96;
-          const visual = item.visual_potential || 90;
+          const score = item.viral_score || 82;
+          const tier = item.tier || 'A Tier';
+          const hookStr = item.hook_strength || 88;
+          const curiosity = item.curiosity_factor || 85;
+          const visual = item.visual_potential || 78;
+          const tStyle = getTierStyle(score, tier);
 
           const card = document.createElement('div');
           card.className = "idea-card rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4";
@@ -656,10 +787,10 @@ def index_page():
                 <span class="text-[11px] px-2.5 py-0.5 rounded-md bg-zinc-800/80 text-zinc-400 font-medium border border-zinc-700/50">
                   ${item.historical_era || 'Tarih'}
                 </span>
-                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/40 text-amber-300 font-extrabold text-xs shadow">
-                  <i class="fa-solid fa-trophy text-amber-400 text-[10px]"></i>
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${tStyle.wrap} font-extrabold text-xs shadow">
+                  <i class="${tStyle.icon} text-[10px]"></i>
                   <span>${score}/100</span>
-                  <span class="text-white text-[10px] bg-amber-600/60 px-1.5 py-0.2 rounded font-bold">${tier}</span>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded font-bold ${tStyle.badge}">${tStyle.name}</span>
                 </div>
               </div>
 
@@ -673,6 +804,14 @@ def index_page():
 
               <!-- Summary -->
               <p class="text-xs text-zinc-300 leading-relaxed">${item.summary}</p>
+
+              <!-- Score Reason / Critic Feedback -->
+              ${item.score_reason ? `
+              <div class="p-2.5 bg-zinc-950/70 border border-zinc-800/80 rounded-xl text-[11px] text-zinc-400 flex items-start gap-2">
+                <i class="fa-solid fa-chart-simple text-amber-400/80 mt-0.5 text-xs"></i>
+                <span class="leading-snug"><strong class="text-zinc-300">Objektif Değerlendirme:</strong> ${item.score_reason}</span>
+              </div>
+              ` : ''}
 
               <!-- Scoring Progress Bars -->
               <div class="pt-2 border-t border-zinc-800/70 space-y-1.5 text-[11px]">
@@ -729,6 +868,10 @@ def index_page():
     async function selectAndGenerateScript(title, concept) {
       switchTab('script');
       
+      const duration = parseInt(document.getElementById('video-duration').value) || 45;
+      const pace = parseInt(document.getElementById('clip-pace').value) || 4;
+      const expectedScenes = Math.max(4, Math.round(duration / pace));
+
       const placeholder = document.getElementById('script-placeholder');
       const content = document.getElementById('script-content');
       
@@ -736,7 +879,9 @@ def index_page():
         <div class="py-16 text-center text-zinc-400">
           <i class="fa-solid fa-circle-notch fa-spin text-4xl text-rose-500 mb-4"></i>
           <h4 class="text-base font-bold text-white">Full Prodüksiyon Paketi Hazırlanıyor...</h4>
-          <p class="text-xs text-zinc-500 max-w-sm mx-auto mt-1">Öldürücü kanca, akıcı hikaye senaryosu ve Fooocus RTX 4050 sahne promptları oluşturuluyor.</p>
+          <p class="text-xs text-zinc-500 max-w-sm mx-auto mt-1">
+            ${duration} saniyelik senaryo ve ${expectedScenes} adet Fooocus sahne promptu (her ${pace} saniyede 1 görsel) oluşturuluyor.
+          </p>
         </div>
       `;
       placeholder.classList.remove('hidden');
@@ -746,20 +891,29 @@ def index_page():
         const res = await fetch('/api/generate-script', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ title, concept, duration_seconds: 45 })
+          body: JSON.stringify({ title, concept, duration_seconds: duration, clip_pace_seconds: pace })
         });
         const data = await res.json();
         currentScriptData = data;
 
+        const scenes = data.scenes || [];
+        const actualPace = data.clip_pace_seconds || pace;
+
         document.getElementById('hook-text').innerText = data.hook || '';
         document.getElementById('script-title').innerText = data.title || title;
         document.getElementById('full-script-text').innerText = data.full_script || '';
-        document.getElementById('script-stats').innerText = `${data.word_count || 0} kelime • ~${data.estimated_seconds || 45} sn`;
+        document.getElementById('script-stats').innerText = `${data.estimated_seconds || duration} sn • ${data.word_count || 0} kelime • 🎬 ${scenes.length} Sahne (${actualPace} sn/klip)`;
         
+        // Update MPT Sync Desc
+        const syncDesc = document.getElementById('mpt-sync-desc');
+        if (syncDesc) {
+          syncDesc.innerHTML = `Kanal Stüdyosu bu senaryoyu <strong>${actualPace} saniyelik görsel temposuna</strong> göre tam <strong>${scenes.length} sahneye</strong> böldü. MoneyPrinter WebUI'da orta paneldeki <strong>"Klip Süresi" (Clip Duration)</strong> ayarını da mutlaka <strong>${actualPace} saniye</strong> olarak seçin!`;
+        }
+
         // Scenes & Prompts
         const scenesBox = document.getElementById('scenes-container');
         scenesBox.innerHTML = '';
-        (data.scenes || []).forEach(sc => {
+        scenes.forEach(sc => {
           const scEl = document.createElement('div');
           scEl.className = "p-3 bg-zinc-900/90 border border-zinc-800 rounded-xl text-xs space-y-1.5";
           scEl.innerHTML = `
@@ -788,7 +942,7 @@ def index_page():
 
         placeholder.classList.add('hidden');
         content.classList.remove('hidden');
-        showToast("Senaryo ve Fooocus prompt paketi başarıyla hazırlandı!");
+        showToast(`${scenes.length} sahnelik senaryo ve Fooocus prompt paketi hazır!`);
 
       } catch(e) {
         placeholder.innerHTML = `<div class="p-6 text-xs text-rose-400">Senaryo oluşturulurken hata: ${e.message}</div>`;
@@ -802,11 +956,11 @@ def index_page():
     }
 
     function copyAllPrompts() {
-      if (!currentScriptData || !currentScriptData.scenes) return;
+      if (!currentScriptData || !currentScriptData.scenes || currentScriptData.scenes.length === 0) return;
       // Her satıra 1 sahne promptu (MoneyPrinter'a doğrudan yapıştırmaya uygun)
-      const prompts = currentScriptData.scenes.map(s => s.image_prompt).join('\\n');
+      const prompts = currentScriptData.scenes.map(s => s.image_prompt).join('\n');
       navigator.clipboard.writeText(prompts);
-      showToast("Tüm Fooocus promptları kopyalandı! MoneyPrinter'daki 'Video Anahtar Kelimeleri'ne yapıştırın.");
+      showToast(`${currentScriptData.scenes.length} sahnenin tüm Fooocus promptları kopyalandı! MoneyPrinter'a yapıştırın.`);
     }
 
     function copyText(id) {
