@@ -33,6 +33,12 @@ class ScriptRequest(BaseModel):
     custom_instructions: Optional[str] = None
 
 
+class CarModeRequest(BaseModel):
+    user_idea: str
+    vehicle: Optional[str] = "Audi RS7 Sportback"
+    material: Optional[str] = "Kesilmiş Ametist Kristalleri"
+
+
 def check_port(host: str, port: int, timeout: float = 0.3) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -379,6 +385,40 @@ Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} 
         }
 
 
+@app.post("/api/generate-car-mode")
+def generate_car_mode(req: CarModeRequest):
+    idea = (req.user_idea or "").strip()
+    if not idea:
+        raise HTTPException(status_code=400, detail="Lütfen bir sahne/mekan fikri yazın.")
+
+    system_prompt = """Sen dünyanın en iyi otomotiv reklam yönetmeni ve hiper-gerçekçi sinematik yapay zeka video prompt mühendisisin.
+Görevin: Kullanıcının verdiği mekan/sahne fikrini alarak, Kling AI, Runway Gen-3 ve Sora için ultra lüks, eksiksiz ve TAM FORMATTA yeni bir araç tanıtım modu promptu yazmaktır.
+
+AŞAĞIDAKİ MİMARİYİ, BAŞLIKLARI VE 7 SAHNE DÜZENİNİ KESİNLİKLE BİREBİR KORU:
+1. Başlık: Mod X: [Yaratıcı ve Etkileyici Mod İsmi]
+2. İlk paragraf: "**[ARAÇ] =**\\n**[MATERYAL] =**\\n\\nTamamı çarpıcı ve özel bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, [kullanıcının mekanına uygun atmosferik açıklama], hiper gerçekçi ve sinematik bir lüks otomobil tanıtım videosu oluştur." şeklinde başla.
+3. İkinci paragrafta malzemenin gövde kıvrımlarını, aerodinamik konturlarını ve panel aralıklarını takip ettiğini, gerçekçi doku derinliği ve fiziksel yansımalarını açıkla.
+4. **Görsel ve Malzeme Detayları:** başlığı altında malzeme dokunsallığını, jantları, egzozları ve ZORUNLU KURAL: "Aracın hem ön hem de arka tamponunda gövdeyle kusursuz uyum sağlayan, üzerinde kabartmalı ve net şekilde okunabilir kalın harflerle 'CHWILI' yazan özel lüks tasarım bir plaka bulunmalıdır."
+5. **Mekân:** başlığı altında kullanıcının mekanını hiper detaylı, zemin cinsi, tavan ve ortam ışıkları, hafif atmosferik duman ve ray tracing yansımalarıyla zenginleştir.
+6. **Sahne Sıralaması ve Kamera Hareketleri:** başlığı altında KESİNLİKLE TAM OLARAK ŞU 7 SAHNEYİ NUMARALANDIRARAK YAZ:
+   **1. Makro Egzoz / Başlangıç Yakın Planı:** (Mekana uygun motor sesi, ısı titreşimi, hafif egzoz alevi)
+   **2. Malzeme Dokusu Makro Çekimi:** (Ultra yakın çekim, malzemenin mikro detayları ve mekan ışıklarının kırılması)
+   **3. Yüksek Açı Üstten Gösterim:** (Mekanın yüksekliğinden aşağı bakan tavan ve kaput çekimi)
+   **4. Önden Kahraman Çekimi:** (Farlar yansın, ön ızgaranın altındaki kabartmalı 'CHWILI' plakası net odaklansın)
+   **5. Dinamik Yan Profil Çevresel Çekim:** (360 orbital gimbal hareketi, jantlar ve gövde çizgileri)
+   **6. İç Mekân Detay Gösterimi:** (Direksiyon, konsol ve dış gövdedeki [MATERYAL] ile uyumlu iç trim detayları)
+   **7. Arkadan Kahraman Çekimi:** (Stop lambaları, difüzör, arkada parlayan 'CHWILI' plakası ve kameranın mekana doğru geriye çekilişi)
+7. **Final Sunumu:** (360 orbit, 3/4 açı sabitleme ve görsel tutarlılık kuralları)
+8. **Sinematografi Tarzı:** (Ultra gerçekçi 8K, 35mm anamorfik lens estetiği, ray tracing, 60 FPS çekilmiş 24 FPS ağır çekim sinematik hissi)
+
+Metinde [ARAÇ] ve [MATERYAL] etiketlerini mutlaka koru ki sistem dinamik olarak değiştirebilsin.
+Çıktıyı saf metin olarak ver."""
+
+    user_prompt = f"YENİ SAHNE / MEKAN FİKRİ: {idea}\\nLütfen yukarıdaki 7 sahnelik mimariye ve 'CHWILI' plaka kuralına sadık kalarak eksiksiz bir yeni sahne modu oluştur."
+    raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
+    return {"success": True, "mode_prompt": raw_result.strip()}
+
+
 @app.get("/", response_class=HTMLResponse)
 def index_page():
     html = """<!DOCTYPE html>
@@ -472,36 +512,40 @@ def index_page():
   </div>
 
   <!-- Main Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- Global Niche Switcher -->
+    <div class="glass-panel rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-zinc-800/80">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-layer-group text-rose-500"></i> Kanal Nişi:
+        </span>
+        <div class="inline-flex p-1 bg-zinc-900 border border-zinc-700/60 rounded-xl">
+          <button id="niche-btn-tarih" onclick="selectNiche('tarih')" 
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow">
+            <span>🏛️ Karanlık Tarih</span>
+          </button>
+          <button id="niche-btn-korku" onclick="selectNiche('korku')" 
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+            <span>💀 Korku & Paranormal</span>
+          </button>
+          <button id="niche-btn-arac" onclick="selectNiche('arac')" 
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+            <span>🏎️ Lüks Araç & Kaplama (CarTok)</span>
+          </button>
+        </div>
+      </div>
+      <div id="niche-badge" class="text-xs px-3 py-1 rounded-full bg-rose-950/60 border border-rose-800/60 text-rose-300 font-semibold flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+        <span>🏛️ Tarihsel Kaos Modu Aktif</span>
+      </div>
+    </div>
 
     <!-- TAB 1: IDEAS & HOOK FACTORY (EXPANDED WIDE LAYOUT) -->
     <div id="view-ideas" class="space-y-6">
 
       <!-- Category & Custom Topic Bar -->
       <div class="glass-panel rounded-2xl p-6 shadow-xl space-y-4">
-        
-        <!-- Niche Toggle Switcher -->
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <i class="fa-solid fa-layer-group text-rose-500"></i> Kanal Nişi:
-            </span>
-            <div class="inline-flex p-1 bg-zinc-900 border border-zinc-700/60 rounded-xl">
-              <button id="niche-btn-tarih" onclick="selectNiche('tarih')" 
-                      class="px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow">
-                <span>🏛️ Karanlık Tarih (Tarihsel Kaos)</span>
-              </button>
-              <button id="niche-btn-korku" onclick="selectNiche('korku')" 
-                      class="px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
-                <span>💀 Korku Hikayeleri & Paranormal</span>
-              </button>
-            </div>
-          </div>
-          <div id="niche-badge" class="text-xs px-3 py-1 rounded-full bg-rose-950/60 border border-rose-800/60 text-rose-300 font-semibold flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-            <span>🏛️ Tarihsel Kaos Modu Aktif</span>
-          </div>
-        </div>
 
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
           <div>
@@ -766,6 +810,194 @@ def index_page():
 
     </div>
 
+    <!-- TAB 3: CARTOK LUXURY WRAP STUDIO & PROMPT FACTORY -->
+    <div id="view-car-studio" class="hidden space-y-6">
+
+      <!-- Hero Header Banner -->
+      <div class="glass-panel rounded-2xl p-6 shadow-xl border border-zinc-800/80 bg-gradient-to-r from-zinc-950 via-zinc-900/90 to-zinc-950 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-950/80 border border-amber-800/60 text-amber-300 font-extrabold uppercase tracking-wider">
+              🏎️ CarTok Viral Studio
+            </span>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-400 font-bold">
+              Kling AI • Sora • Runway Gen-3 Uyumlu
+            </span>
+          </div>
+          <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+            Lüks Araç & Özel Kaplama (CarTok) Fabrikası
+          </h2>
+          <p class="text-xs text-zinc-400 mt-0.5">
+            Aracını seç, egzotik kaplama materyalini belirle, 7 sinematik moddan birine tıkla. Tüm plakalara <strong>"CHWILI"</strong> otomatik mühürlenir!
+          </p>
+        </div>
+
+        <button onclick="document.getElementById('car-ai-generator-box').scrollIntoView({behavior: 'smooth'})"
+                class="px-4 py-2.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-600 hover:from-purple-500 hover:to-amber-500 text-white text-xs font-black rounded-xl shadow-xl shadow-purple-950/40 flex items-center gap-2 transition transform hover:scale-[1.02]">
+          <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+          <span>Yapay Zekaya Yeni Mod Yazdır</span>
+        </button>
+      </div>
+
+      <!-- 2-Column Studio Desk -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: Pickers (5 cols) -->
+        <div class="lg:col-span-5 space-y-5">
+
+          <!-- 1. Vehicle Picker Card -->
+          <div class="glass-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-car-side text-rose-500"></i>
+                1. Lüks Araç Seçimi
+              </h3>
+              <span id="selected-car-badge" class="text-[11px] font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg">
+                Audi RS7 Sportback
+              </span>
+            </div>
+
+            <div id="car-vehicles-container" class="grid grid-cols-2 gap-2 text-xs">
+              <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Custom Vehicle Input -->
+            <div class="pt-1">
+              <div class="relative">
+                <i class="fa-solid fa-pen-nib absolute left-3 top-2.5 text-zinc-500 text-xs"></i>
+                <input id="custom-car-vehicle" type="text" oninput="setCustomVehicle(this.value)" placeholder="Veya özel model yazın (Örn: Aston Martin DBS)..."
+                       class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500 transition">
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Material Picker Card -->
+          <div class="glass-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-gem text-purple-400"></i>
+                2. Kaplama & Materyal Seçimi
+              </h3>
+              <span id="selected-material-badge" class="text-[11px] font-bold text-purple-300 bg-purple-950/40 border border-purple-800/50 px-2.5 py-0.5 rounded-lg">
+                Ham Ametist Kristalleri
+              </span>
+            </div>
+
+            <div id="car-materials-container" class="space-y-3 text-xs">
+              <!-- Rendered dynamically grouped by category -->
+            </div>
+
+            <!-- Custom Material Input -->
+            <div class="pt-1">
+              <div class="relative">
+                <i class="fa-solid fa-palette absolute left-3 top-2.5 text-zinc-500 text-xs"></i>
+                <input id="custom-car-material" type="text" oninput="setCustomMaterial(this.value)" placeholder="Veya özel materyal yazın (Örn: Kırmızı Yakut Kristalleri)..."
+                       class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition">
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Modes Picker Card -->
+          <div class="glass-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-clapperboard text-emerald-400"></i>
+                3. Sinematik Sahne Modları
+              </h3>
+              <span id="modes-count-badge" class="text-[11px] font-bold text-emerald-300 bg-emerald-950/40 border border-emerald-800/50 px-2 py-0.5 rounded-lg">
+                7 Hazır Mod
+              </span>
+            </div>
+
+            <div id="car-modes-container" class="space-y-2 max-h-[380px] overflow-y-auto pr-1 custom-scrollbar">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- 4. AI New Mode Generator Card (Codex Bridge) -->
+          <div id="car-ai-generator-box" class="glass-panel rounded-2xl p-5 space-y-3.5 border border-purple-800/60 bg-gradient-to-br from-purple-950/20 via-zinc-900/90 to-zinc-950 shadow-xl">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-brain text-purple-400"></i>
+                🤖 Yapay Zekaya Yeni Mod Yazdır
+              </h3>
+              <span class="text-[10px] bg-purple-950 text-purple-300 border border-purple-800/60 px-2 py-0.5 rounded-full font-bold">Codex 8765</span>
+            </div>
+            
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              Aklınıza gelen sahne veya ortam fikrini yazın. ChatGPT sizin için aynı 7 sahneli mimaride, 8K sinematik ve <strong>"CHWILI"</strong> plakalı eksiksiz yeni bir mod üretsin!
+            </p>
+
+            <div class="space-y-2">
+              <textarea id="car-ai-idea" rows="3" placeholder="Örn: Antik Mısır piramitleri önünde şiddetli bir kum fırtınasında altın sarısı kum tepeleri ve fırtına aydınlatması..."
+                        class="w-full bg-zinc-900/90 border border-zinc-700/80 rounded-xl p-3 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition custom-scrollbar"></textarea>
+
+              <button id="btn-generate-car-mode" onclick="generateNewCarMode()"
+                      class="w-full py-2.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-600 hover:from-purple-500 hover:to-amber-500 text-white text-xs font-extrabold rounded-xl shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                <span>ChatGPT ile 7 Sahneli Yeni Mod Üret</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right Column: Final Prompt Preview (7 cols) -->
+        <div class="lg:col-span-7 space-y-4 sticky top-20">
+
+          <div class="glass-panel rounded-2xl p-5 shadow-2xl border border-zinc-800/90 space-y-4">
+            
+            <!-- Output Header Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+              <div>
+                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider block">Oluşturulan Nihai Prompt:</span>
+                <h3 id="preview-mode-title" class="text-base font-extrabold text-white">Mod 1: Karanlık Showroom & Mimari Tavan</h3>
+              </div>
+
+              <button onclick="copyCarPrompt()" 
+                      class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition transform hover:scale-[1.02] active:scale-95 shrink-0">
+                <i class="fa-solid fa-copy"></i>
+                <span>Tüm Promptu Kopyala</span>
+              </button>
+            </div>
+
+            <!-- Badges Summary -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span id="badge-car-name" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-car text-rose-400"></i> <span>Audi RS7 Sportback</span>
+              </span>
+              <span id="badge-material-name" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-gem text-purple-400"></i> <span>Ham Ametist Kristalleri</span>
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/60 text-amber-300 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-id-card"></i> <span>Plaka: CHWILI</span>
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-check"></i> <span>7/7 Sahne Tam</span>
+              </span>
+            </div>
+
+            <!-- Prompt Code Box -->
+            <div class="relative">
+              <pre id="car-prompt-text" class="p-4 bg-zinc-950/90 border border-zinc-800 rounded-xl text-xs text-zinc-200 leading-relaxed max-h-[620px] overflow-y-auto custom-scrollbar font-mono whitespace-pre-wrap select-all"></pre>
+            </div>
+
+            <!-- Helper Box -->
+            <div class="p-3 bg-zinc-900/80 border border-zinc-800 rounded-xl text-[11px] text-zinc-400 flex items-start gap-2.5">
+              <i class="fa-solid fa-circle-info text-amber-400 text-sm mt-0.5 shrink-0"></i>
+              <p class="leading-relaxed">
+                <strong>Nasıl Kullanılır?</strong> "Tüm Promptu Kopyala" butonuna basın ve doğrudan <strong>Kling AI (v1.5 / High Quality), Runway Gen-3 Alpha, Sora</strong> veya <strong>Luma Dream Machine</strong> prompt kutusuna yapıştırarak videonuzu 1080p/4K kalitesinde ürettirin.
+              </p>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
   </main>
 
   <!-- Toast Notification -->
@@ -779,6 +1011,803 @@ def index_page():
     let currentCategory = 'Karanlık & Korkunç Olaylar';
     let currentScriptData = null;
     let currentLoadedIdeas = [];
+
+    // ==========================================
+    // CARTOK LUXURY WRAP STUDIO DATA & LOGIC
+    // ==========================================
+    let currentCarVehicle = "Audi RS7 Sportback";
+    let customCarVehicle = "";
+    let currentCarMaterial = "Ham Ametist Kristalleri";
+    let customCarMaterial = "";
+    let currentCarModeId = 1;
+
+    const CAR_VEHICLES = [
+      { name: "Audi RS7 Sportback", icon: "🏎️" },
+      { name: "Porsche 911 Turbo S", icon: "🏁" },
+      { name: "BMW M8 Gran Coupe", icon: "⚡" },
+      { name: "Lamborghini Revuelto", icon: "🐂" },
+      { name: "Ferrari SF90 Stradale", icon: "🐎" },
+      { name: "Mercedes-AMG G63", icon: "🚙" },
+      { name: "Rolls-Royce Phantom", icon: "👑" },
+      { name: "Bentley Continental GT", icon: "💎" },
+      { name: "Nissan GT-R Nismo", icon: "🔥" },
+      { name: "McLaren 720S", icon: "🚀" }
+    ];
+
+    const CAR_MATERIALS = [
+      {
+        group: "💎 Mücevher & Mineral",
+        items: [
+          "Ham Ametist Kristalleri",
+          "Kesilmiş Elmas Kristalleri",
+          "Zümrüt Kristal Katmanı",
+          "Siyah Obsidyen Taşı",
+          "Buzul Mavi Safir Kristalleri"
+        ]
+      },
+      {
+        group: "👑 Metal & Varak",
+        items: [
+          "24 Ayar Dövme Altın Varak",
+          "Sıvı Cıva Krom (Liquid Mercury)",
+          "Sıvı Rose Gold Kaplama",
+          "Fırçalanmış Titanyum & Altın"
+        ]
+      },
+      {
+        group: "🧵 Deri & Kumaş",
+        items: [
+          "El Dikişli İtalyan Nappa Derisi",
+          "Siyah Timsah Derisi (Crocodile Leather)",
+          "Mat Gece Mavisi Alcantara/Kadife"
+        ]
+      },
+      {
+        group: "🏛️ Taş & Kompozit",
+        items: [
+          "Damarlı İtalyan Carrara Mermeri",
+          "Dövme Karbon Fiber (Forged Carbon)"
+        ]
+      }
+    ];
+
+    const CAR_MODES = [
+      {
+        id: 1,
+        title: "Mod 1: Karanlık Showroom & Mimari Tavan",
+        icon: "🏢",
+        desc: "Karanlık elit stüdyo, geometrik tavan ışıkları ve kusursuz yansımalar (Orijinal).",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı çarpıcı ve özel bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, hiper gerçekçi ve sinematik bir lüks otomobil tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; aracın her kıvrımını, gövde konturunu, panel aralığını ve aerodinamik tasarım çizgisini doğal biçimde takip etmelidir. Yüzey, gerçekçi doku derinliğine, premium işçiliğe ve fiziksel olarak doğru yansımalara sahip olmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece detaylı ve dokunsal görünmelidir. Gerçekçi yüzey derinliği, hafif doğal kusurlar, keskin speküler yansımalar ve aracın tüm gövdesine uygulanmış kusursuz ve kesintisiz bir kaplama görünümü sunmalıdır.
+
+Dış tasarımı; cilalı krom veya altın detaylar, yüksek parlaklığa sahip aksesuarlar, agresif özel egzoz çıkışları, genel renk ve malzeme temasına uyum sağlayan premium özel jantlar ve kristal berraklığında hafif renkli camlarla tamamla.
+
+Aracın hem ön hem de arka tamponunda gövdeyle kusursuz uyum sağlayan, üzerinde kabartmalı ve net şekilde okunabilir kalın harflerle "CHWILI" yazan özel lüks tasarım bir plaka bulunmalıdır.
+
+Aracın her bir parçası lüks, profesyonel şekilde üretilmiş ve görsel olarak birbiriyle uyumlu hissettirmelidir.
+
+**Mekân:**
+
+Aracı ultra temiz, karanlık ve lüks bir otomobil showroomunun içine yerleştir.
+
+Showroomda premium siyah veya antrasit renkli bir zemin, minimum seviyede çevresel detay, hafif atmosferik sis ve üst düzey mimari tavan ışıkları bulunmalıdır.
+
+Yumuşak üst aydınlatmalar aracın şekillendirilmiş gövde çizgileri üzerinde doğal biçimde hareket eden keskin yansımalar oluşturmalı; kontrollü ışık vurguları ise malzemenin dokusunu ve premium detayları öne çıkarmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Makro Egzoz Yakın Planı:**
+Videoya aracın özel arka egzoz çıkışlarının aşırı yakın makro çekimiyle başla.
+Motor çalışırken güçlü bir egzoz sesi duyulsun. Hafif ısı dalgalanması ve kontrollü, kısa bir egzoz alevi oluşsun.
+Kamera egzoz uçlarına doğru yavaşça yaklaşırken gerçekçi metalik yansımaları, sıcaklık nedeniyle oluşan hava titreşimlerini ve kızgın egzoz detaylarını görüntüle.
+
+**2. Malzeme Dokusu Makro Çekimi:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde yavaşça hareket ettir.
+Malzemenin karmaşık dokusunu, katmanlı derinliğini, ince işçiliğini, mikro detaylarını ve gerçekçi speküler yansımalarını göster.
+Kamera aracın gövde kıvrımları boyunca son derece akıcı şekilde ilerlesin.
+
+**3. Yüksek Açı Üstten Gösterim:**
+Yüksek açılı, yukarıdan aşağıya bakan bir kamera görüntüsüne geç ve kamerayı yavaşça aracın ön tarafına doğru hareket ettir.
+Aracın kaputunu, tavan çizgisini, aerodinamik tasarımını ve özel kaplamasını tamamen göster.
+Showroom tavanındaki geometrik ışık ızgaralarının yansımaları aracın yüzeyi üzerinde doğal şekilde hareket etsin.
+
+**4. Önden Kahraman Çekimi:**
+Dramatik, alçak açılı ve tamamen ortalanmış bir ön çekime geç.
+Aracın farları ve gündüz sürüş farları aynı anda yansın.
+Işıkların oluşturduğu keskin yansımalar **[MATERYAL]** yüzeyi üzerinde belirgin şekilde görülsün.
+Ön ızgaranın altındaki özel "CHWILI" plakası kameranın tam odağında net ve prestijli şekilde parlasın.
+Araç karanlık, sofistike ve lüks showroom atmosferinin merkezinde güçlü bir şekilde konumlandırılsın.
+
+**5. Dinamik Yan Profil Çevresel Çekim:**
+Aracın yan profili boyunca akıcı ve sinematik bir orbital kamera hareketi gerçekleştir.
+Aracın şekillendirilmiş gövde çizgilerini, özel jantlarını, çamurluk kemerlerini, yan tasarım detaylarını, yansıtıcı malzeme yüzeyini ve premium trim parçalarını yavaş yavaş ortaya çıkar.
+Kamera odağını hassas biçimde korusun ve showroom ışıklarının zarif yansımaları araç üzerinde sürekli görülsün.
+
+**6. İç Mekân Detay Gösterimi:**
+İç mekân görüntüsü uygunsa premium bir makro iç mekân çekimine geç.
+Gösterge panelini, direksiyonu, dijital gösterge ekranlarını, orta konsolu, koltukları ve dış tasarımdaki **[MATERYAL]** ile uyum sağlayan iç trim detaylarını göster.
+İşçiliği ve lüks hissini vurgulamak için kontrollü aydınlatma ve sığ alan derinliği kullan.
+
+**7. Arkadan Kahraman Çekimi:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Aracın şekillendirilmiş arka tamponunu, yanan stop lambalarını, özel difüzörünü, cilalı egzoz sistemini, tamamen **[MATERYAL]** ile kaplanmış dış gövdesini ve arka bagaj kapağının altındaki "CHWILI" plakasını göster.
+Kamera aracı sürekli tam merkezde tutarak yavaşça geriye doğru hareket etsin.
+Kamera uzaklaştıkça lüks showroomun tamamı ve aracın yüzeyi üzerindeki dramatik yansımalar daha görünür hale gelsin.
+
+**Final Sunumu:**
+Videonun sonunda tamamen özelleştirilmiş aracın çevresinde yavaş ve zarif bir sinematik orbit hareketi gerçekleştir.
+Aracın önünü, yanını ve arkasını premium kahraman çekim açılarıyla kısa kısa göster.
+Son olarak etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle.
+Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+Aracın oranlarında, gövde tasarımında, kullanılan malzemede, jantlarında, aydınlatmasında veya bulunduğu ortamda hiçbir değişiklik olmamalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K otomotiv sinematografisi, fotogerçekçi render kalitesi, fiziksel olarak doğru ray tracing yansımaları, hiper detaylı malzeme dokuları, gerçekçi metalik yüzeyler, premium stüdyo aydınlatması, hafif volumetrik sis, kontrollü gölgeler, sığ alan derinliği, profesyonel ticari otomobil fotoğrafçılığı, 35mm anamorfik lens estetiği, son derece akıcı ve stabilize kamera hareketleri.
+60 FPS çekilmiş fakat rafine 24 FPS ağır çekim sinematik hissi verecek şekilde yorumlanmış görüntüler.
+Lüks otomobil reklamı kalitesinde prodüksiyon, dramatik fakat gerçekçi kontrast, kusursuz görsel süreklilik ve premium üst düzey showroom sunumu.`
+      },
+      {
+        id: 2,
+        title: "Mod 2: Billionaire's Vault (Yeraltı Banka Kasası)",
+        icon: "🏦",
+        desc: "Zırhlı çelik kasa kapıları, altın külçeleri ve paha biçilmez sanat eseri aurası.",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı paha biçilmez ve çarpıcı bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, dünyanın en güvenli ve gizli yeraltı hazine kasasının içinde geçen, hiper gerçekçi ve sinematik bir lüks otomobil tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; aracın her kıvrımını, agresif gövde konturunu, panel aralığını ve aerodinamik tasarım çizgisini bir mücevher ustası titizliğiyle takip etmelidir. Yüzey; mikroskobik doku derinliğine, paha biçilmez el işçiliğine ve fiziksel olarak kusursuz ışık kırılmalarına sahip olmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece dokunsal ve büyüleyici görünmelidir. Malzemenin yüzey derinliği, mikro katmanları, keskin speküler parlamaları ve aracın tüm panellerine uygulanan kesintisiz kaplama bütünlüğü izleyicide dokunma hissi uyandırmalıdır.
+
+Dış tasarımı; fırçalanmış titanyum veya 24 ayar altın detaylar, yüksek parlaklığa sahip siyah aksesuarlar, özel yapım agresif egzoz çıkışları, genel tema ile kusursuz uyum sağlayan dövme alaşım özel jantlar ve koyu tonlu gizemli camlarla tamamla.
+
+Aracın hem ön hem de arka tamponunda zırhlı gövdeyle bütünleşen, üzerinde kabartmalı ve net şekilde okunabilir altın/metalik harflerle "CHWILI" yazan özel lüks plaka bulunmalıdır.
+
+Aracın her bir parçası dünyanın en pahalı sanat eseri gibi korunmuş, lüks ve görsel olarak kusursuz hissettirmelidir.
+
+**Mekân:**
+
+Aracı devasa, ağır zırhlı çelik kapıları yarı aralanmış bir yeraltı banka kasasının merkezine yerleştir.
+
+Kasada parlatılmış siyah granit mermer zemin, minimum seviyede çevresel detay, arka planda güvenli şekilde istiflenmiş altın külçeleri, titanyum kasa duvarları ve hafif atmosferik duman bulunmalıdır.
+
+Tavandaki gizli mimari spot ışıkları ve kasa güvenlik aydınlatmaları aracın kıvrımlı gövde çizgileri üzerinde dramatik altın ve beyaz yansımalar oluşturmalı; kontrollü ışık huzmeleri malzemenin zenginliğini ve detaylarını öne çıkarmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Makro Kasa Mekanizması ve Egzoz Çekimi:**
+Videoya devasa çelik kasa kilidinin dişlilerinin arasından süzülerek aracın özel arka egzoz çıkışlarının aşırı yakın makro çekimiyle başla.
+Kasa akustiğinde motor çalışırken tok, derin bir egzoz homurtusu yankılansın. Hafif ısı dalgalanması ve kontrollü, kısa bir alev parlaması oluşsun.
+Kamera egzoz uçlarına doğru yavaşça yaklaşırken metalin kızarmasını ve havadaki ısı titreşimini görüntüle.
+
+**2. Malzeme Dokusu Makro Çekimi:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde mikroskobik akıcılıkla hareket ettir.
+Malzemenin karmaşık desenlerini, katmanlı derinliğini, faset kesimlerini veya lüks lif dokusunu ve kasa spotlarının malzeme üzerindeki keskin parlamalarını göster.
+Kamera aracın gövde hatları boyunca pürüzsüzce süzülsün.
+
+**3. Yüksek Açı Kasa İçi Gösterimi:**
+Yüksek açılı, zırhlı tavan kirişlerinin arasından aşağıya bakan bir kamera görüntüsüne geç ve kamerayı yavaşça aracın ön tarafına doğru alçalt.
+Aracın kaputunu, tavan çizgisini, aerodinamik tasarımını ve özel kaplamasını altın külçelerinin yansımasıyla birlikte tamamen göster.
+Kasa ışıklarının mermer zemin ve araç üzerindeki simetrik geometrisi net şekilde görülsün.
+
+**4. Önden Kahraman Çekimi:**
+Dramatik, alçak açılı ve tamamen ortalanmış bir ön çekime geç.
+Aracın lazer farları ve gündüz LED'leri aynı anda yansın.
+Ön ızgaranın altındaki kabartmalı "CHWILI" plakası kasa aydınlatmasının tam odağında parıldasın.
+Araç yeraltı hazinesinin tek koruyucusu gibi karanlık ve heybetli şekilde konumlandırılsın.
+
+**5. Dinamik Yan Profil Çevresel Çekim:**
+Kasa kolonlarının arasından geçerek aracın yan profili boyunca akıcı ve sinematik bir orbital kamera hareketi gerçekleştir.
+Aracın şekillendirilmiş gövde çizgilerini, özel jantlarını, genişletilmiş çamurluklarını, yan hava girişlerini ve yansıtıcı malzeme yüzeyini sergile.
+Kamera odağını korurken çelik kasa duvarlarının yansımaları araç üzerinde sürekli aksın.
+
+**6. İç Mekân Detay Gösterimi:**
+Zırhlı camdan süzülerek premium bir makro iç mekân çekimine geç.
+Konsolu, özel dikişli direksiyonu, dijital ekranları ve dış gövdedeki **[MATERYAL]** ile mükemmel uyum sağlayan lüks iç trim detaylarını göster.
+Kasa aydınlatmasının oluşturduğu gölge oyunlarıyla işçiliği vurgula.
+
+**7. Arkadan Kahraman Çekimi:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Aracın şekillendirilmiş arka difüzörünü, yanan keskin stop lambalarını, titanyum egzozlarını ve bagaj kapağındaki parlayan "CHWILI" plakasını göster.
+Kamera aracı tam merkezde tutarak dev çelik kasa kapılarına doğru yavaşça geriye doğru çekilsin.
+Kamera uzaklaştıkça kasanın tüm ihtişamı ve aracın yüzeyindeki altın yansımalar daha belirgin hale gelsin.
+
+**Final Sunumu:**
+Videonun sonunda hazine kasasının ortasındaki aracın çevresinde yavaş ve zarif bir sinematik orbit hareketi gerçekleştir.
+Aracın önünü, yanını ve arkasını kahraman çekim açılarıyla kısa kısa gösterip etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle.
+Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K sinematografi, fotogerçekçi render kalitesi, fiziksel ray tracing yansımaları, sıcak altın ve soğuk çelik kontrastı, 35mm anamorfik lens estetiği, 60 FPS çekilmiş rafine 24 FPS ağır çekim sinematik akıcılık.`
+      },
+      {
+        id: 3,
+        title: "Mod 3: Monaco Mega-Yacht Deck (Süperyat Helipadi)",
+        icon: "🛥️",
+        desc: "Akdeniz'in karanlık suları, Monte Carlo sahil bokeh'i ve ıslak tik ağacı zemin.",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı göz alıcı ve özel bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, gece Monaco açıklarında demirlemiş 100 metrelik lüks bir mega yatın helikopter pistinde geçen, hiper gerçekçi ve sinematik bir tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; tuzlu deniz meltemi, ay ışığı ve yat aydınlatması altında olağanüstü bir dokusal zenginlik sunmalıdır. Yüzey, aracın her aerodinamik çizgisini doğal biçimde takip etmeli, fiziksel olarak doğru su ve ışık yansımalarına sahip olmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece detaylı ve dokunsal görünmelidir. Malzemenin derin dokusu, deniz üzerindeki yumuşak ışık kırılmaları ve gövde boyunca kesintisiz uzanan kusursuz kaplama işçiliği göz kamaştırmalıdır.
+
+Dış tasarımı; korozyona dayanıklı cilalı denizcilik sınıfı krom veya gümüş detaylar, yüksek parlaklığa sahip karbon aksesuarlar, özel denizci egzoz uçları, lüks jantlar ve kristal berraklığında hafif renkli camlarla tamamla.
+
+Aracın ön ve arka tamponunda gövdeye kusursuz entegre edilmiş, cilalı çerçeve içinde kabartmalı harflerle "CHWILI" yazan özel lüks tasarım bir plaka yer almalıdır.
+
+Aracın her bir parçası bir süperyatın lüksüyle yarışacak kalitede ve görsel olarak kusursuz bir uyum içinde olmalıdır.
+
+**Mekân:**
+
+Aracı açık denizdeki mega yatın ıslak tik ağacı kaplamalı özel helipad pistinin tam ortasına yerleştir.
+
+Zeminde hafif deniz serpintisiyle parlayan tik ağacı dokusu, arka planda karanlık Akdeniz suları, uzakta flu parıldayan Monte Carlo kumarhane ve sahil ışıkları ile hafif bir deniz sisi bulunmalıdır.
+
+Yatın güverte LED aydınlatmaları ve gökyüzündeki dolunay ışığı aracın şekillendirilmiş gövdesi üzerinde doğal yansımalar oluşturmalı; serin mavi tonlar ve sıcak güverte ışıkları malzemenin dokusunu öne çıkarmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Okyanus Seviyesi & Egzoz Yakın Planı:**
+Videoya karanlık deniz yüzeyinden yükselerek helipadin ucundaki aracın özel arka egzoz çıkışlarının aşırı yakın makro çekimiyle başla.
+Açık denizin dalga sesleri arasında motor çalışsın; tok, gürleyen bir egzoz sesi duyulsun. Isı dalgalanması deniz havasında titreşsin.
+Kamera egzoz uçlarına yaklaşırken metalin ve karbon difüzörün üzerindeki ince su buğusunu görüntüle.
+
+**2. Malzeme Dokusu Makro Çekimi:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde yavaşça hareket ettir.
+Malzemenin mikro detaylarını, katmanlı derinliğini ve ay ışığının malzeme yüzeyinde bıraktığı soğuk gümüşi yansımaları göster.
+Kamera gövde kıvrımlarını bir su damlası gibi akıcı şekilde takip etsin.
+
+**3. Drone İle Yüksek Açı Gösterimi:**
+Mega yatın direklerinden helipade doğru süzülen havadan yüksek açılı bir kamera görüntüsüne geç.
+Aracın tavanını, aerodinamik kaputunu, tik zemin üzerindeki helipad çemberini ve etrafı saran sonsuz denizi göster.
+Yatın tavan projektörlerinin malzeme üzerindeki yumuşak akışı sergilensin.
+
+**4. Önden Kahraman Çekimi:**
+Dramatik, alçak açılı ve ortalanmış bir ön çekime geç.
+Aracın farları ve gündüz LED'leri yanarak ıslak tik zemini aydınlatsın.
+Ön tamponun merkezindeki "CHWILI" plakası uzaktaki Monaco şehir ışıklarının bokeh parıltısı önünde net şekilde parlasın.
+Araç okyanusun ortasında bağımsız bir güç simgesi gibi dursun.
+
+**5. Dinamik Güverte Yörüngesi:**
+Helipad çevresinde akıcı ve sinematik bir orbital kamera hareketi gerçekleştir.
+Aracın yan profilini, rüzgar kanatçıklarını, özel jantlarını ve yatın güverte korkuluklarından süzülen ışıkların kaplama üzerindeki dansını ortaya çıkar.
+Kamera odağını bozmadan deniz esintisinin atmosferini hissettirsin.
+
+**6. İç Mekân & Deniz Manzarası Çekimi:**
+Yan camdan lüks kokpitin içine doğru makro bir geçiş yap.
+Dümen simidini andıran özel direksiyonu, konsolu, deri dikişleri ve dış tasarımdaki **[MATERYAL]** ile uyumlu marin detayları göster; ön camdan uzaktaki liman ışıkları görünsün.
+Sığ alan derinliğiyle el işçiliğini vurgula.
+
+**7. Arkadan Kahraman Çekimi:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Yanan keskin stop lambalarını, agresif difüzörü, cilalı egzoz sistemini ve bagaj kapağında parlayan "CHWILI" plakasını göster.
+Kamera aracı merkezde tutarak yavaşça geriye, denizin karanlık sularına doğru havadan süzülsün.
+Uzaklaştıkça yatın helipadi, araç ve Monaco silüeti tek bir sinematik tabloda birleşsin.
+
+**Final Sunumu:**
+Videonun sonunda yatın üzerindeki aracın çevresinde zarif bir sinematik orbit hareketi gerçekleştir. Son olarak etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle. Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K sinematografi, fotogerçekçi ray tracing kırılmaları, derin deniz mavisi ve sıcak güverte ışıkları kontrastı, 35mm anamorfik lens parlamaları, 60 FPS çekilmiş rafine 24 FPS ağır çekim sinematik akıcılık.`
+      },
+      {
+        id: 4,
+        title: "Mod 4: Infinity Mirror & Crystal Palace (Sonsuz Ayna Odası)",
+        icon: "🪞",
+        desc: "Dev kristal avizeler, barok saray zarafeti ve sonsuz ayna kırılmaları.",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı büyüleyici ve sıra dışı bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, barok saray mimarisi ve modern sonsuz ayna labirentinde geçen, optik olarak hipnotize edici hiper gerçekçi ve sinematik bir lüks otomobil tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; yüzlerce aynadan ve dev kristal avizelerden yansıyan ışıkları sonsuz bir optik şölene dönüştürmelidir. Yüzey, gerçekçi doku derinliğine, kristal berraklığında speküler yansımalara ve kusursuz gövde uyumuna sahip olmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece detaylı ve göz alıcı görünmelidir. Aynalarda sonsuza çoğalan katmanlı yüzey derinliği, ışık kırılmaları ve gövde konturlarını saran pürüzsüz malzeme işçiliği ön planda olmalıdır.
+
+Dış tasarımı; ayna parlaklığında cilalı krom detaylar, kristalize edilmiş özel aksesuarlar, geometrik egzoz çıkışları, ayna temasıyla uyumlu parlak çok kollu özel jantlar ve saf cam berraklığıyla tamamla.
+
+Aracın hem ön hem de arka tamponunda aynalı krom çerçeve içinde, kabartmalı kalın harflerle net ve parlak şekilde "CHWILI" yazan özel lüks plaka bulunmalıdır.
+
+Aracın her bir parçası saray estetiğine ve sonsuzluk illüzyonuna uyum sağlayan kusursuz bir lüks hissi vermelidir.
+
+**Mekân:**
+
+Aracı devasa kristal avizelerle donatılmış, zemin ve duvarları kusursuz cilalı aynalardan oluşan sonsuz bir saray salonunun merkezine yerleştir.
+
+Salonda siyah ayna mermer zemin, tavanda sarkan yüzlerce kristal prizma avize, altın varaklı tavan silüetleri ve hafif parıltılı atmosferik bir sis bulunmalıdır.
+
+Avizelerden kırılan binlerce küçük ışık noktası aracın şekillendirilmiş gövdesi ve **[MATERYAL]** kaplaması üzerinde sonsuz yansımalar oluşturmalı; her ayna paneli aracı farklı bir açıyla çoğaltmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Kristal Avizeden Egzoza Düşüş Çekimi:**
+Videoya tavanda asılı dev bir kristal avize prizmasının aşırı yakın makro çekimiyle başla; kristalin içinden kırılarak netleşen aracın arka egzoz çıkışlarına doğru hızla in.
+Aynalı salonda motorun ilk marş sesi yankılansın, egzozdan çıkan kısa alev ve ısı dalgalanması aynalarda onlarca kez çoğalsın.
+Kamera egzoz uçlarına odaklanırken krom difüzördeki sonsuz yansımaları görüntüle.
+
+**2. Malzeme Dokusu ve Optik Kırılma Makrosu:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde süzdür.
+Malzemenin dokusunu, aynadaki yansımasıyla gerçek yüzeyin birbirine karıştığı optik derinliği ve kristal ışıkların yüzeyde oluşturduğu pırıltıları göster.
+Kamera gövde kıvrımları boyunca akıcı bir illüzyonla ilerlesin.
+
+**3. Geometrik Üstten Sonsuzluk Gösterimi:**
+Tavandaki aynalardan aşağıya doğru bakan simetrik bir kamera görüntüsüne geç.
+Aracın tavanını, kaputunu ve zemin aynasındaki kusursuz yansımasını aynı anda göstererek aracı iki ayna arasında asılı gibi konumlandır.
+Avize ışıklarının malzeme üzerinde oluşturduğu geometrik ışık şebekesi aksın.
+
+**4. Önden Kahraman Çekimi & Çoklu Yansıma:**
+Dramatik, alçak açılı ve tamamen ortalanmış bir ön çekime geç.
+Aracın farları ve gündüz LED'leri yansın; ışık huzmeleri salonun sonsuz aynalarında uzayıp gitsin.
+Ön ızgaranın altındaki kabartmalı "CHWILI" plakası kameranın tam merkezinde parlarken, aynalarda sonsuz sayıda "CHWILI" plakalı aracın dizildiği görülsün.
+
+**5. Aynalar Arası Orbital Gezinme:**
+Ayna panellerinin arasından kıvrılarak geçen akıcı bir orbital kamera hareketi gerçekleştir.
+Aracın yan profilini, jantlarını, gövde hatlarını ve her aynadan yansıyan farklı bir kaplama açısını tek bir dinamik sekansla sergile.
+Kamera odağını korurken optik derinlik izleyiciyi büyülesin.
+
+**6. İç Mekân & Kristal Avize Yansıması:**
+Ön camdan içeri süzülerek lüks kabinin içine makro odaklanma yap.
+Konsolu, özel kaplama direksiyonu, göstergeleri ve dışarıdaki **[MATERYAL]** ile uyum sağlayan iç trim parçalarını göster; tavandaki kristaller ön camdan kabine ışık saçsın.
+Sığ alan derinliğiyle saray işçiliğini vurgula.
+
+**7. Arkadan Kahraman Çekimi & Sonsuz Kapanış:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Yanan kırmızı stop lambalarının aynalarda sonsuz bir ışık tüneli oluşturmasını, difüzörü ve parlayan "CHWILI" plakasını göster.
+Kamera aracı merkezde tutarak avizelerin arasına doğru yukarı süzülsün ve sahneyi sonsuz aynaların derinliğinde bıraksın.
+
+**Final Sunumu:**
+Videonun sonunda aynalı sarayın ortasındaki aracın çevresinde zarif bir sinematik orbit hareketi gerçekleştir. Etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle. Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K sinematografi, fotogerçekçi ray tracing ve refraction kırılmaları, kusursuz simetrik kompozisyon, 35mm anamorfik lens estetiği, 60 FPS çekilmiş rafine 24 FPS ağır çekim sinematik akıcılık.`
+      },
+      {
+        id: 5,
+        title: "Mod 5: Private Jet Runway & Hangar (Özel Jet Hangarı)",
+        icon: "✈️",
+        desc: "Gulfstream özel jeti, türbin sıcak hava titreşimi ve endüstriyel lüks.",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı kusursuz ve aerodinamik bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, çalışan özel jetlerin bulunduğu mat siyah endüstriyel bir uçak hangarında geçen, hiper gerçekçi, agresif ve maskülen bir lüks otomobil tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; havacılık mühendisliğinin aerodinamik tasarım hatlarını ve rüzgar tüneli konturlarını doğal biçimde takip etmelidir. Yüzey; endüstriyel doku derinliğine, yüksek mukavemet hissi veren işçiliğe ve doğru yansımalara sahip olmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece keskin, dokunsal ve güçlü görünmelidir. Malzemenin yüzey dayanıklılığı, hafif endüstriyel doku detayları, speküler yansımaları ve aracın tüm gövdesine pürüzsüz uygulanmış kusursuz kaplama kalitesi vurgulanmalıdır.
+
+Dış tasarımı; havacılık sınıfı fırçalanmış titanyum detaylar, mat karbon fiber ekler, jet türbinini andıran agresif özel egzoz çıkışları, hafif alaşım aerodinamik jantlar ve koyu renkli gizlilik camlarıyla tamamla.
+
+Aracın ön ve arka tamponunda havacılık tipografisiyle işlenmiş, üzerinde kabartmalı ve net şekilde okunabilir "CHWILI" yazan mat antrasit zeminli özel lüks plaka bulunmalıdır.
+
+Aracın her bir parçası bir süpersonik jet gibi kusursuz, profesyonelce monte edilmiş ve güçlü hissettirmelidir.
+
+**Mekân:**
+
+Aracı mat siyah epoksi zeminli, devasa ve minimalist bir özel jet hangarının merkezine yerleştir.
+
+Arka planda motorları rölantide hafifçe çalışan mat siyah lüks bir Gulfstream özel jeti, pistten hangara doğru süzülen hafif sis ve jet türbinlerinden yayılan sıcak hava titreşimleri (heat haze) bulunmalıdır.
+
+Hangar tavanındaki endüstriyel lineer LED ışık şeritleri aracın keskin omuz çizgileri boyunca güçlü ve kesintisiz ışık çizgileri oluşturmalı; kontrollü stüdyo projektörleri malzemenin dokusunu öne çıkarmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Jet Türbininden Egzoza Isı Dalgası Çekimi:**
+Videoya arka plandaki jet motorunun dönen türbin kanatlarının ve yaydığı sıcak hava dalgasının aşırı yakın çekimiyle başla; hava dalgasının içinden süzülerek aracın egzoz çıkışlarına odaklan.
+Hangarda yankılanan güçlü bir motor marşı duyulsun, egzozdan tok bir ses ve kontrollü kısa bir alev çıksın.
+Kamera egzoz uçlarına yaklaşırken metalik genleşmeyi ve sıcak hava titreşimlerini görüntüle.
+
+**2. Malzeme Dokusu ve Aerodinamik Akış Makrosu:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde rüzgar gibi hızla süzdür.
+Malzemenin mikro liflerini, doku derinliğini, hava kanallarını ve lineer hangar ışıklarının malzeme üzerindeki keskin akışını göster.
+Kamera gövde çizgilerini sarsıntısız bir hızla takip etsin.
+
+**3. Geniş Açılı Hangar & Jet Planı:**
+Yüksek açılı, hangarın dev kapılarına bakan geniş bir kamera görüntüsüne geç.
+Özel jet ile yan yana duran aracın kaputunu, tavanını, aerodinamik duruşunu ve özel kaplamasını epoksi zemindeki parlak yansımalarıyla birlikte göster.
+Lineer tavan ışıklarının araç üzerindeki kusursuz simetrisi sergilensin.
+
+**4. Önden Kahraman Çekimi & Jet İtişi:**
+Dramatik, alçak açılı ve tamamen ortalanmış bir ön çekime geç.
+Aracın lazer farları ve hava girişi LED'leri aynı anda yansın.
+Ön ızgaranın altındaki "CHWILI" plakası keskin hangar ışıklarının altında bir uçak tescil kodu gibi net ve prestijli şekilde parlasın.
+Araç piste çıkmaya hazır bir avcı uçağı gibi konumlandırılsın.
+
+**5. Hızlı Yan Profil Takip Çekimi:**
+Hangarda sanki araç hareket ediyormuş hissi veren dinamik ve akıcı bir yan profil kamera takibi gerçekleştir.
+Gövde hatlarını, dönen özel jantları, yan marşpiyelleri, aerodinamik aynaları ve yansıtıcı kaplama yüzeyini sergile.
+Kamera odağını bozmadan hız ve güç hissini yansıtsın.
+
+**6. Kokpit & Havacılık İç Mekân Gösterimi:**
+Yan camdan içeri süzülerek havacılık esintili premium bir iç mekân çekimine geç.
+F1 tarzı direksiyonu, dijital göstergeleri, karbon konsolu ve dış tasarımdaki **[MATERYAL]** ile uyumlu spor dikiş detaylarını göster; ön camdan dışarıdaki özel jetin silüeti görünsün.
+Kontrollü ışıklandırmayla kokpit lüksünü vurgula.
+
+**7. Arkadan Kahraman Çekimi & Kapanış:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Stop lambalarının kesintisiz LED şeridini, karbon difüzörü, egzoz sistemini ve bagaj kapağında parlayan "CHWILI" plakasını göster.
+Kamera aracı merkezde tutarak jetin kanadının altına doğru geriye çekilsin ve pistin sisli derinliğinde sahneyi sonlandırsın.
+
+**Final Sunumu:**
+Videonun sonunda hangardaki aracın çevresinde akıcı ve zarif bir sinematik orbit hareketi gerçekleştir. Son olarak etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle. Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K sinematografi, endüstriyel yüksek kontrast, havacılık reklamı kalitesi, 35mm anamorfik lens estetiği, 60 FPS çekilmiş rafine 24 FPS ağır çekim sinematik akıcılık.`
+      },
+      {
+        id: 6,
+        title: "Mod 6: Dubai Sky-Penthouse (80. Kat Bulut Üstü)",
+        icon: "🏙️",
+        desc: "Bulutların üzerinde gökdelen çatı helipadi ve alacakaranlık Dubai silüeti.",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı ultra lüks ve göz alıcı bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, Dubai'de 80 katlı fütüristik bir gökdelenin bulutlar üzerindeki çatı helipadinde geçen, nefes kesici hiper gerçekçi ve sinematik bir tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; yüksek irtifa gökyüzünün altın saat ve gece tonlarını üzerinde kusursuzca yansıtmalıdır. Yüzey, aracın her aerodinamik kıvrımını doğal biçimde sarmalı, gökdelen silüetinin ışıklarını gerçekçi şekilde yansıtmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece zengin, dokunsal ve parlak görünmelidir. Malzemenin derinliği, mikro detayları, gün batımından geceye geçişin mor ve altın ışıklarıyla etkileşimi ve kusursuz panel montajı izleyicide zirve lüks hissi uyandırmalıdır.
+
+Dış tasarımı; 24 ayar altın veya parlak bronz detaylar, yüksek parlaklıkta siyah aerodinamik trimler, özel egzoz çıkışları, gökdelen ışıklarını yansıtan özel tasarım jantlar ve hafif renkli camlarla tamamla.
+
+Aracın hem ön hem de arka tamponunda gövdeyle bütünleşen, üzerinde kabartmalı ve net şekilde parlayan altın harflerle "CHWILI" yazan özel lüks plaka bulunmalıdır.
+
+Aracın her bir parçası dünyanın zirvesinde duran bir milyarderin yaşam tarzını yansıtacak kadar kusursuz olmalıdır.
+
+**Mekân:**
+
+Aracı Dubai'de 80 katlı fütüristik bir gökdelenin dairesel çatı helikopter pistinin tam merkezine yerleştir.
+
+Pistin çevresinde gökdelen kenarı boşluğu, aşağıda ayaklar altına serilmiş pamuksu bir sis/bulut tabakası, uzakta parıldayan Burj Khalifa ve fütüristik gökdelenlerin neon ışıkları bulunmalıdır.
+
+Helipadin zeminindeki dairesel neon güvenlik ışıkları ve gökyüzündeki alacakaranlık aracın kıvrımlı hatları üzerinde büyüleyici yansımalar oluşturmalı; hafif yüksek irtifa rüzgarı atmosferi canlandırmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Uçurum Kenarından Egzoza Yükseliş:**
+Videoya helipadin boşluğa bakan kenarından başlayıp yukarı doğru yükselerek aracın özel arka egzoz çıkışlarının aşırı yakın makro çekimiyle başla.
+Rüzgar uğultusu eşliğinde motor çalışsın; gökyüzünde yankılanan derin ve tok bir egzoz gürlemesi duyulsun. Isı dalgalanması şehir ışıklarını flulaştırsın.
+Kamera egzoz uçlarına kilitlenirken titanyum detayları ve ısı titreşimini görüntüle.
+
+**2. Malzeme Dokusu & Alacakaranlık Makrosu:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde süzdür.
+Malzemenin zengin dokusunu, katmanlarını ve Dubai ufkunun altın/mor tonlarının malzeme üzerindeki speküler yansımalarını göster.
+Kamera gövde çizgilerini akıcı şekilde takip etsin.
+
+**3. Drone İle Boşluktan Helipade Yaklaşma:**
+Gökdelenin dışından, bulutların arasından hızla yükselen bir drone kamera açısına geç.
+Helipad üzerinde tek başına duran aracın kaputunu, tavanını ve altındaki sonsuz sis denizini göster.
+Helipadin dairesel zemin ışıklarının kaplama üzerindeki yansıması sergilensin.
+
+**4. Önden Kahraman Çekimi & Dubai Silüeti:**
+Dramatik, alçak açılı ve tamamen ortalanmış bir ön çekime geç.
+Aracın farları ve gündüz LED'leri yanarak akşam karanlığını yarsın.
+Ön ızgaranın merkezindeki altın kabartmalı "CHWILI" plakası arkadaki parlayan gökdelenlerin bokehi önünde net ve asil şekilde parlasın.
+Araç bulutların üzerindeki tek hakim gibi konumlandırılsın.
+
+**5. Dairesel Helipad Yörünge Çekimi:**
+Helipadin dairesel sınırları boyunca 360 derece dönen akıcı ve sarsıntısız bir orbital kamera hareketi gerçekleştir.
+Aracın şekillendirilmiş yan profilini, jantlarını, aerodinamik hatlarını ve şehir ışıklarının kaplama üzerinde bir nehir gibi akışını sergile.
+Kamera odağı araçtayken arkadaki gökdelen silüeti yavaşça dönsün.
+
+**6. İç Mekân & Gökyüzü Manzarası:**
+Yan camdan lüks kokpitin içine doğru makro bir geçiş yap.
+Özel deri direksiyonu, altın dikişli konsolu, dijital ekranları ve dışarıdaki **[MATERYAL]** ile uyumlu iç detayları göster; ön camdan 80 kat aşağıdaki şehir manzarası görünsün.
+Sığ alan derinliğiyle prestiji vurgula.
+
+**7. Arkadan Kahraman Çekimi & Boşluğa Geri Çekiliş:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Aracın yanan stop lambalarını, difüzörünü, egzozlarını ve arkadaki parlayan "CHWILI" plakasını göster.
+Kamera aracı merkezde tutarak helipadden gökyüzü boşluğuna doğru geriye ve yukarıya doğru süzülsün.
+Uzaklaştıkça helipad, araç ve Dubai'nin tüm gece silüeti tek bir nefes kesici tabloda birleşsin.
+
+**Final Sunumu:**
+Videonun sonunda bulutlar üzerindeki aracın çevresinde zarif bir sinematik orbit hareketi gerçekleştir. Son olarak etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle. Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K sinematografi, altın saat ve gece kontrastı, nefes kesici yükseklik hissi, 35mm anamorfik lens estetiği, 60 FPS çekilmiş rafine 24 FPS ağır çekim sinematik akıcılık.`
+      },
+      {
+        id: 7,
+        title: "Mod 7: Obsidian & Magma Glow (Volkanik Bazalt Krater)",
+        icon: "🌋",
+        desc: "Simsiyah bazalt taşları, yerdeki lav çatlakları ve akkor kızıl kor aydınlatması.",
+        template: `**[ARAÇ] =** 
+**[MATERYAL] =** 
+
+Tamamı tekinsiz ve büyüleyici bir **[MATERYAL]** ile kaplanmış bir **[ARAÇ]** içeren, volkanik bazalt taşları ve lav çatlaklarıyla kaplı karanlık bir krater platosunda geçen, hiper gerçekçi, agresif ve sinematik bir tanıtım videosu oluştur.
+
+Malzeme, aracın tüm dış gövdesini eksiksiz ve kusursuz şekilde kaplamalı; zemindeki kızıl akkor lav ışıkları ile soğuk gece gökyüzünün oluşturduğu dramatik kontrastı üzerinde taşımalıdır. Yüzey, aracın her keskin hattını doğal biçimde sarmalı, fiziksel olarak kusursuz ısı ve ışık yansımalarına sahip olmalıdır.
+
+**Görsel ve Malzeme Detayları:**
+
+**[MATERYAL]** kaplama son derece derin, dokunsal ve güçlü görünmelidir. Malzemenin yüzey dokusu, mikro çatlakları veya mineral katmanları, zeminden vuran kızıl magma parıltılarıyla aydınlanmalı ve kesintisiz gövde işçiliği öne çıkmalıdır.
+
+Dış tasarımı; mat siyah volkanik taş dokulu trimler, dövme karbon detaylar, alev tonlarıyla uyumlu özel egzoz çıkışları, koyu antrasit agresif jantlar ve gizemli koyu camlarla tamamla.
+
+Aracın hem ön hem de arka tamponunda volkanik zeminle bütünleşen, üzerinde kabartmalı ve akkor kızıl parlayan harflerle "CHWILI" yazan özel lüks tasarım bir plaka bulunmalıdır.
+
+Aracın her bir parçası lavların içinden çıkmış bir canavar kadar güçlü, lüks ve görsel olarak kusursuz bir uyum içinde olmalıdır.
+
+**Mekân:**
+
+Aracı simsiyah donmuş lav ve bazalt taşlarıyla kaplı geniş bir volkanik krater platosunun merkezine yerleştir.
+
+Zeminde derin çatlaklardan sızan akkor kırmızı ve turuncu magma parıltıları, hafif lav dumanları ve havada süzülen mikro kıvılcımlar bulunmalıdır.
+
+Zemindeki lav çatlaklarından yükselen kızıl kor ışıklar aracın alt panelleri ve şekillendirilmiş gövdesi üzerinde dramatik gölgeler oluşturmalı; soğuk gece göğünün soluk ışığı ile zeminin cehennemi parıltısı güçlü bir chiaroscuro kontrastı yaratmalıdır.
+
+**Sahne Sıralaması ve Kamera Hareketleri:**
+
+**1. Magma Çatlağından Egzoza Yükseliş Çekimi:**
+Videoya yerdeki akkor lav çatlağının içinden yükselen kıvılcımların aşırı yakın makro çekimiyle başla; dumanların arasından süzülerek aracın arka egzoz çıkışlarına kilitlen.
+Kraterde yankılanan agresif ve hırçın bir motor marşı duyulsun, egzozdan güçlü bir homurtu ve kısa bir alev çıksın.
+Kamera egzoz uçlarına yaklaşırken metalik genleşmeyi ve kızıl ışık yansımalarını görüntüle.
+
+**2. Malzeme Dokusu & Kızıl Kor Yansıması:**
+Ultra yakın bir makro çekime geç ve kamerayı **[MATERYAL]** yüzeyi üzerinde süzdür.
+Malzemenin dokusunu, katmanlı derinliğini ve zemindeki magma çatlaklarının kaplama üzerinde oluşturduğu kızıl kor çizgilerini göster.
+Kamera gövde kıvrımlarını keskin ve akıcı şekilde takip etsin.
+
+**3. Krater Tepesinden Havadan Gösterim:**
+Volkanik kayalıkların üzerinden araca doğru süzülen yüksek açılı bir hava çekimine geç.
+Siyah krater zemininde parlayan kızıl çatlakların ortasındaki aracın kaputunu, tavanını ve özel kaplamasını göster.
+Zemindeki lav desenlerinin malzeme üzerindeki organik yansıması sergilensin.
+
+**4. Önden Yırtıcı Kahraman Çekimi:**
+Dramatik, alçak açılı ve tamamen ortalanmış bir ön çekime geç.
+Aracın farları ve gündüz LED'leri yanarak dumanlı krateri aydınlatsın.
+Ön ızgaranın altındaki akkor parlayan "CHWILI" plakası kırmızı zemin ışıklarıyla yıkanarak net ve vahşi şekilde parlasın.
+Araç karanlık kraterin mutlak hakimi gibi heybetle dursun.
+
+**5. Lav Çatlakları Boyunca Yan Profil Takibi:**
+Yerdeki lav çatlaklarının hizasından akıcı bir orbital kamera hareketi gerçekleştir.
+Aracın yan profilini, agresif çamurluklarını, özel jantlarını ve alttan vuran kızıl magma ışıklarının kaplama panelleri üzerindeki dramatik yükselişini sergile.
+Kamera odağını bozmadan ateş ve metalin kontrastını hissettirsin.
+
+**6. İç Mekân & Volkanik Ambiyans Çekimi:**
+Yan camdan lüks kokpitin içine doğru makro bir geçiş yap.
+Konsolu, özel spor direksiyonu, göstergeleri ve dışarıdaki **[MATERYAL]** ile uyumlu kırmızı dikişli iç trim detaylarını göster; dışarıdaki lav parıltısı kabin içine süzülsün.
+Sığ alan derinliğiyle el işçiliğini vurgula.
+
+**7. Arkadan Kahraman Çekimi & Dumanlı Kapanış:**
+Videonun ana sekansını ortalanmış, alçak açılı bir arka çekimle tamamla.
+Aracın yanan kırmızı stop lambalarını, difüzörünü, egzozlarını ve arkadaki akkor parlayan "CHWILI" plakasını göster.
+Kamera aracı merkezde tutarak yükselen volkanik dumanların arasına doğru yavaşça geriye çekilsin.
+Uzaklaştıkça araç, siyah bazalt zemin ve kızıl magma çatlakları epik bir tabloda birleşsin.
+
+**Final Sunumu:**
+Videonun sonunda kraterdeki aracın çevresinde akıcı ve zarif bir sinematik orbit hareketi gerçekleştir. Son olarak etkileyici bir üç çeyrek açı kompozisyonunda kamerayı sabitle. Araç tüm sekans boyunca görsel olarak tamamen tutarlı kalmalıdır.
+
+**Sinematografi Tarzı:**
+Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi ray tracing, 35mm anamorfik lens estetiği, 60 FPS çekilmiş rafine 24 FPS ağır çekim sinematik akıcılık.`
+      }
+    ];
+
+    function selectCarVehicle(name) {
+      currentCarVehicle = name;
+      customCarVehicle = "";
+      const inp = document.getElementById('custom-car-vehicle');
+      if (inp) inp.value = "";
+      renderCarVehicles();
+      updateCarPromptPreview();
+    }
+
+    function setCustomVehicle(val) {
+      customCarVehicle = val.trim();
+      updateCarPromptPreview();
+    }
+
+    function selectCarMaterial(name) {
+      currentCarMaterial = name;
+      customCarMaterial = "";
+      const inp = document.getElementById('custom-car-material');
+      if (inp) inp.value = "";
+      renderCarMaterials();
+      updateCarPromptPreview();
+    }
+
+    function setCustomMaterial(val) {
+      customCarMaterial = val.trim();
+      updateCarPromptPreview();
+    }
+
+    function selectCarMode(id) {
+      currentCarModeId = id;
+      renderCarModes();
+      updateCarPromptPreview();
+    }
+
+    function renderCarVehicles() {
+      const box = document.getElementById('car-vehicles-container');
+      if (!box) return;
+      box.innerHTML = '';
+      CAR_VEHICLES.forEach(v => {
+        const isActive = (v.name === (customCarVehicle || currentCarVehicle));
+        const btn = document.createElement('button');
+        btn.onclick = () => selectCarVehicle(v.name);
+        btn.className = `p-2 rounded-xl border text-left transition flex items-center gap-2 font-bold ${
+          isActive 
+            ? 'border-amber-500 bg-amber-950/40 text-amber-200 shadow-md' 
+            : 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700'
+        }`;
+        btn.innerHTML = `<span class="text-base">${v.icon}</span><span class="truncate">${v.name}</span>`;
+        box.appendChild(btn);
+      });
+      const badge = document.getElementById('selected-car-badge');
+      if (badge) badge.innerText = customCarVehicle || currentCarVehicle;
+    }
+
+    function renderCarMaterials() {
+      const box = document.getElementById('car-materials-container');
+      if (!box) return;
+      box.innerHTML = '';
+      CAR_MATERIALS.forEach(cat => {
+        const groupDiv = document.createElement('div');
+        groupDiv.className = "space-y-1.5";
+        groupDiv.innerHTML = `<div class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">${cat.group}</div>`;
+        const pills = document.createElement('div');
+        pills.className = "flex flex-wrap gap-1.5";
+        cat.items.forEach(m => {
+          const isActive = (m === (customCarMaterial || currentCarMaterial));
+          const btn = document.createElement('button');
+          btn.onclick = () => selectCarMaterial(m);
+          btn.className = `px-2 py-1 rounded-lg border text-[11px] font-semibold transition ${
+            isActive 
+              ? 'border-purple-500 bg-purple-950/60 text-purple-200 shadow-sm' 
+              : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700 hover:text-white'
+          }`;
+          btn.innerText = m;
+          pills.appendChild(btn);
+        });
+        groupDiv.appendChild(pills);
+        box.appendChild(groupDiv);
+      });
+      const badge = document.getElementById('selected-material-badge');
+      if (badge) badge.innerText = customCarMaterial || currentCarMaterial;
+    }
+
+    function renderCarModes() {
+      const box = document.getElementById('car-modes-container');
+      if (!box) return;
+      box.innerHTML = '';
+      CAR_MODES.forEach(m => {
+        const isActive = (m.id === currentCarModeId);
+        const card = document.createElement('div');
+        card.onclick = () => selectCarMode(m.id);
+        card.className = `p-2.5 rounded-xl border cursor-pointer transition flex items-start gap-2.5 ${
+          isActive 
+            ? 'border-emerald-500 bg-emerald-950/30 text-white shadow-lg' 
+            : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+        }`;
+        card.innerHTML = `
+          <div class="text-lg shrink-0 mt-0.5">${m.icon}</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-extrabold text-xs text-white leading-snug">${m.title}</div>
+            <div class="text-[10px] text-zinc-400 truncate mt-0.5">${m.desc}</div>
+          </div>
+          ${isActive ? '<i class="fa-solid fa-circle-check text-emerald-400 text-xs mt-1"></i>' : ''}
+        `;
+        box.appendChild(card);
+      });
+      const badge = document.getElementById('modes-count-badge');
+      if (badge) badge.innerText = `${CAR_MODES.length} Hazır Mod`;
+    }
+
+    function updateCarPromptPreview() {
+      const mode = CAR_MODES.find(m => m.id === currentCarModeId) || CAR_MODES[0];
+      const vehicle = customCarVehicle || currentCarVehicle || "Audi RS7 Sportback";
+      const material = customCarMaterial || currentCarMaterial || "Ham Ametist Kristalleri";
+
+      let text = mode.template;
+      text = text.replaceAll("**[ARAÇ] =**", `**[ARAÇ] = ${vehicle}**`);
+      text = text.replaceAll("**[MATERYAL] =**", `**[MATERYAL] = ${material}**`);
+      text = text.replaceAll("[ARAÇ]", vehicle);
+      text = text.replaceAll("[MATERYAL]", material);
+
+      const codeBox = document.getElementById('car-prompt-text');
+      if (codeBox) codeBox.innerText = text;
+
+      const titleEl = document.getElementById('preview-mode-title');
+      if (titleEl) titleEl.innerText = mode.title;
+
+      const bCar = document.getElementById('badge-car-name');
+      if (bCar) bCar.innerHTML = `<i class="fa-solid fa-car text-rose-400"></i> <span>${vehicle}</span>`;
+
+      const bMat = document.getElementById('badge-material-name');
+      if (bMat) bMat.innerHTML = `<i class="fa-solid fa-gem text-purple-400"></i> <span>${material}</span>`;
+
+      const sCarBadge = document.getElementById('selected-car-badge');
+      if (sCarBadge) sCarBadge.innerText = vehicle;
+
+      const sMatBadge = document.getElementById('selected-material-badge');
+      if (sMatBadge) sMatBadge.innerText = material;
+    }
+
+    function copyCarPrompt() {
+      const codeBox = document.getElementById('car-prompt-text');
+      if (!codeBox || !codeBox.innerText) return;
+      navigator.clipboard.writeText(codeBox.innerText);
+      showToast("Tüm CarTok promptu panoya kopyalandı! Kling AI veya Sora'ya yapıştırabilirsiniz.");
+    }
+
+    async function generateNewCarMode() {
+      const ideaInput = document.getElementById('car-ai-idea');
+      const idea = (ideaInput ? ideaInput.value : "").trim();
+      if (!idea) {
+        showToast("Lütfen aklınızdaki sahne/mekan fikrini yazın!", "error");
+        return;
+      }
+      const btn = document.getElementById('btn-generate-car-mode');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>ChatGPT Yeni Modu Yazıyor...</span>`;
+      
+      try {
+        const res = await fetch('/api/generate-car-mode', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            user_idea: idea,
+            vehicle: customCarVehicle || currentCarVehicle,
+            material: customCarMaterial || currentCarMaterial
+          })
+        });
+        if (!res.ok) {
+          let errDetail = `Hata (${res.status})`;
+          try { const errData = await res.json(); if (errData.detail) errDetail = errData.detail; } catch(_) {}
+          throw new Error(errDetail);
+        }
+        const data = await res.json();
+        const newId = CAR_MODES.length + 1;
+        const titleMatch = data.mode_prompt.match(/Mod \\d+:? [^\n]+/i) || [`Mod ${newId}: ${idea.slice(0, 25)}...`];
+        const newMode = {
+          id: newId,
+          title: titleMatch[0].replace(/[*#]/g, '').trim(),
+          icon: "✨",
+          desc: idea.slice(0, 65) + "...",
+          template: data.mode_prompt
+        };
+        CAR_MODES.push(newMode);
+        currentCarModeId = newId;
+        renderCarModes();
+        updateCarPromptPreview();
+        showToast(`Yeni mod (${newMode.title}) başarıyla oluşturuldu!`);
+        ideaInput.value = "";
+      } catch (err) {
+        showToast("Mod üretilemedi: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i><span>ChatGPT ile 7 Sahneli Yeni Mod Üret</span>`;
+      }
+    }
+
+    function initCarStudio() {
+      renderCarVehicles();
+      renderCarMaterials();
+      renderCarModes();
+      updateCarPromptPreview();
+    }
 
     const NICHES_DATA = {
       tarih: {
@@ -819,20 +1848,46 @@ def index_page():
       currentNiche = niche;
       const tBtn = document.getElementById('niche-btn-tarih');
       const kBtn = document.getElementById('niche-btn-korku');
+      const aBtn = document.getElementById('niche-btn-arac');
       const badge = document.getElementById('niche-badge');
       const heading = document.getElementById('niche-heading');
       const subheading = document.getElementById('niche-subheading');
       const btnIdeasText = document.getElementById('btn-generate-ideas-text');
       const customTopic = document.getElementById('custom-topic');
 
+      const viewIdeas = document.getElementById('view-ideas');
+      const viewScript = document.getElementById('view-script');
+      const viewCar = document.getElementById('view-car-studio');
+
+      if (niche === 'arac') {
+        if (aBtn) aBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white shadow";
+        if (tBtn) tBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        if (kBtn) kBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        if (badge) {
+          badge.className = "text-xs px-3 py-1 rounded-full bg-amber-950/60 border border-amber-800/60 text-amber-300 font-semibold flex items-center gap-1.5";
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>🏎️ CarTok Lüks Kaplama Modu Aktif</span>';
+        }
+        if (viewIdeas) viewIdeas.classList.add('hidden');
+        if (viewScript) viewScript.classList.add('hidden');
+        if (viewCar) viewCar.classList.remove('hidden');
+        initCarStudio();
+        return;
+      }
+
+      // If tarih or korku
+      if (viewCar) viewCar.classList.add('hidden');
+      if (viewIdeas) viewIdeas.classList.remove('hidden');
+      if (viewScript) viewScript.classList.add('hidden');
+      if (aBtn) aBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+
       const data = NICHES_DATA[niche];
 
       if (niche === 'tarih') {
-        if (tBtn) tBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow";
-        if (kBtn) kBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        if (tBtn) tBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow";
+        if (kBtn) kBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
       } else {
-        if (kBtn) kBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-purple-600 to-rose-600 text-white shadow";
-        if (tBtn) tBtn.className = "px-4 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        if (kBtn) kBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-purple-600 to-rose-600 text-white shadow";
+        if (tBtn) tBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
       }
 
       if (badge) {
@@ -894,8 +1949,11 @@ def index_page():
     function switchTab(tab) {
       const vIdeas = document.getElementById('view-ideas');
       const vScript = document.getElementById('view-script');
+      const vCar = document.getElementById('view-car-studio');
       const bIdeas = document.getElementById('tab-btn-ideas');
       const bScript = document.getElementById('tab-btn-script');
+
+      if (vCar) vCar.classList.add('hidden');
 
       if (tab === 'ideas') {
         vIdeas.classList.remove('hidden');
@@ -1300,8 +2358,9 @@ def index_page():
       return String(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
 
-    // Initial render of categories
+    // Initial render of categories and car studio
     renderCategories();
+    initCarStudio();
   </script>
 </body>
 </html>
