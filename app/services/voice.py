@@ -626,6 +626,87 @@ def populate_legacy_submaker_with_full_text(
 
     Returns:
         已填充兼容字幕数据的 SubMaker 对象
+"""
+
+
+def _calculate_spoken_weight(text_segment: str) -> float:
+    """
+    Metnin TTS tarafından seslendirilirken kaplayacağı tahmini süreyi/ağırlığı hesaplar.
+    Türkçe sayılar (örn: '897' -> 'sekiz yüz doksan yedi') ve Roma rakamları ('VI' -> 'altıncı')
+    karakter uzunluğuna göre çok daha fazla süre alır.
+    Ayrıca nokta/virgül nefes paylarını da ağırlığa dahil eder.
+    """
+    if not text_segment:
+        return 1.0
+
+    s = text_segment.strip().replace("’", "'").replace("‘", "'")
+
+    ones = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz']
+    tens = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan']
+
+    def _n2w(n: int) -> str:
+        if n == 0:
+            return 'sıfır'
+        parts = []
+        if n >= 1000:
+            th = n // 1000
+            if th > 1:
+                parts.append(_n2w(th))
+            parts.append('bin')
+            n %= 1000
+        if n >= 100:
+            h = n // 100
+            if h > 1:
+                parts.append(ones[h])
+            parts.append('yüz')
+            n %= 100
+        if n >= 10:
+            parts.append(tens[n // 10])
+            n %= 10
+        if n > 0:
+            parts.append(ones[n])
+        return ' '.join(parts)
+
+    def _rep_num(m: re.Match) -> str:
+        try:
+            val = int(m.group(0))
+            return _n2w(val) if val <= 999999 else m.group(0)
+        except Exception:
+            return m.group(0)
+
+    expanded = re.sub(r'\b\d+\b', _rep_num, s)
+
+    roman_map = (
+        ('XVI', 'on altıncı'), ('XV', 'on beşinci'), ('XIV', 'on dördüncü'), ('XIII', 'on üçüncü'),
+        ('XII', 'on ikinci'), ('XI', 'on birinci'), ('X', 'onuncu'), ('IX', 'dokuzuncu'),
+        ('VIII', 'sekizinci'), ('VII', 'yedinci'), ('VI', 'altıncı'), ('V', 'beşinci'),
+        ('IV', 'dördüncü'), ('III', 'üçüncü'), ('II', 'ikinci'), ('I', 'birinci'),
+    )
+    for r, word in roman_map:
+        expanded = re.sub(rf'\b{r}\b', word, expanded, flags=re.IGNORECASE)
+
+    base_w = float(max(1, len(expanded.strip())))
+    if s.endswith((".", "!", "?", ";", "…")):
+        base_w += 8.0
+    elif s.endswith((",", "،", ":", "—", "-")):
+        base_w += 4.0
+    return base_w
+
+
+def populate_legacy_submaker_with_full_text(
+    sub_maker: SubMaker,
+    text: str,
+    audio_duration_seconds: float,
+    audio_segment: Any = None,
+) -> SubMaker:
+    """
+    为非 edge_tts 生成的音频填充兜底字幕数据。
+
+    背景：
+    1. Gemini、SiliconFlow、Xiaomi MiMo、OpenAI TTS 这些通道通常只返回音频流，
+       拿不到 edge_tts 7.x 细粒度的 `cues/WordBoundary`；
+    2. 后续剪辑链路又严重依赖 `sub_maker.subs` 和 `sub_maker.offset`；
+    3. 因此这里统一将文本按标点拆分，并结合音频时长和停顿权重估算时间轴。
     """
     sub_maker = ensure_legacy_submaker_fields(sub_maker)
 
@@ -633,7 +714,7 @@ def populate_legacy_submaker_with_full_text(
     sub_maker.subs = []
     sub_maker.offset = []
 
-    normalized_text = (text or "").strip()
+    normalized_text = (text or "").strip().replace("’", "'").replace("‘", "'")
     if not normalized_text:
         return sub_maker
 
@@ -643,8 +724,9 @@ def populate_legacy_submaker_with_full_text(
     if not sentences:
         sentences = [normalized_text]
 
-    total_chars = sum(len(sentence) for sentence in sentences)
-    if total_chars <= 0:
+    sentence_weights = [_calculate_spoken_weight(s) for s in sentences]
+    total_weights = sum(sentence_weights)
+    if total_weights <= 0:
         sub_maker.subs.append(normalized_text)
         sub_maker.offset.append((0, audio_duration_100ns))
         return sub_maker
@@ -674,12 +756,12 @@ def populate_legacy_submaker_with_full_text(
                             return nonsilent[-1][1]
 
                         aligned_timings = []
-                        cum_chars = 0
+                        cum_w = 0
                         for index, sentence in enumerate(sentences):
-                            s_chars = len(sentence.strip())
-                            start_speech_ms = (cum_chars / total_chars) * total_speech_ms
-                            end_speech_ms = ((cum_chars + s_chars) / total_chars) * total_speech_ms
-                            cum_chars += s_chars
+                            s_w = sentence_weights[index]
+                            start_speech_ms = (cum_w / total_weights) * total_speech_ms
+                            end_speech_ms = ((cum_w + s_w) / total_weights) * total_speech_ms
+                            cum_w += s_w
 
                             t_start = _speech_ms_to_audio_ms(start_speech_ms) / 1000.0
                             t_end = _speech_ms_to_audio_ms(end_speech_ms) / 1000.0
@@ -704,9 +786,9 @@ def populate_legacy_submaker_with_full_text(
             if index == len(sentences) - 1:
                 sentence_end = audio_duration_100ns
             else:
-                sentence_chars = len(cleaned_sentence)
+                s_w = sentence_weights[index]
                 sentence_duration = max(
-                    int(audio_duration_100ns * (sentence_chars / total_chars)),
+                    int(audio_duration_100ns * (s_w / total_weights)),
                     1,
                 )
                 sentence_end = min(current_offset + sentence_duration, audio_duration_100ns)
@@ -2204,13 +2286,7 @@ def create_subtitle(sub_maker: SubMaker, text: str, subtitle_file: str):
                     s_dur = max(0.05, s_end - s_start)
 
                     def _word_pause_weight(w: str) -> float:
-                        bw = float(max(1, len(w)))
-                        ws = w.strip()
-                        if ws.endswith((",", "،", ":", "—", "-")):
-                            bw += 4.0
-                        elif ws.endswith((".", "!", "?", ";", "…")):
-                            bw += 7.0
-                        return bw
+                        return _calculate_spoken_weight(w)
 
                     total_w = sum(_word_pause_weight(w) for w in s_words)
                     w_curr = s_start

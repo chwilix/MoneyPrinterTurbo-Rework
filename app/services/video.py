@@ -1306,7 +1306,7 @@ def generate_video(
         return _clip
 
     def create_karaoke_clips(subtitle_item):
-        phrase = str(subtitle_item[1]).strip()
+        phrase = str(subtitle_item[1]).strip().replace("’", "'").replace("‘", "'")
         if not phrase:
             return []
 
@@ -1342,13 +1342,8 @@ def generate_video(
                         if c_end > c_start:
                             seg_dur = c_end - c_start
                             def _get_w_weight(w: str) -> float:
-                                bw = float(max(1, len(w)))
-                                ws = w.strip()
-                                if ws.endswith((",", "،", ":", "—", "-")):
-                                    bw += 4.0
-                                elif ws.endswith((".", "!", "?", ";", "…")):
-                                    bw += 7.0
-                                return bw
+                                from app.services.voice import _calculate_spoken_weight
+                                return _calculate_spoken_weight(w)
 
                             total_weights = sum(_get_w_weight(w) for w in words)
                             t_curr = c_start
@@ -1368,13 +1363,8 @@ def generate_video(
         if not matched_timings:
             seg_duration = seg_end - seg_start
             def _get_fallback_weight(w: str) -> float:
-                bw = float(max(1, len(w)))
-                ws = w.strip()
-                if ws.endswith((",", "،", ":", "—", "-")):
-                    bw += 4.0
-                elif ws.endswith((".", "!", "?", ";", "…")):
-                    bw += 7.0
-                return bw
+                from app.services.voice import _calculate_spoken_weight
+                return _calculate_spoken_weight(w)
 
             total_weights = sum(_get_fallback_weight(w) for w in words)
             t_curr = seg_start

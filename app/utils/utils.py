@@ -297,9 +297,21 @@ def split_string_by_punctuations(s):
             next_char = s[i + 1]
 
         if char == "." and previous_char.isdigit() and next_char.isdigit():
-            # # In the case of "withdraw 10,000, charged at 2.5% fee", the dot in "2.5" should not be treated as a line break marker
+            # In the case of "withdraw 10,000, charged at 2.5% fee", the dot in "2.5" should not be treated as a line break marker
             txt += char
             continue
+
+        if char == ".":
+            # Roma rakamları (I., II., VI., X. vb.) ve yaygın kısaltmalar (vb., vs., Dr., Prof., yy., No.)
+            # ardındaki nokta cümle sonu değildir; satırı/cümleyi burada bölme!
+            last_word_match = re.search(
+                r"\b(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|XIV|XV|XVI|XVII|XVIII|XIX|XX|vb|vs|dr|prof|yy|no|hz|m\.ö|m\.s)\b$",
+                txt.strip(),
+                re.IGNORECASE,
+            )
+            if last_word_match:
+                txt += char
+                continue
 
         if char == "," and previous_char.isdigit() and next_char.isdigit():
             # 英文数字里的千分位逗号不是断句符，例如 "1,000 years"。
@@ -330,6 +342,10 @@ def normalize_script_for_subtitle_matching(video_script: str) -> str:
     `00:00:00,000 --> 00:00:00,000`，导致剪辑软件无法导入 SRT。
     """
     video_script = video_script or ""
+    # Tipografik eğik tırnakları ('’' ve '‘') standart düz tırnağa dönüştür
+    # Asya/Çince fontlarda (MicrosoftYaHei) eğik tırnak tam genişlikte (60px) basılarak
+    # kelimeleri "Formosus'  un" gibi ayrık gösterir; düz tırnak bu boşluğu yok eder.
+    video_script = video_script.replace("’", "'").replace("‘", "'")
     underscore_count = video_script.count("_")
     video_script = video_script.replace("_", "")
     cleaned_lines = []
