@@ -59,6 +59,12 @@ class ModifyCarModeRequest(BaseModel):
     mode_title: Optional[str] = ""
 
 
+class CarCaptionsRequest(BaseModel):
+    vehicle: str
+    material: str
+    mode_title: Optional[str] = ""
+
+
 def check_port(host: str, port: int, timeout: float = 1.0) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -524,6 +530,52 @@ Yalnızca geçerli JSON nesnesi döndür."""
     raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
     parsed = extract_json_object(raw_result)
     return parsed
+
+
+@app.post("/api/generate-car-captions")
+def generate_car_captions(req: CarCaptionsRequest):
+    vehicle = (req.vehicle or "").strip()
+    material = (req.material or "").strip()
+    mode_title = (req.mode_title or "").strip()
+
+    system_prompt = """Sen CarTok, TikTok, Instagram Reels ve YouTube Shorts için lüks süper ve hiper otomobil konsept videoları üreten dünyaca ünlü 'Chwili Spec' kanalının viral sosyal medya yöneticisisin.
+Görevin: Verilen araç modeli ve özel kaplama malzemesine göre hem TÜRKÇE (TR) hem de İNGİLİZCE (EN) formatta izleyicinin kaydırmasını durduracak, yorum ve etkileşim patlatacak en viral başlıkları (caption/açıklama) ve algoritmayı domine edecek popüler etiketleri (hashtags) oluşturmaktır.
+
+AŞAĞIDAKİ KURALLARA KESİNLİKLE UY:
+1. MARKA & İMZA: Açıklamalarda 'Chwili Spec' ve '1 of 1 Bespoke' konseptini hissettir. (Aracın plakasında kabartmalı 'CHWILI' yazmaktadır).
+2. ETKİLEŞİM KANCASI (HOOK): İzleyicileri kesinlikle yorum yapmaya teşvik edecek bir soru sor (Örn: '1-10 puanınız kaç?', 'Böyle bir spec ile sokağa çıksan ilk kimin yanına gidersin?', 'Rate this spec 1-10 in the comments', 'Would you daily drive this?').
+3. FORMAT KURALI:
+   - caption_tr: 2-3 satırlık vurucu Türkçe metin + kanca sorusu + ilgili emojiler.
+   - tags_tr: Türkçe ve global en güçlü etiketler (boşlukla ayrılmış #chwilispec #cartok #araba #supercar vb.).
+   - caption_en: 2-3 satırlık vurucu İngilizce metin + kanca sorusu + ilgili emojiler.
+   - tags_en: İngilizce ve global en güçlü etiketler (boşlukla ayrılmış #chwilispec #cartok #hypercar #bespoke #fyp vb.).
+
+Aşağıdaki JSON formatında yanıt ver:
+{
+  "caption_tr": "...",
+  "tags_tr": "...",
+  "caption_en": "...",
+  "tags_en": "..."
+}
+Yalnızca geçerli JSON nesnesi döndür."""
+
+    user_prompt = f"""ARAÇ: {vehicle or 'Audi RS7 Sportback'}
+KAPLAMA MATERYALİ: {material or 'Ham Ametist Kristalleri'}
+SAHNE MODU: {mode_title or 'Bespoke Studio / Cinematic Night'}
+
+Lütfen bu araç ve kaplamaya özel, hem Türkçe hem İngilizce viral CarTok başlıklarını ve etiketlerini oluştur."""
+
+    raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
+    try:
+        return extract_json_object(raw_result)
+    except Exception:
+        clean_v = vehicle.replace(" ", "").lower()
+        return {
+            "caption_tr": f"Böyle bir {vehicle} gördünüz mü? {material} özel kaplama ve CHWILI plaka ile 1 of 1 bespoke canavar! 💎🏎️\\n\\n10 üzerinden puanınız kaç? Yorumlarda buluşalım! 👇",
+            "tags_tr": f"#chwilispec #cartok #{clean_v} #araba #supercar #arabalar #kesfet #fyp #viral #otomobil",
+            "caption_en": f"1 of 1 Bespoke {vehicle} wrapped in pure {material} with custom embossed CHWILI plates! 🏁💎\\n\\nRate this spec from 1 to 10 in the comments! 👇",
+            "tags_en": f"#chwilispec #cartok #{clean_v} #supercar #hypercar #carsofinstagram #bespoke #luxurycars #fyp #viral"
+        }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -1177,8 +1229,8 @@ def index_page():
 
         </div>
 
-        <!-- Right Column: Final Prompt Preview (7 cols) -->
-        <div class="lg:col-span-7 space-y-4 sticky top-20">
+        <!-- Right Column: Final Prompt Preview & Viral Captions (7 cols) -->
+        <div class="lg:col-span-7 space-y-4">
 
           <div class="glass-panel rounded-2xl p-5 shadow-2xl border border-zinc-800/90 space-y-4">
             
@@ -1221,7 +1273,7 @@ def index_page():
 
             <!-- Prompt Code Box (Read-only view) -->
             <div id="car-prompt-view-container" class="relative">
-              <pre id="car-prompt-text" class="p-4 bg-zinc-950/90 border border-zinc-800 rounded-xl text-xs text-zinc-200 leading-relaxed max-h-[620px] overflow-y-auto custom-scrollbar font-mono whitespace-pre-wrap select-all"></pre>
+              <pre id="car-prompt-text" class="p-4 bg-zinc-950/90 border border-zinc-800 rounded-xl text-xs text-zinc-200 leading-relaxed max-h-[460px] overflow-y-auto custom-scrollbar font-mono whitespace-pre-wrap select-all"></pre>
             </div>
 
             <!-- Prompt Manual Edit Box (Hidden by default) -->
@@ -1243,6 +1295,107 @@ def index_page():
               <p class="leading-relaxed">
                 <strong>Nasıl Kullanılır?</strong> "Tüm Promptu Kopyala" butonuna basın ve doğrudan <strong>Kling AI (v1.5 / High Quality), Runway Gen-3 Alpha, Sora</strong> veya <strong>Luma Dream Machine</strong> prompt kutusuna yapıştırarak videonuzu 1080p/4K kalitesinde ürettirin.
               </p>
+            </div>
+
+          </div>
+
+          <!-- Viral Title & Hashtag Generator (TR & EN) Card -->
+          <div class="glass-panel rounded-2xl p-5 shadow-2xl border border-rose-900/40 bg-zinc-950/70 space-y-4">
+            
+            <!-- Card Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-gradient-to-r from-rose-500 to-amber-500 text-white uppercase tracking-wider">Chwili Spec</span>
+                  <span class="text-xs font-bold text-rose-400">🔥 Viral Başlık & Etiket Fabrikası</span>
+                </div>
+                <p class="text-[11px] text-zinc-400 mt-0.5">Seçilen araba ve kaplamaya özel otomatik başlık, açıklama ve etiketler (TR & EN)</p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button onclick="generateAiCarCaptions()" id="btn-ai-captions"
+                        class="px-3.5 py-1.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-950/40 flex items-center gap-1.5 transition transform hover:scale-[1.02] active:scale-95 shrink-0">
+                  <i class="fa-solid fa-wand-magic-sparkles text-amber-200"></i>
+                  <span id="btn-ai-captions-text">🤖 AI ile Yeni Başlıklar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Two-Column Grid: TR & EN -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              
+              <!-- 🇹🇷 Türkçe Paketi -->
+              <div class="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 space-y-3 flex flex-col justify-between">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-zinc-200 flex items-center gap-1.5">
+                      <span class="text-base">🇹🇷</span> Türkçe Başlık & Hook
+                    </span>
+                    <button onclick="copyCaptionOnly('tr')" title="Sadece başlık metnini kopyala"
+                            class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 flex items-center gap-1 transition">
+                      <i class="fa-solid fa-copy text-zinc-400"></i> Başlığı Kopyala
+                    </button>
+                  </div>
+                  <textarea id="car-caption-tr" rows="4" readonly
+                            class="w-full bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-200 leading-relaxed font-sans resize-none focus:outline-none focus:border-rose-500/50 select-all"></textarea>
+                  
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-[11px] font-bold text-zinc-400 flex items-center gap-1">
+                      <i class="fa-solid fa-hashtag text-rose-400"></i> Viral TR Etiketler
+                    </span>
+                    <button onclick="copyTagsOnly('tr')" title="Sadece etiketleri kopyala"
+                            class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 flex items-center gap-1 transition">
+                      <i class="fa-solid fa-copy text-zinc-400"></i> Etiketleri Kopyala
+                    </button>
+                  </div>
+                  <div id="car-tags-tr" class="p-2 bg-zinc-950/80 border border-zinc-800 rounded-lg text-[11px] font-mono text-rose-300 leading-snug break-words select-all">
+                    #chwilispec #cartok #araba #supercar #kesfet #fyp
+                  </div>
+                </div>
+
+                <button onclick="copyFullPack('tr')"
+                        class="w-full py-2 bg-gradient-to-r from-rose-700 to-rose-600 hover:from-rose-600 hover:to-rose-500 text-white font-extrabold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 transition">
+                  <i class="fa-solid fa-paper-plane text-rose-200"></i>
+                  <span>🇹🇷 Türkçe Tümünü Kopyala (Başlık + Etiket)</span>
+                </button>
+              </div>
+
+              <!-- 🇬🇧 İngilizce Paketi -->
+              <div class="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 space-y-3 flex flex-col justify-between">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-zinc-200 flex items-center gap-1.5">
+                      <span class="text-base">🇬🇧</span> English Caption & Hook
+                    </span>
+                    <button onclick="copyCaptionOnly('en')" title="Copy only caption text"
+                            class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 flex items-center gap-1 transition">
+                      <i class="fa-solid fa-copy text-zinc-400"></i> Copy Caption
+                    </button>
+                  </div>
+                  <textarea id="car-caption-en" rows="4" readonly
+                            class="w-full bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-200 leading-relaxed font-sans resize-none focus:outline-none focus:border-amber-500/50 select-all"></textarea>
+                  
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-[11px] font-bold text-zinc-400 flex items-center gap-1">
+                      <i class="fa-solid fa-hashtag text-amber-400"></i> Viral Global Tags
+                    </span>
+                    <button onclick="copyTagsOnly('en')" title="Copy only hashtags"
+                            class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 flex items-center gap-1 transition">
+                      <i class="fa-solid fa-copy text-zinc-400"></i> Copy Tags
+                    </button>
+                  </div>
+                  <div id="car-tags-en" class="p-2 bg-zinc-950/80 border border-zinc-800 rounded-lg text-[11px] font-mono text-amber-300 leading-snug break-words select-all">
+                    #chwilispec #cartok #supercar #hypercar #bespoke #fyp
+                  </div>
+                </div>
+
+                <button onclick="copyFullPack('en')"
+                        class="w-full py-2 bg-gradient-to-r from-amber-700 to-amber-600 hover:from-amber-600 hover:to-amber-500 text-white font-extrabold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 transition">
+                  <i class="fa-solid fa-paper-plane text-amber-200"></i>
+                  <span>🇬🇧 English Copy All (Caption + Tags)</span>
+                </button>
+              </div>
+
             </div>
 
           </div>
@@ -2511,6 +2664,9 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       if (editContainer && !editContainer.classList.contains('hidden') && editArea) {
         editArea.value = mode.template;
       }
+
+      // Update local TR & EN viral captions and hashtags
+      updateCarCaptionsLocal(vehicle, material, mode.title);
     }
 
     function copyCarPrompt() {
@@ -2518,6 +2674,143 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       if (!codeBox || !codeBox.innerText) return;
       navigator.clipboard.writeText(codeBox.innerText);
       showToast("Tüm CarTok promptu panoya kopyalandı! Kling AI veya Sora'ya yapıştırabilirsiniz.");
+    }
+
+    function extractCarTags(vehicle, material) {
+      const v = (vehicle || "").trim();
+      const m = (material || "").trim();
+
+      // Clean material tag: remove parentheses and non-alphanumeric chars
+      const matClean = m.replace(/[()]/g, ' ').split(/\\s+/).filter(w => w.length > 2);
+      const matTag = matClean[0] ? matClean[0].toLowerCase().replace(/[^a-z0-9ğüşıöç]/gi, '') : 'customwrap';
+
+      const vClean = v.replace(/[^a-zA-Z0-9\\s]/g, '').trim();
+      const vParts = vClean.split(/\\s+/);
+      const brand = (vParts[0] || "car").toLowerCase();
+      const model = vParts.slice(1).join('').toLowerCase();
+      const brandModel = (brand + (vParts[1] || '')).toLowerCase();
+
+      const trTags = `#chwilispec #cartok #araba #${brand} ${model ? '#' + model : ''} ${brandModel && brandModel !== brand && brandModel !== model ? '#' + brandModel : ''} #${matTag} #supercar #arabalar #kesfet #fyp #viral #otomobil`.replace(/\\s+/g, ' ').trim();
+      const enTags = `#chwilispec #cartok #${brand} ${model ? '#' + model : ''} ${brandModel && brandModel !== brand && brandModel !== model ? '#' + brandModel : ''} #${matTag} #supercar #hypercar #carsofinstagram #bespoke #luxurycars #fyp #viral`.replace(/\\s+/g, ' ').trim();
+
+      return { trTags, enTags };
+    }
+
+    function updateCarCaptionsLocal(vehicle, material, modeTitle) {
+      const v = vehicle || customCarVehicle || currentCarVehicle || "Audi RS7 Sportback";
+      const m = material || customCarMaterial || currentCarMaterial || "Ham Ametist Kristalleri";
+
+      const { trTags, enTags } = extractCarTags(v, m);
+
+      const trTemplates = [
+        `Böyle bir ${v} gördünüz mü? ${m} özel kaplama ve CHWILI plaka ile 1 of 1 bespoke canavar! 💎🏎️\n\n10 üzerinden puanınız kaç? Yorumlarda buluşalım! 👇`,
+        `1 of 1 Bespoke Canavar! 🔥 ${m} kaplama ${v} hakkında ne düşünüyorsunuz?\n\nBu arabaya sahip olsanız ilk nereye sürerdiniz? Yorumları görelim! 💬👇`,
+        `Dünyada tek! 👑 Özel ${m} gövde ve CHWILI imzasıyla ${v} karşınızda.\n\nFavori renginiz ve puanınız nedir? 1-10 arası oylayın! ⚡🏁`,
+        `Bu araba başka bir seviye! 🌪️ ${v} + ${m} kombinasyonu sizce nasıl olmuş?\n\nBunu garajınıza koyar mıydınız? Yorumlarda tartışalım! 👇🔥`
+      ];
+
+      const enTemplates = [
+        `Have you ever seen a ${v} like this? 1 of 1 bespoke build wrapped in pure ${m} with custom CHWILI plate! 💎🏎️\n\nRate this spec from 1 to 10 in the comments! 👇`,
+        `Ultimate dream spec! 🔥 Would you daily drive this ${v} in ${m}?\n\nWhere is the first place you're taking this? Let me know below! 💬👇`,
+        `1 of 1 Bespoke Masterpiece! 👑 The iconic ${v} finished in stunning ${m} with signature CHWILI plates.\n\nDrop your honest rating 1-10! ⚡🏁`,
+        `Is this the cleanest ${v} build ever? 🌪️ That ${m} finish hits different under the studio lights.\n\nWould you take the keys? Comment below! 👇🔥`
+      ];
+
+      const seed = Math.abs(v.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0));
+      const idx = seed % trTemplates.length;
+
+      const captionTrEl = document.getElementById('car-caption-tr');
+      const tagsTrEl = document.getElementById('car-tags-tr');
+      const captionEnEl = document.getElementById('car-caption-en');
+      const tagsEnEl = document.getElementById('car-tags-en');
+
+      if (captionTrEl) captionTrEl.value = trTemplates[idx];
+      if (tagsTrEl) tagsTrEl.innerText = trTags;
+      if (captionEnEl) captionEnEl.value = enTemplates[idx];
+      if (tagsEnEl) tagsEnEl.innerText = enTags;
+    }
+
+    function copyCaptionOnly(lang) {
+      const el = document.getElementById(lang === 'tr' ? 'car-caption-tr' : 'car-caption-en');
+      if (!el || !el.value) return;
+      navigator.clipboard.writeText(el.value);
+      showToast(lang === 'tr' ? "🇹🇷 Türkçe başlık metni kopyalandı!" : "🇬🇧 English caption copied!");
+    }
+
+    function copyTagsOnly(lang) {
+      const el = document.getElementById(lang === 'tr' ? 'car-tags-tr' : 'car-tags-en');
+      if (!el || !el.innerText) return;
+      navigator.clipboard.writeText(el.innerText);
+      showToast(lang === 'tr' ? "🇹🇷 Türkçe etiketler kopyalandı!" : "🇬🇧 English hashtags copied!");
+    }
+
+    function copyFullPack(lang) {
+      const captionEl = document.getElementById(lang === 'tr' ? 'car-caption-tr' : 'car-caption-en');
+      const tagsEl = document.getElementById(lang === 'tr' ? 'car-tags-tr' : 'car-tags-en');
+      if (!captionEl || !tagsEl) return;
+      const fullText = `${captionEl.value.trim()}\n\n${tagsEl.innerText.trim()}`;
+      navigator.clipboard.writeText(fullText);
+      showToast(lang === 'tr' ? "🇹🇷 Türkçe Paket (Başlık + Etiket) kopyalandı!" : "🇬🇧 English Pack (Caption + Tags) copied!");
+    }
+
+    async function generateAiCarCaptions() {
+      const vehicle = customCarVehicle || currentCarVehicle || "Audi RS7 Sportback";
+      const material = customCarMaterial || currentCarMaterial || "Ham Ametist Kristalleri";
+      const activeMode = CAR_MODES.find(m => m.id === currentCarModeId) || CAR_MODES[0];
+      const modeTitle = activeMode ? activeMode.title : "";
+
+      const btn = document.getElementById('btn-ai-captions');
+      const btnText = document.getElementById('btn-ai-captions-text');
+      if (btn) {
+        btn.disabled = true;
+        if (btnText) btnText.innerText = "ChatGPT Başlıkları Yazıyor...";
+      }
+      showToast("ChatGPT viral başlık ve etiketleri hazırlıyor...", "info");
+
+      try {
+        const res = await fetch('/api/generate-car-captions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            vehicle: vehicle,
+            material: material,
+            mode_title: modeTitle
+          })
+        });
+
+        if (!res.ok) {
+          let errDetail = `Hata (${res.status})`;
+          try { const d = await res.json(); if (d.detail) errDetail = d.detail; } catch (_) {}
+          throw new Error(errDetail);
+        }
+
+        const data = await res.json();
+        if (data.caption_tr) {
+          const cTr = document.getElementById('car-caption-tr');
+          if (cTr) cTr.value = data.caption_tr;
+        }
+        if (data.tags_tr) {
+          const tTr = document.getElementById('car-tags-tr');
+          if (tTr) tTr.innerText = data.tags_tr;
+        }
+        if (data.caption_en) {
+          const cEn = document.getElementById('car-caption-en');
+          if (cEn) cEn.value = data.caption_en;
+        }
+        if (data.tags_en) {
+          const tEn = document.getElementById('car-tags-en');
+          if (tEn) tEn.innerText = data.tags_en;
+        }
+
+        showToast("✅ ChatGPT viral başlık ve etiketleri başarıyla güncelledi!");
+      } catch (err) {
+        showToast("Başlık üretilemedi: " + err.message, "error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          if (btnText) btnText.innerText = "🤖 AI ile Yeni Başlıklar";
+        }
+      }
     }
 
     async function generateNewCarMode() {
