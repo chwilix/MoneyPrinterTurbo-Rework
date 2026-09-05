@@ -661,6 +661,15 @@ def index_page():
   <script>
     let currentCategory = 'Karanlık & Korkunç Olaylar';
     let currentScriptData = null;
+    let currentLoadedIdeas = [];
+
+    function selectIdeaByIndex(idx) {
+      if (!currentLoadedIdeas || !currentLoadedIdeas[idx]) return;
+      const item = currentLoadedIdeas[idx];
+      const title = item.title || '';
+      const concept = (item.summary || '') + (item.hook ? (' Kanca: ' + item.hook) : '');
+      selectAndGenerateScript(title, concept);
+    }
 
     function switchTab(tab) {
       const vIdeas = document.getElementById('view-ideas');
@@ -804,7 +813,8 @@ def index_page():
         document.getElementById('idea-count-badge').innerText = `${ideas.length} Fikir Analiz Edildi`;
         container.innerHTML = '';
 
-        ideas.forEach((item) => {
+        currentLoadedIdeas = ideas;
+        ideas.forEach((item, index) => {
           const score = item.viral_score || 82;
           const tier = item.tier || 'A Tier';
           const hookStr = item.hook_strength || 88;
@@ -881,7 +891,7 @@ def index_page():
 
             <!-- Action Button -->
             <div class="pt-2">
-              <button onclick="selectAndGenerateScript('${escapeHtml(item.title)}', '${escapeHtml(item.summary + ' Kanca: ' + item.hook)}')" 
+              <button onclick="selectIdeaByIndex(${index})" 
                       class="w-full py-2.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-rose-950/40 transition flex items-center justify-center gap-2 transform active:scale-95">
                 <span>Bu Fikri Seç & Senaryoyu Yaz</span>
                 <i class="fa-solid fa-arrow-right text-[11px]"></i>
@@ -971,14 +981,16 @@ def index_page():
           scEl.className = "p-3 bg-zinc-900/90 border border-zinc-800 rounded-xl text-xs space-y-1.5";
           scEl.innerHTML = `
             <div class="flex items-center justify-between">
-              <span class="font-bold text-amber-400">🎬 Sahne ${sc.scene_num}: <span class="font-normal text-zinc-400">${sc.text_snippet || ''}</span></span>
-              <button onclick="navigator.clipboard.writeText('${escapeHtml(sc.image_prompt)}'); showToast('Sahne ${sc.scene_num} promptu kopyalandı!')" 
+              <span class="font-bold text-amber-400">🎬 Sahne ${sc.scene_num}: <span class="font-normal text-zinc-400"></span></span>
+              <button onclick="copyScenePrompt(${sc.scene_num})" 
                       class="px-2 py-0.5 text-zinc-400 hover:text-white rounded bg-zinc-800 hover:bg-zinc-700 transition flex items-center gap-1 text-[11px]">
                 <i class="fa-regular fa-copy"></i> Kopyala
               </button>
             </div>
-            <p class="font-mono text-[11px] text-zinc-300 bg-zinc-950 p-2 rounded-lg border border-zinc-800/80 leading-relaxed">${sc.image_prompt}</p>
+            <p class="font-mono text-[11px] text-zinc-300 bg-zinc-950 p-2 rounded-lg border border-zinc-800/80 leading-relaxed whitespace-pre-wrap"></p>
           `;
+          scEl.querySelector('.text-zinc-400').innerText = sc.text_snippet || '';
+          scEl.querySelector('p').innerText = sc.image_prompt || '';
           scenesBox.appendChild(scEl);
         });
 
@@ -1023,6 +1035,15 @@ def index_page():
       const prompts = currentScriptData.scenes.map(s => s.image_prompt).join(String.fromCharCode(10));
       navigator.clipboard.writeText(prompts);
       showToast(`${currentScriptData.scenes.length} sahnenin tüm Fooocus promptları kopyalandı! MoneyPrinter'a yapıştırın.`);
+    }
+
+    function copyScenePrompt(num) {
+      if (!currentScriptData || !currentScriptData.scenes) return;
+      const sc = currentScriptData.scenes.find(s => s.scene_num === num);
+      if (sc && sc.image_prompt) {
+        navigator.clipboard.writeText(sc.image_prompt);
+        showToast(`Sahne ${num} promptu kopyalandı!`);
+      }
     }
 
     function copyText(id) {
