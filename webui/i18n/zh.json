@@ -84,6 +84,8 @@
     "Generating Video Keywords": "AI正在生成视频关键词...",
     "Video Keywords": "视频关键词（英文，可选）",
     "Video Keywords Help": "可留空，由 AI 根据视频文案生成。多个关键词请使用英文逗号分隔。",
+    "Fooocus Scene Prompts": "🎨 Fooocus (RTX 4050) 分镜画面提示词",
+    "Fooocus Scene Prompts Help": "每行填写一个分镜的画面提示词。可直接粘贴频道工作台生成的提示词，或在下方逐个管理分镜。",
     "Video Settings": "**视频设置**",
     "Video Concat Mode": "视频拼接模式",
     "Random": "随机拼接（推荐）",

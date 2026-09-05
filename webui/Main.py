@@ -4554,6 +4554,16 @@ def _render_loomloom_script_generation(params):
     _render_loomloom_candidates()
 
 
+def _get_current_video_source() -> str:
+    """Aktif seçili video kaynağını localized session key üzerinden anında ve senkron çeker."""
+    key = localized_widget_key("video_source_select")
+    if key in st.session_state:
+        val = str(st.session_state[key])
+        if val:
+            return val
+    return str(config.app.get("video_source", "pexels") or "pexels")
+
+
 def _render_script_settings(panel, params):
     """渲染文案设置并更新生成参数。"""
     with panel:
@@ -4742,9 +4752,12 @@ def _render_script_settings(panel, params):
                         else:
                             st.session_state["video_terms"] = ", ".join(terms)
 
-            current_vsource = str(
-                st.session_state.get("video_source_select", config.app.get("video_source", "pexels")) or ""
-            )
+            # Clean up any legacy scene input keys that might linger in session state
+            for legacy_k in list(st.session_state.keys()):
+                if legacy_k.startswith("fooocus_sc_input_"):
+                    del st.session_state[legacy_k]
+
+            current_vsource = _get_current_video_source()
             is_fooocus_source = current_vsource == "openai_image"
 
             field_label = tr("Fooocus Scene Prompts") if is_fooocus_source else tr("Video Keywords")
@@ -4753,53 +4766,44 @@ def _render_script_settings(panel, params):
             params.video_terms = st.text_area(
                 field_label,
                 help=field_help,
-                height=140 if is_fooocus_source else 100,
+                height=160 if is_fooocus_source else 100,
                 key="video_terms",
             )
 
-            # Sahneleri tek tek ekleme / silme editörü (Fooocus modu seçildiğinde)
+            # Sahneleri ekleme / silme ve yönetme araç çubuğu (Fooocus modu seçildiğinde)
             if is_fooocus_source:
-                with st.expander(tr("Edit Scenes One by One"), expanded=False):
-                    raw_text = str(st.session_state.get("video_terms", "") or "")
-                    lines = [line.strip() for line in raw_text.split("\n") if line.strip()]
+                raw_text = str(st.session_state.get("video_terms", "") or "").strip()
+                lines = [line.strip() for line in raw_text.split("\n") if line.strip()]
+                scene_count = len(lines)
 
-                    st.caption("Her sahnenin görsel promptunu aşağıdan bağımsız olarak düzenleyebilir, yeni sahne ekleyebilir veya silebilirsiniz:")
-
-                    modified = False
-                    new_lines = []
-                    for idx, line in enumerate(lines):
-                        c_input, c_del = st.columns([5, 1])
-                        with c_input:
-                            val = st.text_input(
-                                f"{tr('Scene')} {idx + 1}",
-                                value=line,
-                                key=f"fooocus_sc_input_{idx}",
-                            )
-                            new_lines.append(val)
-                            if val != line:
-                                modified = True
-                        with c_del:
-                            st.write("")
-                            if st.button("🗑️", key=f"del_fooocus_sc_{idx}", help=f"{idx + 1}. sahneyi sil"):
-                                new_lines.pop()
-                                modified = True
-                                break
-
-                    c_add, c_clear = st.columns(2)
-                    with c_add:
-                        if st.button(tr("Add Scene"), key="btn_add_fooocus_sc", use_container_width=True):
-                            new_lines.append(f"Cinematic historical scene {len(lines) + 1}, 8k photorealistic, volumetric lighting, 9:16 portrait")
-                            modified = True
-
-                    with c_clear:
-                        if lines and st.button(tr("Delete Scene"), key="btn_del_last_fooocus_sc", use_container_width=True):
-                            if new_lines:
-                                new_lines.pop()
-                            modified = True
-
-                    if modified:
-                        st.session_state["video_terms"] = "\n".join(new_lines)
+                col_info, col_add, col_del = st.columns([2, 1, 1])
+                with col_info:
+                    if scene_count > 0:
+                        st.caption(f"🎬 **{scene_count} Sahne Tanımlı** (Her satır = 1 Sahne / Görsel)")
+                    else:
+                        st.caption("ℹ️ *Henüz sahne eklenmedi. Stüdyo'dan kopyalanan promptları yapıştırabilir veya 'Sahne Ekle' butonuna basabilirsiniz.*")
+                with col_add:
+                    if st.button("➕ Sahne Ekle", key="btn_add_scene_line", use_container_width=True):
+                        new_line = f"Cinematic historical scene {scene_count + 1}, 8k photorealistic, volumetric dramatic lighting, 9:16 portrait"
+                        st.session_state["video_terms"] = (raw_text + "\n" + new_line) if raw_text else new_line
                         st.rerun()
+                with col_del:
+                    if scene_count > 0 and st.button("❌ Son Sahneyi Sil", key="btn_del_scene_line", use_container_width=True):
+                        remaining = lines[:-1]
+                        st.session_state["video_terms"] = "\n".join(remaining)
+                        st.rerun()
+
+                if scene_count > 0:
+                    with st.expander(f"👁️ Sahne Detayları & Tek Tek Silme ({scene_count} Sahne)", expanded=False):
+                        for s_idx, s_text in enumerate(lines):
+                            col_s_text, col_s_del = st.columns([5, 1])
+                            with col_s_text:
+                                st.markdown(f"**🎬 Sahne {s_idx + 1}:** {s_text}")
+                            with col_s_del:
+                                if st.button("🗑️", key=f"btn_del_single_scene_{s_idx}", help=f"{s_idx + 1}. sahneyi sil"):
+                                    new_remaining = [l for i, l in enumerate(lines) if i != s_idx]
+                                    st.session_state["video_terms"] = "\n".join(new_remaining)
+                                    st.rerun()
 
 
 def _render_video_settings(panel, params):
