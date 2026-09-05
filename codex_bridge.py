@@ -3,6 +3,7 @@ import http.server
 import json
 import os
 import random
+import socket
 import socketserver
 import sys
 import time
@@ -85,45 +86,49 @@ def generate_flux_image(prompt: str, size: str = "1024x1536", model: str = "flux
                     return base64.b64encode(fb_bytes).decode("utf-8")
         raise
 
-FOOOCUS_API_URL = "http://127.0.0.1:7865/v1/images/generations"
-FOOOCUS_HEALTH_URL = "http://127.0.0.1:7865/health"
-
+FOOOCUS_PORTS = [7865, 7860]
+_active_fooocus_port = 7865
 _last_fooocus_check = 0.0
 _fooocus_alive = False
 
 
 def is_fooocus_running() -> bool:
-    global _last_fooocus_check, _fooocus_alive
+    global _last_fooocus_check, _fooocus_alive, _active_fooocus_port
     now = time.time()
     if now - _last_fooocus_check < 2.0:
         return _fooocus_alive
 
     _last_fooocus_check = now
-    try:
-        with socket.create_connection(("127.0.0.1", 7865), timeout=0.3):
-            _fooocus_alive = True
-            return True
-    except Exception:
-        _fooocus_alive = False
-        return False
+    for p in FOOOCUS_PORTS:
+        try:
+            with socket.create_connection(("127.0.0.1", p), timeout=1.0):
+                _active_fooocus_port = p
+                _fooocus_alive = True
+                return True
+        except Exception:
+            continue
+
+    _fooocus_alive = False
+    return False
 
 
 def generate_bridge_image(prompt: str, size: str = "720x1280", model: str = "fooocus") -> str:
     # 1. Yerel Fooocus (NVIDIA RTX 4050 GPU + Juggernaut XL)
     if is_fooocus_running():
         try:
-            print(f"[Bridge - Görsel] Yerel Fooocus (RTX 4050) ile üretiliyor...")
+            print(f"[Bridge - Görsel] Yerel Fooocus (RTX 4050 / Port {_active_fooocus_port}) ile üretiliyor...")
             req_data = json.dumps({
                 "prompt": prompt,
                 "size": size,
                 "model": model or "fooocus"
             }).encode("utf-8")
+            api_url = f"http://127.0.0.1:{_active_fooocus_port}/v1/images/generations"
             req = urllib.request.Request(
-                FOOOCUS_API_URL,
+                api_url,
                 data=req_data,
                 headers={"Content-Type": "application/json"}
             )
-            with urllib.request.urlopen(req, timeout=180) as resp:
+            with urllib.request.urlopen(req, timeout=300) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 if "data" in data and len(data["data"]) > 0 and "b64_json" in data["data"][0]:
                     return data["data"][0]["b64_json"]
@@ -255,6 +260,10 @@ if __name__ == "__main__":
     print(f" Adres: http://127.0.0.1:{PORT}")
     print("=" * 65)
     print(" [OK] Metin & Senaryo : ChatGPT Plus (Codex CLI)")
+    if is_fooocus_running():
+        print(f" [OK] Görsel Motoru    : Fooocus (NVIDIA RTX 4050 / Port {_active_fooocus_port})")
+    else:
+        print(" [BILGI] Görsel Motoru : Pollinations Flux (Bulut Yedek)")
     print("=" * 65)
     print(" Kapatmak için bu pencereyi kapatabilir veya Ctrl + C yapabilirsiniz.\n")
     socketserver.TCPServer.allow_reuse_address = True
