@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import socket
 import sys
@@ -59,7 +60,7 @@ def call_codex_chat(prompt: str, system_prompt: str, temperature: float = 0.7) -
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=180) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             if data.get("success"):
                 return data["text"]
@@ -185,8 +186,8 @@ Aşağıdaki JSON formatında tam 5 adet fikir üret:
 @app.post("/api/generate-script")
 def generate_script(req: ScriptRequest):
     clip_pace = max(2, min(8, req.clip_pace_seconds or 4))
-    target_scenes = max(4, round(req.duration_seconds / clip_pace))
-    target_words = round(req.duration_seconds * 2.3)
+    target_scenes = max(4, math.ceil(req.duration_seconds / clip_pace))
+    target_words = round(req.duration_seconds * 1.85)
 
     system_prompt = f"""Sen YouTube Shorts ve TikTok için senaryo yazan ödüllü bir belgesel yazarı ve viral video uzmanısın.
 Uzmanlık konun: 'Tarihin Garip, Karanlık ve Bilinmeyen Olayları'.
@@ -195,22 +196,36 @@ Ses tonu: Gizemli, hızlı tempolu, sürükleyici, merakı bir an olsun düşür
 AŞAĞIDAKİ KURALLARA KESİNLİKLE UY:
 1. Senaryo MoneyPrinterTurbo seslendirme motorunda okunacaktır. Bu yüzden [Müzik], (Gülüş), [Ses Efekti], **Sahne 1** gibi parantez içi veya sahne başlığı yönlendirmeleri METNİN İÇİNE ASLA YAZMA! 'full_script' alanına sadece ve sadece seslendirmenin ağzından kesintisiz çıkacak saf Türkçe konuşma metnini yaz!
 2. 0-3. Saniye Kancası (Hook) izleyicinin kaydırmasını fiziksel olarak durduracak kadar şok edici ve merak uyandırıcı olmalı.
-3. HEDEF SÜRE VE KELİME SAYISI:
-   Bu video tam {req.duration_seconds} saniye sürecektir. Konuşma hızı saniyede yaklaşık 2.3 kelimedir. Bu nedenle 'full_script' metnini TAM OLARAK {target_words} kelime civarında (±10 kelime) tut! Cümleler kısa, vurucu ve dinamik olmalı.
-4. SAHNE BÖLÜMLEME & FOOOCUS GÖRSEL PROMPTLARI (ÇOK ÖNEMLİ):
-   Shorts izleyicisinin dikkati dağılmamalı. Her görsel ekranda tam {clip_pace} saniye kalacaktır!
+3. HEDEF SÜRE VE KELİME SAYISI (ÇOK ÖNEMLİ):
+   Bu video tam {req.duration_seconds} saniye sürecektir. Türkçe TTS seslendirme motorunun doğal okuma hızı saniyede ortalama 1.85 kelimedir (Türkçe eklemeli ve uzun kelimeler içerir).
+   Bu nedenle 'full_script' metnini KESİNLİKLE TAM OLARAK {target_words} kelime civarında (en fazla {target_words + 5}, en az {target_words - 5} kelime) tut! Kelime sayısını aşarsan video hedeflenen {req.duration_seconds} saniyeyi aşar! Cümleler kısa, vurucu ve dinamik olmalı.
+4. SAHNE BÖLÜMLEME & FOOOCUS GÖRSEL PROMPTLARI (YÜZ KALİTESİ VE TUTARLILIK İÇİN ÇOK ÖNEMLİ):
+   Shorts izleyicisinin dikkati dağılmamalı. Her görsel ekranda tam {clip_pace} saniye kalacaktır.
    Bu nedenle senaryoyu TAM OLARAK {target_scenes} ADET SAHNEYE BÖL! (Ne 1 eksik ne 1 fazla, KESİNLİKLE TAM {target_scenes} ADET SAHNE OLMALIDIR!)
+   
+   FOOOCUS / JUGGERNAUT XL İLE KUSURSUZ YÜZ VE GÖRSEL ÜRETİM KURALLARI:
+   a) İNSAN/KARAKTER İÇEREN SAHNELERDE:
+      - ASLA geniş açı (wide shot) veya sokakta onlarca kişinin olduğu kalabalık (crowd) sahnesi çizdirme! Uzaktaki küçük figürlerde difüzyon modeli yüzleri bozar ve eritir.
+      - İnsan olan sahnelerde ZORUNLU OLARAK kamerayı yaklaştır: "cinematic dramatic close-up portrait of [karakter]", "medium close-up shot", "sharp focus on detailed expressive eyes and face", "8k photography, photorealistic portrait, shallow depth of field, blurred background". Yüz ekranın büyük kısmını kaplamalı, mimikler net olmalıdır.
+   b) MEKAN / ATMOSFER / OLAY SAHNELERİNDE:
+      - Şehri, sokağı veya tarihi atmosferi anlatırken insan yüzü içermeyen çekimler kullan: "Atmospheric environment shot of empty medieval cobblestone street, looming dark cathedral in mist", "Dramatic silhouette of a solitary mysterious figure walking away in thick fog", "Macro cinematic shot of an ancient parchment or abandoned historical object on stone floor", "Eerie historical architecture under moody volumetric moonlight".
+   c) KAMERA AÇILARINI ÇEŞİTLENDİR:
+      - Sahne 1: Aşırı Yakın Çekim / Şok Olmuş İfade (Close-up Portrait)
+      - Sahne 2: Omuz Hizası Karakter Hareketi (Medium Close-up)
+      - Sahne 3: Mekan ve Atmosfer Çekimi (Environment / Architecture)
+      - Sahne 4: Nesne veya Tarihi Detay Makrosu (Macro Detail / Object)
+      - Sahne 5: Silüet veya Gölgeler (Silhouette / Foggy Mystery)
    Her sahne için:
    - 'scene_num': Sahne sırası (1'den {target_scenes}'e kadar)
-   - 'text_snippet': O sahneye karşılık gelen yaklaşık {clip_pace} saniyelik konuşma parçası
-   - 'image_prompt': Fooocus & Juggernaut XL motoru için İngilizce, 8k photorealistic, hyperdetailed, cinematic dramatic lighting, eerie historical atmosphere, 9:16 portrait composition promptu.
+   - 'text_snippet': O sahneye karşılık gelen seslendirme parçası
+   - 'image_prompt': Yukarıdaki kurallara uygun İngilizce, 8k photorealistic, hyperdetailed, cinematic dramatic lighting, eerie historical atmosphere, 9:16 portrait composition promptu.
 5. Finalde izleyiciye 'Sizce neden böyle oldu? Yorumlarda buluşalım' gibi organik yorum yazdıracak bir soru sor.
 
 Çıktıyı kesinlikle aşağıdaki JSON formatında ver:
 {{
   "title": "Viral YouTube Shorts Başlığı",
   "hook": "0-3 saniyede okunacak ilk kanca cümle",
-  "full_script": "Seslendirmenin okuyacağı eksiksiz, pürüzsüz Türkçe senaryo metni (Yaklaşık {target_words} kelime). Parantez içi efektler yazma!",
+  "full_script": "Seslendirmenin okuyacağı eksiksiz, pürüzsüz Türkçe senaryo metni (TAM OLARAK {target_words} kelime). Parantez içi efektler yazma!",
   "word_count": {target_words},
   "estimated_seconds": {req.duration_seconds},
   "clip_pace_seconds": {clip_pace},
@@ -218,7 +233,7 @@ AŞAĞIDAKİ KURALLARA KESİNLİKLE UY:
     {{
       "scene_num": 1,
       "text_snippet": "Bu sahnede geçen {clip_pace} saniyelik seslendirme parçası",
-      "image_prompt": "Cinematic photo of ..., 8k resolution, photorealistic, hyperdetailed, dramatic volumetric rim lighting, eerie historical atmosphere, 9:16 portrait composition"
+      "image_prompt": "Cinematic dramatic close-up portrait of ..., 8k resolution, photorealistic, sharp focus on detailed face, dramatic volumetric rim lighting, eerie historical atmosphere, 9:16 portrait composition"
     }}
   ],
   "youtube_meta": {{
@@ -233,9 +248,10 @@ Fikir / Olay Detayı: {req.concept}
 Hedef Süre: {req.duration_seconds} saniye
 Klip Temposu: Her görsel {clip_pace} saniye kalacak
 Hedef Sahne Sayısı: TAM OLARAK {target_scenes} ADET SAHNE
+Hedef Kelime Sayısı: TAM OLARAK {target_words} KELİME (Türkçe TTS hızı için katı kural)
 Ekstra İstekler: {req.custom_instructions or 'Shorts algoritması için maksimum tutma oranı (retention) sağla.'}
 
-Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} sahne içerecek şekilde JSON olarak oluştur."""
+Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} sahne ve TAM {target_words} kelimelik Türkçe senaryo içerecek şekilde JSON olarak oluştur."""
 
     raw_response = call_codex_chat(user_prompt, system_prompt, temperature=0.75)
 

@@ -1588,15 +1588,23 @@ def _download_videos_openai_image_on_demand(
         _persist_material_sources(task_id, material_sources)
         return video_paths
 
+    # Calculate render clip duration so generated images evenly cover the required audio duration
+    n_terms = len(search_terms)
+    if n_terms > 0 and required_duration > 0:
+        needed_clip_dur = math.ceil(required_duration / n_terms)
+        render_clip_duration = max(int(max_clip_duration), needed_clip_dur)
+    else:
+        render_clip_duration = max(int(max_clip_duration), 4)
+
     for search_term in search_terms:
         items = generate_images_openai(
             search_term=search_term,
-            minimum_duration=max_clip_duration,
+            minimum_duration=render_clip_duration,
             video_aspect=video_aspect,
             save_dir=material_directory,
         )
         for item in items:
-            video_file = _render_openai_image_video(item.url, max_clip_duration)
+            video_file = _render_openai_image_video(item.url, render_clip_duration)
             if not video_file:
                 continue
             logger.info(f"image material rendered: {video_file}")
@@ -1611,7 +1619,7 @@ def _download_videos_openai_image_on_demand(
                     f"provider=openai_image, "
                     f"error={type(source_error).__name__}, detail={source_error}"
                 )
-            total_duration += min(max_clip_duration, item.duration)
+            total_duration += min(render_clip_duration, item.duration)
             # 与 WaveSpeed 相同用 >= 判断：恰好凑够时再生成一张就多付一次费。
             # 内外两处判断必须保持同一语义。
             if total_duration >= required_duration:

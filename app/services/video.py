@@ -626,6 +626,19 @@ def combine_videos(
         f"(audio duration + {_VIDEO_DURATION_SAFETY_MARGIN:.2f}s safety margin)"
     )
 
+    # Sahnelerin gereksiz yere baştan oynatılmasını (loop) engelle:
+    # Eğer N adet sahne/görsel varsa ve N * max_clip_duration toplam ses süresinden
+    # az kalıyorsa, kurguyu başa sarmak yerine her sahneyi eşit süre esnet.
+    n_source_videos = len(video_paths)
+    if n_source_videos > 0 and (n_source_videos * max_clip_duration) < required_video_duration:
+        needed_per_clip = required_video_duration / n_source_videos
+        if needed_per_clip <= max_clip_duration * 1.5:
+            logger.info(
+                f"auto-adjusting clip duration from {max_clip_duration}s to {needed_per_clip:.2f}s "
+                f"to evenly cover audio duration ({audio_duration:.2f}s) without looping clips"
+            )
+            max_clip_duration = needed_per_clip
+
     # 兼容 API 直接调用时未传转场模式的情况，避免后续访问 .value 时崩溃。
     transition_value = getattr(video_transition_mode, "value", video_transition_mode)
     normalized_clip_speed = utils.normalize_clip_speed(clip_speed)
@@ -1328,31 +1341,49 @@ def generate_video(
                         c_end = min(seg_end, float(candidates[-1].get("end", seg_end)))
                         if c_end > c_start:
                             seg_dur = c_end - c_start
-                            total_chars = sum(max(1, len(w)) for w in words)
+                            def _get_w_weight(w: str) -> float:
+                                bw = float(max(1, len(w)))
+                                ws = w.strip()
+                                if ws.endswith((",", "،", ":", "—", "-")):
+                                    bw += 4.0
+                                elif ws.endswith((".", "!", "?", ";", "…")):
+                                    bw += 7.0
+                                return bw
+
+                            total_weights = sum(_get_w_weight(w) for w in words)
                             t_curr = c_start
                             matched_timings = []
                             for i, w in enumerate(words):
                                 if i == len(words) - 1:
                                     w_end = c_end
                                 else:
-                                    w_dur = (max(1, len(w)) / total_chars) * seg_dur
+                                    w_dur = (_get_w_weight(w) / total_weights) * seg_dur
                                     w_end = min(c_end, t_curr + w_dur)
                                 matched_timings.append((t_curr, max(t_curr + 0.05, w_end), w))
                                 t_curr = w_end
                 except Exception as exc:
                     logger.debug(f"failed to load whisper word timings: {exc}")
 
-        # 若无精确词时间轴或未对齐，则按字符长度按比例平滑分配时间
+        # 若无精确词时间轴或未对齐，则按字符长度及标点停顿权重平滑分配时间
         if not matched_timings:
             seg_duration = seg_end - seg_start
-            total_chars = sum(max(1, len(w)) for w in words)
+            def _get_fallback_weight(w: str) -> float:
+                bw = float(max(1, len(w)))
+                ws = w.strip()
+                if ws.endswith((",", "،", ":", "—", "-")):
+                    bw += 4.0
+                elif ws.endswith((".", "!", "?", ";", "…")):
+                    bw += 7.0
+                return bw
+
+            total_weights = sum(_get_fallback_weight(w) for w in words)
             t_curr = seg_start
             matched_timings = []
             for i, w in enumerate(words):
                 if i == len(words) - 1:
                     w_end = seg_end
                 else:
-                    w_dur = (max(1, len(w)) / total_chars) * seg_duration
+                    w_dur = (_get_fallback_weight(w) / total_weights) * seg_duration
                     w_end = min(seg_end, t_curr + w_dur)
                 matched_timings.append((t_curr, max(t_curr + 0.05, w_end), w))
                 t_curr = w_end

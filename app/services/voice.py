@@ -2189,6 +2189,49 @@ def create_subtitle(sub_maker: SubMaker, text: str, subtitle_file: str):
             sub_items = _build_subtitle_items_from_legacy_submaker(
                 sub_maker, script_lines
             )
+            # Legacy SubMaker (Gemini TTS, SiliconFlow, MiMo vb.) için duraklama paylı words.json üret
+            try:
+                words_file = f"{subtitle_file}.words.json"
+                word_timings = []
+                legacy_offsets = getattr(sub_maker, "offset", [])
+                legacy_subs = getattr(sub_maker, "subs", [])
+                for offset, sub in zip(legacy_offsets, legacy_subs):
+                    s_start = offset[0] / 10000000.0
+                    s_end = offset[1] / 10000000.0
+                    s_words = sub.strip().split()
+                    if not s_words:
+                        continue
+                    s_dur = max(0.05, s_end - s_start)
+
+                    def _word_pause_weight(w: str) -> float:
+                        bw = float(max(1, len(w)))
+                        ws = w.strip()
+                        if ws.endswith((",", "،", ":", "—", "-")):
+                            bw += 4.0
+                        elif ws.endswith((".", "!", "?", ";", "…")):
+                            bw += 7.0
+                        return bw
+
+                    total_w = sum(_word_pause_weight(w) for w in s_words)
+                    w_curr = s_start
+                    for i, w in enumerate(s_words):
+                        if i == len(s_words) - 1:
+                            w_end = s_end
+                        else:
+                            w_dur = (_word_pause_weight(w) / total_w) * s_dur
+                            w_end = min(s_end, w_curr + w_dur)
+                        word_timings.append({
+                            "word": w,
+                            "start": round(w_curr, 3),
+                            "end": round(max(w_curr + 0.05, w_end), 3),
+                        })
+                        w_curr = w_end
+                if word_timings:
+                    with open(words_file, "w", encoding="utf-8") as wf:
+                        json.dump(word_timings, wf, ensure_ascii=False, indent=2)
+                    logger.info(f"exported legacy word timings: {words_file}")
+            except Exception as w_err:
+                logger.debug(f"failed to export legacy word timings: {w_err}")
 
         if len(sub_items) != len(script_lines):
             logger.warning(

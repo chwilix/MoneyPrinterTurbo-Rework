@@ -112,13 +112,39 @@ def is_fooocus_running() -> bool:
     return False
 
 
-def generate_bridge_image(prompt: str, size: str = "720x1280", model: str = "fooocus") -> str:
+DEFAULT_NEGATIVE_PROMPT = (
+    "ugly, deformed eyes, bad anatomy, deformed face, distorted facial features, "
+    "poorly drawn face, mutated features, blurry background crowd, duplicate, "
+    "morbid, mutilated, extra limbs, extra fingers, mutated hands, poorly drawn hands, "
+    "poorly drawn eyes, cross-eyed, low quality, artifacts"
+)
+
+
+def generate_bridge_image(
+    prompt: str,
+    size: str = "720x1280",
+    model: str = "fooocus",
+    negative_prompt: str = "",
+) -> str:
     # 1. Yerel Fooocus (NVIDIA RTX 4050 GPU + Juggernaut XL)
     if is_fooocus_running():
         try:
             print(f"[Bridge - Görsel] Yerel Fooocus (RTX 4050 / Port {_active_fooocus_port}) ile üretiliyor...")
+            final_neg = (negative_prompt or "").strip()
+            if not final_neg:
+                final_neg = DEFAULT_NEGATIVE_PROMPT
+            else:
+                final_neg = f"{DEFAULT_NEGATIVE_PROMPT}, {final_neg}"
+
+            clean_prompt = prompt.strip()
+            face_keywords = ["face", "man", "woman", "person", "dancer", "portrait", "doctor", "physician", "peasant", "figure"]
+            if any(k in clean_prompt.lower() for k in face_keywords):
+                if "sharp focus" not in clean_prompt.lower() and "close-up" not in clean_prompt.lower():
+                    clean_prompt = f"{clean_prompt}, sharp detailed facial features, realistic skin texture, photorealistic portrait"
+
             req_data = json.dumps({
-                "prompt": prompt,
+                "prompt": clean_prompt,
+                "negative_prompt": final_neg,
                 "size": size,
                 "model": model or "fooocus"
             }).encode("utf-8")
@@ -189,10 +215,16 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
                 prompt = data.get("prompt", "")
                 size = data.get("size", "720x1280")
                 model = data.get("model", "fooocus")
+                negative_prompt = data.get("negative_prompt", "")
 
                 print(f"[Bridge - Görsel] İstek alındı: \"{prompt[:60]}...\" (Model: {model}, Boyut: {size})")
                 t0 = time.time()
-                b64_img = generate_bridge_image(prompt=prompt, size=size, model=model)
+                b64_img = generate_bridge_image(
+                    prompt=prompt,
+                    size=size,
+                    model=model,
+                    negative_prompt=negative_prompt,
+                )
                 elapsed = time.time() - t0
                 print(f"[Bridge - Görsel] Başarıyla üretildi! ({elapsed:.1f} sn, ~{len(b64_img)//1024} KB)")
 
