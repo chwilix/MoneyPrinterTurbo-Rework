@@ -1019,8 +1019,8 @@ def index_page():
 
     function copyAllPrompts() {
       if (!currentScriptData || !currentScriptData.scenes || currentScriptData.scenes.length === 0) return;
-      // Her satıra 1 sahne promptu (MoneyPrinter'a doğrudan yapıştırmaya uygun)
-      const prompts = currentScriptData.scenes.map(s => s.image_prompt).join('\n');
+      // Her satira 1 sahne promptu (MoneyPrinter'a dogrudan yapistirmaya uygun)
+      const prompts = currentScriptData.scenes.map(s => s.image_prompt).join(String.fromCharCode(10));
       navigator.clipboard.writeText(prompts);
       showToast(`${currentScriptData.scenes.length} sahnenin tüm Fooocus promptları kopyalandı! MoneyPrinter'a yapıştırın.`);
     }
@@ -1051,7 +1051,7 @@ def index_page():
 
     function escapeHtml(str) {
       if (!str) return '';
-      return str.replace(/'/g, "\\\\'");
+      return String(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
   </script>
 </body>
@@ -1068,4 +1068,13 @@ if __name__ == "__main__":
     print(" [OK] ChatGPT Codex : Port 8765'e bağlı")
     print(" [OK] Fooocus & RTX : Port 7865 entegrasyonu hazır")
     print("=" * 65)
-    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="warning")
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("0.0.0.0", PORT))
+    sock.listen(128)
+    sock.set_inheritable(True)
+
+    config = uvicorn.Config(app, log_level="warning")
+    server = uvicorn.Server(config)
+    server.run(sockets=[sock])
