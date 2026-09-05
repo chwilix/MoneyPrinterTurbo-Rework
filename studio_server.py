@@ -8,12 +8,21 @@ import urllib.request
 import webbrowser
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 import uvicorn
 
 app = FastAPI(title="Kanal Stüdyosu - Dark History & Viral Video Engine")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 PORT = 8505
 
@@ -122,7 +131,10 @@ def extract_json_object(text: str) -> dict:
 
 
 @app.get("/api/status")
-def get_system_status():
+def get_system_status(response: Response):
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     codex_ok = check_codex_bridge(timeout=1.0)
     fooocus_ok = check_port("127.0.0.1", 7865, timeout=0.15)
     mpt_ok = check_port("127.0.0.1", 8501, timeout=0.5)
@@ -1995,14 +2007,15 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
 
     async function checkStatus() {
       try {
-        const res = await fetch('/api/status');
-        if (!res.ok) throw new Error("Status failed");
+        const res = await fetch('/api/status?_t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error("Status failed: " + res.status);
         const data = await res.json();
         
         updatePill('status-codex', !!data.codex_bridge, 'ChatGPT (8765)');
         updatePill('status-fooocus', !!data.fooocus, 'Fooocus RTX (7865)');
         updatePill('status-mpt', !!data.moneyprinter, 'MPT (8501)');
       } catch(e) {
+        console.warn("Status check failed:", e);
         updatePill('status-codex', false, 'ChatGPT (8765)');
         updatePill('status-fooocus', false, 'Fooocus RTX (7865)');
         updatePill('status-mpt', false, 'MPT (8501)');
@@ -2013,11 +2026,21 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       const el = document.getElementById(id);
       if (!el) return;
       if (isOk) {
-        el.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-emerald-950/40 border border-emerald-700/50 text-emerald-400 font-semibold";
-        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span><span>${label}</span>`;
+        el.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full font-semibold transition-all";
+        el.style.backgroundColor = "rgba(6, 78, 59, 0.45)";
+        el.style.borderColor = "#059669";
+        el.style.borderWidth = "1px";
+        el.style.borderStyle = "solid";
+        el.style.color = "#34d399";
+        el.innerHTML = `<span style="width:8px; height:8px; border-radius:9999px; background-color:#34d399; box-shadow:0 0 10px #34d399; display:inline-block;"></span><span>${label}</span>`;
       } else {
-        el.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500";
-        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-zinc-600"></span><span>${label}</span>`;
+        el.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full transition-all";
+        el.style.backgroundColor = "#18181b";
+        el.style.borderColor = "#27272a";
+        el.style.borderWidth = "1px";
+        el.style.borderStyle = "solid";
+        el.style.color = "#71717a";
+        el.innerHTML = `<span style="width:8px; height:8px; border-radius:9999px; background-color:#52525b; display:inline-block;"></span><span>${label}</span>`;
       }
     }
 
@@ -2389,12 +2412,4 @@ if __name__ == "__main__":
     print(" [OK] Fooocus & RTX : Port 7865 entegrasyonu hazır")
     print("=" * 65)
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind(("0.0.0.0", PORT))
-    sock.listen(128)
-    sock.set_inheritable(True)
-
-    config = uvicorn.Config(app, log_level="warning")
-    server = uvicorn.Server(config)
-    server.run(sockets=[sock])
+    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="info")
