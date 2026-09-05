@@ -39,15 +39,6 @@ if not defined PY_CMD (
 )
 
 start "" http://127.0.0.1:8090
-
-curl.exe -s --connect-timeout 1 http://127.0.0.1:8090/ >nul 2>nul
-if %errorlevel% equ 0 (
-    echo [OK] Backlot Studio su an zaten aktif ve calisiyor (Docker veya arka plan)!
-    echo Tarayiciniz acildi. Bu pencereyi kapatabilirsiniz.
-    timeout /t 3 >nul
-    goto :eof
-)
-
 %PY_CMD% app/backlot/server.py
 
 if errorlevel 1 (

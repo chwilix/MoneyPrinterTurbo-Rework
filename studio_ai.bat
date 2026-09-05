@@ -33,14 +33,6 @@ echo.
 echo [BILGI] Kanal Studyosu web arayuzu aciliyor...
 start http://127.0.0.1:8505
 
-curl.exe -s --connect-timeout 1 http://127.0.0.1:8505/api/status >nul 2>nul
-if %errorlevel% equ 0 (
-    echo [OK] Kanal Studyosu su an zaten aktif ve calisiyor (Docker veya arka plan)!
-    echo Tarayiciniz acildi. Bu pencereyi kapatabilirsiniz.
-    timeout /t 3 >nul
-    goto :eof
-)
-
 if exist ".venv\Scripts\python.exe" (
     ".venv\Scripts\python.exe" studio_server.py
     goto :check_exit

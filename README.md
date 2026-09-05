@@ -206,8 +206,6 @@ Videolarınızın senaryolarını **ChatGPT Plus** ile, görsellerini **kendi ek
 | :--- | :--- |
 | **`codex_bridge.bat`** | ChatGPT Plus (Codex) metin köprüsünü Windows üzerinde Port 8765'te çalıştırır. |
 | **`fooocus_ai.bat`** | Yerel Fooocus AI motorunu NVIDIA RTX ekran kartıyla Port 7865'te başlatır. |
-| **`docker_start.bat`** | Tüm MoneyPrinterTurbo, Stüdyo ve Backlot servislerini Docker konteynerlerinde tek tıkla ayağa kaldırır. |
-| **`docker_stop.bat`** | Çalışan tüm Docker konteynerlerini tek tıkla güvenle kapatır. |
 | **`studio_ai.bat`** | Kanal Stüdyosu (Tarih, Korku, CarTok & Başlık Fabrikası) portalını Port 8505'te başlatır. |
 | **`studio_server.py`** | Modern FastAPI web portalı; Senaryo, CarTok 8K Prompt, AI Mod Düzenleyici ve TR/EN Viral Başlık/Etiket motoru. |
 | **`codex_bridge.py`** | Web arayüzü ile yapay zekalar arasındaki akıllı API dağıtıcı köprü. |
