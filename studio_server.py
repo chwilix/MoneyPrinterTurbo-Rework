@@ -1802,12 +1802,11 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
           try { const errData = await res.json(); if (errData.detail) errDetail = errData.detail; } catch(_) {}
           throw new Error(errDetail);
         }
-        const data = await res.json();
-        const newId = CAR_MODES.length + 1;
-        const titleMatch = data.mode_prompt.match(/Mod \\d+:? [^\n]+/i) || [`Mod ${newId}: ${idea.slice(0, 25)}...`];
+        const firstLine = (data.mode_prompt || "").split(String.fromCharCode(10))[0] || "";
+        const titleText = (firstLine.includes("Mod") ? firstLine : `Mod ${newId}: ${idea.slice(0, 25)}...`).replace(/[*#]/g, '').trim();
         const newMode = {
           id: newId,
-          title: titleMatch[0].replace(/[*#]/g, '').trim(),
+          title: titleText,
           icon: "✨",
           desc: idea.slice(0, 65) + "...",
           template: data.mode_prompt
