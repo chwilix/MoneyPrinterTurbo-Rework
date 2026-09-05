@@ -48,6 +48,11 @@ class CarModeRequest(BaseModel):
     material: Optional[str] = "Kesilmiş Ametist Kristalleri"
 
 
+class CarItemsRequest(BaseModel):
+    item_type: str  # "vehicles" or "materials"
+    theme: Optional[str] = "viral"
+
+
 def check_port(host: str, port: int, timeout: float = 1.0) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -441,6 +446,43 @@ Metinde [ARAÇ] ve [MATERYAL] etiketlerini mutlaka koru ki sistem dinamik olarak
     user_prompt = f"YENİ SAHNE / MEKAN FİKRİ: {idea}\\nLütfen yukarıdaki 7 sahnelik mimariye ve 'CHWILI' plaka kuralına sadık kalarak eksiksiz bir yeni sahne modu oluştur."
     raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
     return {"success": True, "mode_prompt": raw_result.strip()}
+
+
+@app.post("/api/generate-car-items")
+def generate_car_items(req: CarItemsRequest):
+    theme = (req.theme or "").strip()
+    item_type = (req.item_type or "vehicles").strip().lower()
+
+    if item_type == "vehicles":
+        system_prompt = """Sen CarTok, YouTube Shorts ve Instagram Reels için ultra lüks ve egzotik otomobil uzmanısın.
+Görevin: Kullanıcının belirttiği tema doğrultusunda tam 10 adet göz alıcı, popüler ve prestijli otomobil modeli ve her araç için uygun tek bir emoji belirlemektir.
+Aşağıdaki JSON formatında yanıt ver:
+{
+  "vehicles": [
+    {"name": "Model Adı (Örn: Porsche 911 GT3 RS)", "icon": "🏁"},
+    {"name": "Model Adı (Örn: Koenigsegg Jesko Attack)", "icon": "⚡"}
+  ]
+}
+Yalnızca geçerli JSON nesnesi döndür."""
+        user_prompt = f"ARAÇ TEMASI / KONSEPTİ: {theme or 'En çok izlenen viral CarTok süper spor ve hiper lüks otomobiller'}"
+    else:
+        system_prompt = """Sen lüks araç kaplama (exotic car wrap & luxury bespoke finish) konusunda dünyanın en yaratıcı 3D ve video sanatçısısın.
+Görevin: Kullanıcının temasına uygun olarak 3 veya 4 ana kategori grubu altında toplam 12-16 adet çarpıcı, dokulu, 8K sinematik kaplama materyali önermektir.
+Aşağıdaki JSON formatında yanıt ver:
+{
+  "materials": [
+    {
+      "group": "💎 Kategori Başlığı (Emoji ile)",
+      "items": ["Materyal 1", "Materyal 2", "Materyal 3", "Materyal 4"]
+    }
+  ]
+}
+Yalnızca geçerli JSON nesnesi döndür."""
+        user_prompt = f"KAPLAMA TEMASI / KONSEPTİ: {theme or 'En çok izlenen egzotik kristal, altın, nappa deri, karbon ve fütüristik kaplamalar'}"
+
+    raw_result = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
+    parsed = extract_json_object(raw_result)
+    return parsed
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -872,52 +914,126 @@ def index_page():
           <!-- 1. Vehicle Picker Card -->
           <div class="glass-panel rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
-              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                <i class="fa-solid fa-car-side text-rose-500"></i>
-                1. Lüks Araç Seçimi
-              </h3>
-              <span id="selected-car-badge" class="text-[11px] font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg">
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-car-side text-rose-500"></i>
+                  1. Lüks Araç Seçimi
+                </h3>
+                <button onclick="toggleAiVehiclesPanel()" title="ChatGPT ile araçları yenile veya yeni araçlar üret"
+                        class="text-[10px] px-2 py-0.5 rounded-md bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-purple-300 font-bold flex items-center gap-1 transition">
+                  <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i> AI ile Değiştir
+                </button>
+                <button onclick="resetCarVehicles()" title="Varsayılan araç listesine sıfırla"
+                        class="text-[10px] px-1.5 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+              <span id="selected-car-badge" class="text-[11px] font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg truncate max-w-[150px]">
                 Audi RS7 Sportback
               </span>
+            </div>
+
+            <!-- AI Vehicles Generator Drawer (Collapsible) -->
+            <div id="ai-vehicles-panel" class="hidden p-3 rounded-xl bg-purple-950/30 border border-purple-800/50 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold text-purple-200">
+                <span>🤖 ChatGPT ile Yeni Araçlar Öner:</span>
+                <button onclick="toggleAiVehiclesPanel()" class="text-zinc-400 hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <button onclick="quickGenerateVehicles('JDM & Drift Canavarları')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">🏁 JDM & Drift</button>
+                <button onclick="quickGenerateVehicles('Hiper Otomobiller (Koenigsegg, Bugatti, Pagani)')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">⚡ Hiper Otomobiller</button>
+                <button onclick="quickGenerateVehicles('Klasik Vintage & Muscle Cars')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">👑 Klasik & Muscle</button>
+                <button onclick="quickGenerateVehicles('Ultra Lüks SUV & 4x4')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">🚙 Lüks SUV</button>
+                <button onclick="quickGenerateVehicles('İtalyan Egzotikleri (Ferrari, Lamborghini)')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">🐎 İtalyan Egzotik</button>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="ai-vehicles-theme" type="text" onkeydown="if(event.key==='Enter') generateAiVehicles()" placeholder="Veya özel bir araç teması yazın..." 
+                       class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500">
+                <button id="btn-ai-generate-vehicles" onclick="generateAiVehicles()" 
+                        class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1.5">
+                  <i class="fa-solid fa-bolt text-amber-300"></i><span>Üret</span>
+                </button>
+              </div>
             </div>
 
             <div id="car-vehicles-container" class="grid grid-cols-2 gap-2 text-xs">
               <!-- Rendered dynamically -->
             </div>
 
-            <!-- Custom Vehicle Input -->
-            <div class="pt-1">
-              <div class="relative">
+            <!-- Custom Vehicle Input with Add Button -->
+            <div class="pt-1 flex gap-2">
+              <div class="relative flex-1">
                 <i class="fa-solid fa-pen-nib absolute left-3 top-2.5 text-zinc-500 text-xs"></i>
-                <input id="custom-car-vehicle" type="text" oninput="setCustomVehicle(this.value)" placeholder="Veya özel model yazın (Örn: Aston Martin DBS)..."
+                <input id="custom-car-vehicle" type="text" onkeydown="if(event.key==='Enter') addNewVehicleFromInput()" oninput="setCustomVehicle(this.value)" placeholder="Veya özel model yazın (Örn: Aston Martin DBS)..."
                        class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500 transition">
               </div>
+              <button onclick="addNewVehicleFromInput()" title="Bu aracı listeye kalıcı ekle"
+                      class="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-xl text-xs font-bold text-zinc-300 hover:text-white transition shrink-0 flex items-center gap-1">
+                <i class="fa-solid fa-plus text-rose-400"></i><span>Ekle</span>
+              </button>
             </div>
           </div>
 
           <!-- 2. Material Picker Card -->
           <div class="glass-panel rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
-              <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                <i class="fa-solid fa-gem text-purple-400"></i>
-                2. Kaplama & Materyal Seçimi
-              </h3>
-              <span id="selected-material-badge" class="text-[11px] font-bold text-purple-300 bg-purple-950/40 border border-purple-800/50 px-2.5 py-0.5 rounded-lg">
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-gem text-purple-400"></i>
+                  2. Kaplama & Materyal Seçimi
+                </h3>
+                <button onclick="toggleAiMaterialsPanel()" title="ChatGPT ile yeni kaplama materyalleri üret"
+                        class="text-[10px] px-2 py-0.5 rounded-md bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-purple-300 font-bold flex items-center gap-1 transition">
+                  <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i> AI ile Değiştir
+                </button>
+                <button onclick="resetCarMaterials()" title="Varsayılan materyallere sıfırla"
+                        class="text-[10px] px-1.5 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+              <span id="selected-material-badge" class="text-[11px] font-bold text-purple-300 bg-purple-950/40 border border-purple-800/50 px-2.5 py-0.5 rounded-lg truncate max-w-[150px]">
                 Ham Ametist Kristalleri
               </span>
+            </div>
+
+            <!-- AI Materials Generator Drawer (Collapsible) -->
+            <div id="ai-materials-panel" class="hidden p-3 rounded-xl bg-purple-950/30 border border-purple-800/50 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold text-purple-200">
+                <span>🤖 ChatGPT ile Yeni Kaplama Grupları Üret:</span>
+                <button onclick="toggleAiMaterialsPanel()" class="text-zinc-400 hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <button onclick="quickGenerateMaterials('Cyberpunk & Fütüristik Neon Işıltılı')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">⚡ Cyberpunk & Neon</button>
+                <button onclick="quickGenerateMaterials('Mistik Kristaller & Doğaüstü Mineraller')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">🔮 Mistik Kristal</button>
+                <button onclick="quickGenerateMaterials('24K Altın, Elmas & Kraliyet Mücevherleri')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">👑 Kraliyet & Altın</button>
+                <button onclick="quickGenerateMaterials('Karanlık Gotik, Obsidyen & Akkor Magma')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">💀 Gotik & Magma</button>
+                <button onclick="quickGenerateMaterials('Egzotik Deri, Alcantara & Dövme Karbon')" class="text-[10px] px-2 py-0.5 bg-zinc-900 hover:bg-purple-900/60 border border-purple-700/40 rounded-lg text-purple-300">🧵 Egzotik Deri</button>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="ai-materials-theme" type="text" onkeydown="if(event.key==='Enter') generateAiMaterials()" placeholder="Veya özel bir kaplama teması yazın..." 
+                       class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500">
+                <button id="btn-ai-generate-materials" onclick="generateAiMaterials()" 
+                        class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1.5">
+                  <i class="fa-solid fa-bolt text-amber-300"></i><span>Üret</span>
+                </button>
+              </div>
             </div>
 
             <div id="car-materials-container" class="space-y-3 text-xs">
               <!-- Rendered dynamically grouped by category -->
             </div>
 
-            <!-- Custom Material Input -->
-            <div class="pt-1">
-              <div class="relative">
+            <!-- Custom Material Input with Add Button -->
+            <div class="pt-1 flex gap-2">
+              <div class="relative flex-1">
                 <i class="fa-solid fa-palette absolute left-3 top-2.5 text-zinc-500 text-xs"></i>
-                <input id="custom-car-material" type="text" oninput="setCustomMaterial(this.value)" placeholder="Veya özel materyal yazın (Örn: Kırmızı Yakut Kristalleri)..."
+                <input id="custom-car-material" type="text" onkeydown="if(event.key==='Enter') addNewMaterialFromInput()" oninput="setCustomMaterial(this.value)" placeholder="Veya özel materyal yazın (Örn: Kırmızı Yakut Kristalleri)..."
                        class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition">
               </div>
+              <button onclick="addNewMaterialFromInput()" title="Bu materyali listeye kalıcı ekle"
+                      class="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-xl text-xs font-bold text-zinc-300 hover:text-white transition shrink-0 flex items-center gap-1">
+                <i class="fa-solid fa-plus text-purple-400"></i><span>Ekle</span>
+              </button>
             </div>
           </div>
 
@@ -1045,7 +1161,7 @@ def index_page():
     let customCarMaterial = "";
     let currentCarModeId = 1;
 
-    const CAR_VEHICLES = [
+    const DEFAULT_CAR_VEHICLES = [
       { name: "Audi RS7 Sportback", icon: "🏎️" },
       { name: "Porsche 911 Turbo S", icon: "🏁" },
       { name: "BMW M8 Gran Coupe", icon: "⚡" },
@@ -1058,7 +1174,7 @@ def index_page():
       { name: "McLaren 720S", icon: "🚀" }
     ];
 
-    const CAR_MATERIALS = [
+    const DEFAULT_CAR_MATERIALS = [
       {
         group: "💎 Mücevher & Mineral",
         items: [
@@ -1094,6 +1210,47 @@ def index_page():
         ]
       }
     ];
+
+    function loadSavedCarVehicles() {
+      try {
+        const saved = localStorage.getItem('mpt_car_vehicles');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn("Storage vehicles error:", e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_CAR_VEHICLES));
+    }
+
+    function loadSavedCarMaterials() {
+      try {
+        const saved = localStorage.getItem('mpt_car_materials');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn("Storage materials error:", e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_CAR_MATERIALS));
+    }
+
+    let CAR_VEHICLES = loadSavedCarVehicles();
+    let CAR_MATERIALS = loadSavedCarMaterials();
+
+    function saveCarVehiclesToStorage() {
+      try {
+        localStorage.setItem('mpt_car_vehicles', JSON.stringify(CAR_VEHICLES));
+      } catch (e) {}
+    }
+
+    function saveCarMaterialsToStorage() {
+      try {
+        localStorage.setItem('mpt_car_materials', JSON.stringify(CAR_MATERIALS));
+      } catch (e) {}
+    }
 
     const CAR_MODES = [
       {
@@ -1663,20 +1820,265 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       updateCarPromptPreview();
     }
 
+    function toggleAiVehiclesPanel() {
+      const p = document.getElementById('ai-vehicles-panel');
+      if (p) p.classList.toggle('hidden');
+    }
+
+    function toggleAiMaterialsPanel() {
+      const p = document.getElementById('ai-materials-panel');
+      if (p) p.classList.toggle('hidden');
+    }
+
+    function quickGenerateVehicles(theme) {
+      const inp = document.getElementById('ai-vehicles-theme');
+      if (inp) inp.value = theme;
+      generateAiVehicles();
+    }
+
+    function quickGenerateMaterials(theme) {
+      const inp = document.getElementById('ai-materials-theme');
+      if (inp) inp.value = theme;
+      generateAiMaterials();
+    }
+
+    async function generateAiVehicles() {
+      const inp = document.getElementById('ai-vehicles-theme');
+      const theme = (inp ? inp.value : "").trim() || "Süper Spor & Hiper Otomobiller";
+      const btn = document.getElementById('btn-ai-generate-vehicles');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>Üretiyor...</span>`;
+      }
+      showToast("ChatGPT yeni araç modellerini oluşturuyor...", "info");
+
+      try {
+        const res = await fetch('/api/generate-car-items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item_type: 'vehicles', theme: theme })
+        });
+        if (!res.ok) throw new Error("Sunucu hatası: " + res.status);
+        const data = await res.json();
+        if (data && data.vehicles && Array.isArray(data.vehicles) && data.vehicles.length > 0) {
+          CAR_VEHICLES = data.vehicles;
+          saveCarVehiclesToStorage();
+          currentCarVehicle = CAR_VEHICLES[0].name;
+          customCarVehicle = "";
+          renderCarVehicles();
+          updateCarPromptPreview();
+          showToast(`✅ "${theme}" temalı ${CAR_VEHICLES.length} yeni araç yüklendi!`);
+          const p = document.getElementById('ai-vehicles-panel');
+          if (p) p.classList.add('hidden');
+        } else {
+          showToast("Araç listesi üretilemedi: " + (data.detail || "Geçersiz format"), "error");
+        }
+      } catch (e) {
+        console.error("AI vehicles error:", e);
+        showToast("Hata: " + e.message, "error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-bolt text-amber-300"></i><span>Üret</span>`;
+        }
+      }
+    }
+
+    async function generateAiMaterials() {
+      const inp = document.getElementById('ai-materials-theme');
+      const theme = (inp ? inp.value : "").trim() || "Mistik Kristaller & Egzotik Materyaller";
+      const btn = document.getElementById('btn-ai-generate-materials');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i><span>Üretiyor...</span>`;
+      }
+      showToast("ChatGPT yeni kaplama materyallerini oluşturuyor...", "info");
+
+      try {
+        const res = await fetch('/api/generate-car-items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item_type: 'materials', theme: theme })
+        });
+        if (!res.ok) throw new Error("Sunucu hatası: " + res.status);
+        const data = await res.json();
+        if (data && data.materials && Array.isArray(data.materials) && data.materials.length > 0) {
+          CAR_MATERIALS = data.materials;
+          saveCarMaterialsToStorage();
+          if (CAR_MATERIALS[0].items && CAR_MATERIALS[0].items.length > 0) {
+            currentCarMaterial = CAR_MATERIALS[0].items[0];
+          }
+          customCarMaterial = "";
+          renderCarMaterials();
+          updateCarPromptPreview();
+          showToast(`✅ "${theme}" temalı yeni kaplama grupları yüklendi!`);
+          const p = document.getElementById('ai-materials-panel');
+          if (p) p.classList.add('hidden');
+        } else {
+          showToast("Materyal listesi üretilemedi: " + (data.detail || "Geçersiz format"), "error");
+        }
+      } catch (e) {
+        console.error("AI materials error:", e);
+        showToast("Hata: " + e.message, "error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-bolt text-amber-300"></i><span>Üret</span>`;
+        }
+      }
+    }
+
+    function addNewVehicleFromInput() {
+      const inp = document.getElementById('custom-car-vehicle');
+      const val = (inp ? inp.value : "").trim();
+      if (!val) {
+        showToast("Lütfen eklenecek araç modelini yazın!", "error");
+        return;
+      }
+      if (CAR_VEHICLES.some(v => v.name.toLowerCase() === val.toLowerCase())) {
+        showToast("Bu araç zaten listede mevcut!", "error");
+        return;
+      }
+      const icons = ["🏎️", "⚡", "🏁", "🔥", "👑", "🚀", "💎", "🐎", "🐂"];
+      const icon = icons[Math.floor(Math.random() * icons.length)];
+      CAR_VEHICLES.unshift({ name: val, icon: icon });
+      saveCarVehiclesToStorage();
+      currentCarVehicle = val;
+      customCarVehicle = "";
+      if (inp) inp.value = "";
+      renderCarVehicles();
+      updateCarPromptPreview();
+      showToast(`"${val}" listeye eklendi ve seçildi!`);
+    }
+
+    function deleteCarVehicle(name, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (CAR_VEHICLES.length <= 1) {
+        showToast("En az 1 araç listede bulunmalıdır!", "error");
+        return;
+      }
+      CAR_VEHICLES = CAR_VEHICLES.filter(v => v.name !== name);
+      saveCarVehiclesToStorage();
+      if (currentCarVehicle === name || customCarVehicle === name) {
+        currentCarVehicle = CAR_VEHICLES[0].name;
+        customCarVehicle = "";
+      }
+      renderCarVehicles();
+      updateCarPromptPreview();
+      showToast(`"${name}" araç listesinden silindi.`);
+    }
+
+    function resetCarVehicles() {
+      if (confirm("Araç listesini varsayılan fabrika ayarlarına sıfırlamak istiyor musunuz?")) {
+        CAR_VEHICLES = JSON.parse(JSON.stringify(DEFAULT_CAR_VEHICLES));
+        saveCarVehiclesToStorage();
+        if (!CAR_VEHICLES.some(v => v.name === currentCarVehicle)) {
+          currentCarVehicle = CAR_VEHICLES[0].name;
+        }
+        customCarVehicle = "";
+        renderCarVehicles();
+        updateCarPromptPreview();
+        showToast("Araç listesi varsayılana sıfırlandı.");
+      }
+    }
+
+    function addNewMaterialFromInput() {
+      const inp = document.getElementById('custom-car-material');
+      const val = (inp ? inp.value : "").trim();
+      if (!val) {
+        showToast("Lütfen eklenecek materyali yazın!", "error");
+        return;
+      }
+      let exists = false;
+      CAR_MATERIALS.forEach(g => {
+        if (g.items && g.items.some(m => m.toLowerCase() === val.toLowerCase())) exists = true;
+      });
+      if (exists) {
+        showToast("Bu materyal zaten listede mevcut!", "error");
+        return;
+      }
+      let customGroup = CAR_MATERIALS.find(g => g.group && g.group.includes("Özel"));
+      if (!customGroup) {
+        customGroup = { group: "✨ Özel Eklenenler", items: [] };
+        CAR_MATERIALS.unshift(customGroup);
+      }
+      customGroup.items.unshift(val);
+      saveCarMaterialsToStorage();
+      currentCarMaterial = val;
+      customCarMaterial = "";
+      if (inp) inp.value = "";
+      renderCarMaterials();
+      updateCarPromptPreview();
+      showToast(`"${val}" materyali eklendi ve seçildi!`);
+    }
+
+    function deleteCarMaterial(groupTitle, matName, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      let totalMats = 0;
+      CAR_MATERIALS.forEach(g => totalMats += (g.items ? g.items.length : 0));
+      if (totalMats <= 1) {
+        showToast("En az 1 materyal listede bulunmalıdır!", "error");
+        return;
+      }
+      CAR_MATERIALS.forEach(g => {
+        if (g.group === groupTitle && g.items) {
+          g.items = g.items.filter(m => m !== matName);
+        }
+      });
+      CAR_MATERIALS = CAR_MATERIALS.filter(g => g.items && g.items.length > 0);
+      saveCarMaterialsToStorage();
+      if (currentCarMaterial === matName || customCarMaterial === matName) {
+        if (CAR_MATERIALS.length > 0 && CAR_MATERIALS[0].items && CAR_MATERIALS[0].items.length > 0) {
+          currentCarMaterial = CAR_MATERIALS[0].items[0];
+        }
+        customCarMaterial = "";
+      }
+      renderCarMaterials();
+      updateCarPromptPreview();
+      showToast(`"${matName}" materyali silindi.`);
+    }
+
+    function resetCarMaterials() {
+      if (confirm("Materyal listesini varsayılan fabrika ayarlarına sıfırlamak istiyor musunuz?")) {
+        CAR_MATERIALS = JSON.parse(JSON.stringify(DEFAULT_CAR_MATERIALS));
+        saveCarMaterialsToStorage();
+        currentCarMaterial = CAR_MATERIALS[0].items[0];
+        customCarMaterial = "";
+        renderCarMaterials();
+        updateCarPromptPreview();
+        showToast("Materyal listesi varsayılana sıfırlandı.");
+      }
+    }
+
     function renderCarVehicles() {
       const box = document.getElementById('car-vehicles-container');
       if (!box) return;
       box.innerHTML = '';
       CAR_VEHICLES.forEach(v => {
         const isActive = (v.name === (customCarVehicle || currentCarVehicle));
-        const btn = document.createElement('button');
+        const btn = document.createElement('div');
         btn.onclick = () => selectCarVehicle(v.name);
-        btn.className = `p-2 rounded-xl border text-left transition flex items-center gap-2 font-bold ${
+        btn.className = `group relative p-2 rounded-xl border text-left transition flex items-center justify-between font-bold cursor-pointer ${
           isActive 
             ? 'border-amber-500 bg-amber-950/40 text-amber-200 shadow-md' 
-            : 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700'
+            : 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white'
         }`;
-        btn.innerHTML = `<span class="text-base">${v.icon}</span><span class="truncate">${v.name}</span>`;
+        
+        const leftDiv = document.createElement('div');
+        leftDiv.className = "flex items-center gap-2 min-w-0 flex-1";
+        leftDiv.innerHTML = `<span class="text-base shrink-0">${v.icon || '🏎️'}</span><span class="truncate">${escapeHtml(v.name)}</span>`;
+        btn.appendChild(leftDiv);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = "button";
+        delBtn.title = `"${escapeHtml(v.name)}" aracını listeden kaldır`;
+        delBtn.className = "text-zinc-600 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition p-1 text-xs shrink-0";
+        delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        delBtn.onclick = (e) => {
+          deleteCarVehicle(v.name, e);
+        };
+        btn.appendChild(delBtn);
+
         box.appendChild(btn);
       });
       const badge = document.getElementById('selected-car-badge');
@@ -1690,20 +2092,34 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       CAR_MATERIALS.forEach(cat => {
         const groupDiv = document.createElement('div');
         groupDiv.className = "space-y-1.5";
-        groupDiv.innerHTML = `<div class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">${cat.group}</div>`;
+        groupDiv.innerHTML = `<div class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">${escapeHtml(cat.group)}</div>`;
         const pills = document.createElement('div');
         pills.className = "flex flex-wrap gap-1.5";
-        cat.items.forEach(m => {
+        (cat.items || []).forEach(m => {
           const isActive = (m === (customCarMaterial || currentCarMaterial));
-          const btn = document.createElement('button');
-          btn.onclick = () => selectCarMaterial(m);
-          btn.className = `px-2 py-1 rounded-lg border text-[11px] font-semibold transition ${
+          const pill = document.createElement('div');
+          pill.onclick = () => selectCarMaterial(m);
+          pill.className = `group/m inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
             isActive 
               ? 'border-purple-500 bg-purple-950/60 text-purple-200 shadow-sm' 
               : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700 hover:text-white'
           }`;
-          btn.innerText = m;
-          pills.appendChild(btn);
+          
+          const labelSpan = document.createElement('span');
+          labelSpan.innerText = m;
+          pill.appendChild(labelSpan);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = "button";
+          delBtn.title = `"${escapeHtml(m)}" materyalini kaldır`;
+          delBtn.className = "text-zinc-600 hover:text-rose-400 opacity-0 group-hover/m:opacity-100 transition text-[10px] ml-0.5";
+          delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+          delBtn.onclick = (e) => {
+            deleteCarMaterial(cat.group, m, e);
+          };
+          pill.appendChild(delBtn);
+
+          pills.appendChild(pill);
         });
         groupDiv.appendChild(pills);
         box.appendChild(groupDiv);
@@ -1802,6 +2218,8 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
           try { const errData = await res.json(); if (errData.detail) errDetail = errData.detail; } catch(_) {}
           throw new Error(errDetail);
         }
+        const data = await res.json();
+        const newId = CAR_MODES.length + 1;
         const firstLine = (data.mode_prompt || "").split(String.fromCharCode(10))[0] || "";
         const titleText = (firstLine.includes("Mod") ? firstLine : `Mod ${newId}: ${idea.slice(0, 25)}...`).replace(/[*#]/g, '').trim();
         const newMode = {
@@ -1826,6 +2244,16 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
     }
 
     function initCarStudio() {
+      if (!CAR_VEHICLES.some(v => v.name === currentCarVehicle) && CAR_VEHICLES.length > 0) {
+        currentCarVehicle = CAR_VEHICLES[0].name;
+      }
+      let matExists = false;
+      CAR_MATERIALS.forEach(g => {
+        if (g.items && g.items.includes(currentCarMaterial)) matExists = true;
+      });
+      if (!matExists && CAR_MATERIALS.length > 0 && CAR_MATERIALS[0].items && CAR_MATERIALS[0].items.length > 0) {
+        currentCarMaterial = CAR_MATERIALS[0].items[0];
+      }
       renderCarVehicles();
       renderCarMaterials();
       renderCarModes();
@@ -2043,7 +2471,7 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       }
     }
 
-    setInterval(checkStatus, 3000);
+    setInterval(checkStatus, 5000);
     checkStatus();
 
     function updatePacingCalculation() {
@@ -2411,4 +2839,4 @@ if __name__ == "__main__":
     print(" [OK] Fooocus & RTX : Port 7865 entegrasyonu hazır")
     print("=" * 65)
 
-    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="info")
+    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="warning", access_log=False)
