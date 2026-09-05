@@ -95,13 +95,13 @@ _fooocus_alive = False
 def is_fooocus_running() -> bool:
     global _last_fooocus_check, _fooocus_alive, _active_fooocus_port
     now = time.time()
-    if now - _last_fooocus_check < 2.0:
+    if now - _last_fooocus_check < 10.0:
         return _fooocus_alive
 
     _last_fooocus_check = now
     for p in FOOOCUS_PORTS:
         try:
-            with socket.create_connection(("127.0.0.1", p), timeout=1.0):
+            with socket.create_connection(("127.0.0.1", p), timeout=0.15):
                 _active_fooocus_port = p
                 _fooocus_alive = True
                 return True
@@ -169,7 +169,13 @@ def generate_bridge_image(
 class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         clean_path = self.path.split("?")[0]
-        if clean_path == "/status":
+        if clean_path in ("/ping", "/health"):
+            self.send_response(200)
+            self.send_header("Content-type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"status":"ok"}')
+            return
+        elif clean_path == "/status":
             auth = check_codex_auth()
             auth["image_support"] = True
             fooocus_online = is_fooocus_running()

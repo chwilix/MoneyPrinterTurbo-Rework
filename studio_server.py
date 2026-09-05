@@ -39,7 +39,7 @@ class CarModeRequest(BaseModel):
     material: Optional[str] = "Kesilmiş Ametist Kristalleri"
 
 
-def check_port(host: str, port: int, timeout: float = 0.3) -> bool:
+def check_port(host: str, port: int, timeout: float = 1.0) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return True
@@ -47,14 +47,21 @@ def check_port(host: str, port: int, timeout: float = 0.3) -> bool:
         return False
 
 
+def check_codex_bridge(timeout: float = 1.0) -> bool:
+    """Codex Bridge'in acik olup olmadigini hizli HTTP veya socket ile kontrol eder."""
+    for test_url in ("http://127.0.0.1:8765/ping", "http://127.0.0.1:8765/"):
+        try:
+            req = urllib.request.Request(test_url, headers={"User-Agent": "Studio"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            pass
+    return check_port("127.0.0.1", 8765, timeout=timeout)
+
+
 def call_codex_chat(prompt: str, system_prompt: str, temperature: float = 0.7) -> str:
     """ChatGPT Plus'a Codex Bridge (Port 8765) uzerinden baglanir."""
-    if not check_port("127.0.0.1", 8765):
-        raise HTTPException(
-            status_code=503,
-            detail="Codex Bridge (Port 8765) açık değil! Lütfen masaüstündeki 'Codex Bridge'i çalıştırın.",
-        )
-
     full_prompt = f"{system_prompt}\n\nKULLANICI TALEBİ:\n{prompt}"
     payload = {
         "prompt": full_prompt,
@@ -73,6 +80,11 @@ def call_codex_chat(prompt: str, system_prompt: str, temperature: float = 0.7) -
             if data.get("success"):
                 return data["text"]
             raise Exception(data.get("error", "Bilinmeyen hata"))
+    except urllib.error.URLError as e:
+        raise HTTPException(
+            status_code=503,
+            detail="Codex Bridge (Port 8765) açık değil veya yanıt vermiyor! Lütfen masaüstündeki 'Codex Bridge'i çalıştırın.",
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"ChatGPT / Codex yanıt veremedi: {e}")
 
@@ -111,9 +123,9 @@ def extract_json_object(text: str) -> dict:
 
 @app.get("/api/status")
 def get_system_status():
-    codex_ok = check_port("127.0.0.1", 8765)
-    fooocus_ok = check_port("127.0.0.1", 7865)
-    mpt_ok = check_port("127.0.0.1", 8501)
+    codex_ok = check_codex_bridge(timeout=1.0)
+    fooocus_ok = check_port("127.0.0.1", 7865, timeout=0.15)
+    mpt_ok = check_port("127.0.0.1", 8501, timeout=0.5)
     return {
         "codex_bridge": codex_ok,
         "fooocus": fooocus_ok,

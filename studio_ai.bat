@@ -15,7 +15,9 @@ echo ======================================================================
 echo.
 
 :: 1. Codex Bridge Kontrolu
-curl.exe -s http://127.0.0.1:8765/status >nul 2>nul
+curl.exe -s --connect-timeout 2 http://127.0.0.1:8765/ping >nul 2>nul
+if %errorlevel% equ 0 goto :codex_active
+curl.exe -s --connect-timeout 2 http://127.0.0.1:8765/ >nul 2>nul
 if %errorlevel% equ 0 goto :codex_active
 
 echo [BILGI] Codex Bridge (Port 8765) su an kapali gorunuyor.
