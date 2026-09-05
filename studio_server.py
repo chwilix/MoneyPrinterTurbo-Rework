@@ -68,6 +68,38 @@ def call_codex_chat(prompt: str, system_prompt: str, temperature: float = 0.7) -
         raise HTTPException(status_code=500, detail=f"ChatGPT / Codex yanıt veremedi: {e}")
 
 
+def extract_json_object(text: str) -> dict:
+    """ChatGPT yanitindan markdown kod bloklari veya metin arasindaki JSON nesnesini guvenle ayiklar."""
+    clean = text.strip()
+    try:
+        return json.loads(clean)
+    except Exception:
+        pass
+
+    if "```" in clean:
+        parts = clean.split("```")
+        for part in parts:
+            p = part.strip()
+            if p.startswith("json"):
+                p = p[4:].strip()
+            if p.startswith("{") and p.endswith("}"):
+                try:
+                    return json.loads(p)
+                except Exception:
+                    pass
+
+    first_brace = clean.find("{")
+    last_brace = clean.rfind("}")
+    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+        snippet = clean[first_brace : last_brace + 1]
+        try:
+            return json.loads(snippet)
+        except Exception:
+            pass
+
+    raise ValueError(f"Geçerli JSON bulunamadı: {clean[:150]}")
+
+
 @app.get("/api/status")
 def get_system_status():
     codex_ok = check_port("127.0.0.1", 8765)
@@ -128,15 +160,8 @@ Aşağıdaki JSON formatında tam 5 adet fikir üret:
 
     raw_response = call_codex_chat(user_prompt, system_prompt, temperature=0.85)
 
-    clean_json = raw_response.strip()
-    if clean_json.startswith("```"):
-        clean_json = clean_json.split("\n", 1)[1]
-        if clean_json.endswith("```"):
-            clean_json = clean_json.rsplit("\n", 1)[0]
-        clean_json = clean_json.replace("```json", "").replace("```", "").strip()
-
     try:
-        return json.loads(clean_json)
+        return extract_json_object(raw_response)
     except Exception:
         return {
             "ideas": [
@@ -214,15 +239,8 @@ Lütfen bu konu için eksiksiz prodüksiyon paketini TAM OLARAK {target_scenes} 
 
     raw_response = call_codex_chat(user_prompt, system_prompt, temperature=0.75)
 
-    clean_json = raw_response.strip()
-    if clean_json.startswith("```"):
-        clean_json = clean_json.split("\n", 1)[1]
-        if clean_json.endswith("```"):
-            clean_json = clean_json.rsplit("\n", 1)[0]
-        clean_json = clean_json.replace("```json", "").replace("```", "").strip()
-
     try:
-        return json.loads(clean_json)
+        return extract_json_object(raw_response)
     except Exception:
         return {
             "title": req.title,
@@ -676,12 +694,17 @@ def index_page():
     async function checkStatus() {
       try {
         const res = await fetch('/api/status');
+        if (!res.ok) throw new Error("Status failed");
         const data = await res.json();
         
-        updatePill('status-codex', data.codex_bridge, 'ChatGPT (8765)');
-        updatePill('status-fooocus', data.fooocus, 'Fooocus RTX (7865)');
-        updatePill('status-mpt', data.moneyprinter, 'MPT (8501)');
-      } catch(e) {}
+        updatePill('status-codex', !!data.codex_bridge, 'ChatGPT (8765)');
+        updatePill('status-fooocus', !!data.fooocus, 'Fooocus RTX (7865)');
+        updatePill('status-mpt', !!data.moneyprinter, 'MPT (8501)');
+      } catch(e) {
+        updatePill('status-codex', false, 'ChatGPT (8765)');
+        updatePill('status-fooocus', false, 'Fooocus RTX (7865)');
+        updatePill('status-mpt', false, 'MPT (8501)');
+      }
     }
 
     function updatePill(id, isOk, label) {
@@ -764,8 +787,19 @@ def index_page():
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ category: currentCategory, custom_topic: topic })
         });
+        if (!res.ok) {
+          let errDetail = `Sunucu Hatası (HTTP ${res.status})`;
+          try {
+            const errData = await res.json();
+            if (errData.detail) errDetail = errData.detail;
+          } catch (_) {}
+          throw new Error(errDetail);
+        }
         const data = await res.json();
         const ideas = data.ideas || [];
+        if (ideas.length === 0) {
+          throw new Error("ChatGPT geçerli bir fikir listesi döndüremedi. Lütfen tekrar deneyin.");
+        }
         
         document.getElementById('idea-count-badge').innerText = `${ideas.length} Fikir Analiz Edildi`;
         container.innerHTML = '';
@@ -858,7 +892,18 @@ def index_page():
         });
 
       } catch (err) {
-        container.innerHTML = `<div class="md:col-span-2 p-4 text-xs text-rose-400 bg-rose-950/20 rounded-xl border border-rose-900">Hata: ${err.message}</div>`;
+        container.innerHTML = `
+          <div class="md:col-span-2 p-6 text-center text-xs text-rose-300 bg-rose-950/30 rounded-2xl border border-rose-800/60 shadow-lg space-y-3">
+            <i class="fa-solid fa-triangle-exclamation text-3xl text-rose-500"></i>
+            <h4 class="text-sm font-bold text-white">Fikirler Alınamadı</h4>
+            <p class="text-xs text-rose-200">${err.message}</p>
+            <div class="pt-1">
+              <button onclick="generateIdeas()" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-bold transition inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-rotate-right"></i> Tekrar Dene
+              </button>
+            </div>
+          </div>
+        `;
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-fire text-amber-300"></i><span>5 Viral Tarih Fikri Bul & Puanla</span>`;
@@ -893,6 +938,14 @@ def index_page():
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ title, concept, duration_seconds: duration, clip_pace_seconds: pace })
         });
+        if (!res.ok) {
+          let errDetail = `Sunucu Hatası (HTTP ${res.status})`;
+          try {
+            const errData = await res.json();
+            if (errData.detail) errDetail = errData.detail;
+          } catch (_) {}
+          throw new Error(errDetail);
+        }
         const data = await res.json();
         currentScriptData = data;
 
@@ -945,7 +998,16 @@ def index_page():
         showToast(`${scenes.length} sahnelik senaryo ve Fooocus prompt paketi hazır!`);
 
       } catch(e) {
-        placeholder.innerHTML = `<div class="p-6 text-xs text-rose-400">Senaryo oluşturulurken hata: ${e.message}</div>`;
+        placeholder.innerHTML = `
+          <div class="py-12 text-center text-rose-400 p-6 bg-rose-950/20 border border-rose-900/50 rounded-2xl space-y-3">
+            <i class="fa-solid fa-triangle-exclamation text-3xl text-rose-500"></i>
+            <h4 class="text-base font-bold text-white">Senaryo Üretilirken Hata Oluştu</h4>
+            <p class="text-xs text-rose-300">${e.message}</p>
+            <button onclick="switchTab('ideas')" class="mt-4 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition">
+              ← Fikirlere Geri Dön
+            </button>
+          </div>
+        `;
       }
     }
 

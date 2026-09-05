@@ -1559,6 +1559,13 @@ def _render_top_bar():
             _render_task_manager_entry()
 
             st.link_button(
+                "🎙️ Kanal Stüdyosu",
+                url="http://127.0.0.1:8505",
+                icon=":material/mic:",
+                help="Kanal Stüdyosu - Shorts Senaryo & Fooocus Prompt Fabrikası",
+            )
+
+            st.link_button(
                 "🎬 Backlot",
                 url="http://127.0.0.1:8080/backlot/",
                 icon=":material/movie:",
@@ -4788,18 +4795,20 @@ def _render_script_settings(panel, params):
                     "**Her satır = 1 Sahne / Görseldir.**"
                 )
 
-                c_info, c_add, c_del, c_clr = st.columns([2, 1.2, 1.2, 0.8])
-                with c_info:
+                col_badge, col_clr = st.columns([2.2, 1.2])
+                with col_badge:
                     if scene_count > 0:
                         st.markdown(f"🎬 **Tanımlı Sahne:** `{scene_count} Adet`")
                     else:
                         st.markdown("🎬 **Tanımlı Sahne:** `0 (Boş)`")
+                with col_clr:
+                    st.button("🧹 Temizle", on_click=_cb_clear_scenes, key="btn_clr_scene_cb", use_container_width=True, disabled=(scene_count == 0))
+
+                c_add, c_del = st.columns(2)
                 with c_add:
                     st.button("➕ Sahne Ekle", on_click=_cb_add_scene, key="btn_add_scene_cb", use_container_width=True)
                 with c_del:
-                    st.button("❌ Sonuncuyu Sil", on_click=_cb_del_last_scene, key="btn_del_scene_cb", use_container_width=True, disabled=(scene_count == 0))
-                with c_clr:
-                    st.button("🧹 Temizle", on_click=_cb_clear_scenes, key="btn_clr_scene_cb", use_container_width=True, disabled=(scene_count == 0))
+                    st.button("❌ Son Sahneyi Sil", on_click=_cb_del_last_scene, key="btn_del_scene_cb", use_container_width=True, disabled=(scene_count == 0))
 
             params.video_terms = st.text_area(
                 field_label,

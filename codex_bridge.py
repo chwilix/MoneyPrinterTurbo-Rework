@@ -257,7 +257,9 @@ if __name__ == "__main__":
     print(" [OK] Metin & Senaryo : ChatGPT Plus (Codex CLI)")
     print("=" * 65)
     print(" Kapatmak için bu pencereyi kapatabilir veya Ctrl + C yapabilirsiniz.\n")
-    server = socketserver.TCPServer(("0.0.0.0", PORT), CodexBridgeHandler)
+    socketserver.TCPServer.allow_reuse_address = True
+    server = socketserver.ThreadingTCPServer(("0.0.0.0", PORT), CodexBridgeHandler)
+    server.daemon_threads = True
     try:
         server.serve_forever()
     except KeyboardInterrupt:
