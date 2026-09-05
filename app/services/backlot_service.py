@@ -845,7 +845,7 @@ def save_uploaded_cover(video_id: str, file_bytes: bytes) -> Dict[str, Any]:
 
 
 def generate_ai_cover(video_id: str, prompt: str) -> Dict[str, Any]:
-    """Generates a 9:16 AI image cover using Pollinations (Flux) or configured image provider."""
+    """Generates a 9:16 AI image cover using local Fooocus RTX 4050."""
     video = get_video(video_id)
     if not video:
         raise ValueError(f"Video bulunamadı: {video_id}")
@@ -854,8 +854,9 @@ def generate_ai_cover(video_id: str, prompt: str) -> Dict[str, Any]:
     meta_path = os.path.join(item_dir, "metadata.json")
     cover_path = os.path.join(item_dir, "cover.jpg")
 
+    import base64
     import io
-    import urllib.parse
+    import json
     import urllib.request
     from PIL import Image
 
@@ -864,16 +865,37 @@ def generate_ai_cover(video_id: str, prompt: str) -> Dict[str, Any]:
         subj = video.get("subject") or video.get("title") or "YouTube Shorts video"
         clean_prompt = f"A viral 9:16 vertical YouTube Shorts thumbnail about {subj}, high CTR 3D typography, cinematic dramatic lighting, hyper-realistic, 8k resolution"
 
-    encoded_prompt = urllib.parse.quote(clean_prompt)
-    api_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1080&height=1920&model=flux&enhance=true&nologo=true"
+    logger.info(f"generating AI cover via Fooocus for {video_id}...")
+    req_data = json.dumps({
+        "prompt": clean_prompt,
+        "size": "720x1280",
+        "model": "fooocus"
+    }).encode("utf-8")
 
-    logger.info(f"generating AI cover via Pollinations Flux for {video_id}...")
-    req = urllib.request.Request(
-        api_url,
-        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) MoneyPrinterTurbo/1.0"}
-    )
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        img_data = resp.read()
+    target_urls = [
+        "http://127.0.0.1:7865/v1/images/generations",
+        "http://127.0.0.1:8765/v1/images/generations"
+    ]
+    img_data = None
+    last_err = None
+    for api_url in target_urls:
+        try:
+            req = urllib.request.Request(
+                api_url,
+                data=req_data,
+                headers={"Content-Type": "application/json", "User-Agent": "Backlot"}
+            )
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                res_json = json.loads(resp.read().decode("utf-8"))
+                if "data" in res_json and len(res_json["data"]) > 0 and "b64_json" in res_json["data"][0]:
+                    img_data = base64.b64decode(res_json["data"][0]["b64_json"])
+                    break
+        except Exception as e:
+            last_err = e
+            continue
+
+    if not img_data:
+        raise RuntimeError(f"Fooocus AI motoruna ulaşılamadı veya görsel üretilemedi: {last_err}. Lütfen 'Fooocus AI' başlatıcısını açın.")
 
     img = Image.open(io.BytesIO(img_data))
     if img.mode != "RGB":

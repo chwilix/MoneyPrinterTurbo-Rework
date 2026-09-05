@@ -24,68 +24,6 @@ from app.services.llm import _find_codex_executable, check_codex_auth, _generate
 
 PORT = 8765
 
-
-def generate_flux_image(prompt: str, size: str = "1024x1536", model: str = "flux") -> str:
-    """
-    Pollinations Flux AI kullanarak yuksek kaliteli, 9:16 dikey gorseller uretir.
-    MoneyPrinterTurbo'nun /images/generations isteklerine b64_json formatinda yanit doner.
-    """
-    width, height = 720, 1280  # Standart dikey (9:16)
-    if "x" in size:
-        try:
-            w_str, h_str = size.lower().split("x")
-            w, h = int(w_str), int(h_str)
-            if w > h:
-                width, height = 1280, 720  # Yatay
-            elif w == h:
-                width, height = 1024, 1024  # Kare
-            else:
-                width, height = 720, 1280  # Dikey
-        except Exception:
-            pass
-
-    clean_prompt = prompt.strip()
-    quality_terms = ["photo", "cinematic", "realistic", "4k", "8k", "render", "illustration", "anime"]
-    if not any(t in clean_prompt.lower() for t in quality_terms):
-        final_prompt = f"cinematic photography of {clean_prompt}, dramatic lighting, sharp focus, 8k resolution, photorealistic"
-    else:
-        final_prompt = f"{clean_prompt}, 8k resolution, sharp focus"
-
-    model_name = (model or "flux").strip().lower()
-    if model_name not in ["flux", "flux-realism", "flux-anime", "flux-3d", "turbo"]:
-        model_name = "flux"
-
-    seed = random.randint(1, 99999999)
-    encoded_prompt = urllib.parse.quote(final_prompt)
-    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&model={model_name}&nologo=true&seed={seed}"
-
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        },
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            image_bytes = resp.read()
-            if not image_bytes:
-                raise ValueError("Boş görsel verisi alındı.")
-            return base64.b64encode(image_bytes).decode("utf-8")
-    except Exception as e:
-        if model_name != "turbo":
-            print(f"[Bridge - Görsel] Flux zaman aşımı veya hata ({e}), Turbo ile yeniden deneniyor...")
-            fallback_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&model=turbo&nologo=true&seed={seed}"
-            fb_req = urllib.request.Request(
-                fallback_url,
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-            )
-            with urllib.request.urlopen(fb_req, timeout=30) as fb_resp:
-                fb_bytes = fb_resp.read()
-                if fb_bytes:
-                    return base64.b64encode(fb_bytes).decode("utf-8")
-        raise
-
 FOOOCUS_PORTS = [7865, 7860]
 _active_fooocus_port = 7865
 _last_fooocus_check = 0.0
@@ -95,7 +33,7 @@ _fooocus_alive = False
 def is_fooocus_running() -> bool:
     global _last_fooocus_check, _fooocus_alive, _active_fooocus_port
     now = time.time()
-    if now - _last_fooocus_check < 10.0:
+    if now - _last_fooocus_check < 5.0:
         return _fooocus_alive
 
     _last_fooocus_check = now
@@ -126,44 +64,47 @@ def generate_bridge_image(
     model: str = "fooocus",
     negative_prompt: str = "",
 ) -> str:
-    # 1. Yerel Fooocus (NVIDIA RTX 4050 GPU + Juggernaut XL)
-    if is_fooocus_running():
-        try:
-            print(f"[Bridge - Görsel] Yerel Fooocus (RTX 4050 / Port {_active_fooocus_port}) ile üretiliyor...")
-            final_neg = (negative_prompt or "").strip()
-            if not final_neg:
-                final_neg = DEFAULT_NEGATIVE_PROMPT
-            else:
-                final_neg = f"{DEFAULT_NEGATIVE_PROMPT}, {final_neg}"
+    # Yalnızca Yerel Fooocus (NVIDIA RTX 4050 GPU + Juggernaut XL)
+    if not is_fooocus_running():
+        raise RuntimeError(
+            "Yerel Fooocus AI motoru (Port 7865) çalışmıyor! "
+            "Lütfen masaüstünüzdeki 'Fooocus AI' kısayolunu açın."
+        )
 
-            clean_prompt = prompt.strip()
-            face_keywords = ["face", "man", "woman", "person", "dancer", "portrait", "doctor", "physician", "peasant", "figure"]
-            if any(k in clean_prompt.lower() for k in face_keywords):
-                if "sharp focus" not in clean_prompt.lower() and "close-up" not in clean_prompt.lower():
-                    clean_prompt = f"{clean_prompt}, sharp detailed facial features, realistic skin texture, photorealistic portrait"
+    try:
+        print(f"[Bridge - Görsel] Yerel Fooocus (RTX 4050 / Port {_active_fooocus_port}) ile üretiliyor...")
+        final_neg = (negative_prompt or "").strip()
+        if not final_neg:
+            final_neg = DEFAULT_NEGATIVE_PROMPT
+        else:
+            final_neg = f"{DEFAULT_NEGATIVE_PROMPT}, {final_neg}"
 
-            req_data = json.dumps({
-                "prompt": clean_prompt,
-                "negative_prompt": final_neg,
-                "size": size,
-                "model": model or "fooocus"
-            }).encode("utf-8")
-            api_url = f"http://127.0.0.1:{_active_fooocus_port}/v1/images/generations"
-            req = urllib.request.Request(
-                api_url,
-                data=req_data,
-                headers={"Content-Type": "application/json"}
-            )
-            with urllib.request.urlopen(req, timeout=300) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if "data" in data and len(data["data"]) > 0 and "b64_json" in data["data"][0]:
-                    return data["data"][0]["b64_json"]
-        except Exception as e:
-            print(f"[Bridge - Görsel] Yerel Fooocus çağrısında hata ({e}), bulut yedeğe geçiliyor...")
+        clean_prompt = prompt.strip()
+        face_keywords = ["face", "man", "woman", "person", "dancer", "portrait", "doctor", "physician", "peasant", "figure"]
+        if any(k in clean_prompt.lower() for k in face_keywords):
+            if "sharp focus" not in clean_prompt.lower() and "close-up" not in clean_prompt.lower():
+                clean_prompt = f"{clean_prompt}, sharp detailed facial features, realistic skin texture, photorealistic portrait"
 
-    # 2. Bulut Yedek (Pollinations / Flux)
-    print(f"[Bridge - Görsel] Bulut Flux servisi kullanılıyor...")
-    return generate_flux_image(prompt=prompt, size=size, model=model)
+        req_data = json.dumps({
+            "prompt": clean_prompt,
+            "negative_prompt": final_neg,
+            "size": size,
+            "model": model or "fooocus"
+        }).encode("utf-8")
+        api_url = f"http://127.0.0.1:{_active_fooocus_port}/v1/images/generations"
+        req = urllib.request.Request(
+            api_url,
+            data=req_data,
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if "data" in data and len(data["data"]) > 0 and "b64_json" in data["data"][0]:
+                return data["data"][0]["b64_json"]
+            raise ValueError(f"Fooocus beklenmeyen formatta yanıt verdi: {data}")
+    except Exception as e:
+        print(f"[Bridge - Görsel HATA] Fooocus üretim hatası: {e}")
+        raise
 
 
 class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
@@ -180,8 +121,8 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
             auth["image_support"] = True
             fooocus_online = is_fooocus_running()
             auth["fooocus_online"] = fooocus_online
-            auth["active_engine"] = "Fooocus (RTX 4050 / Juggernaut XL)" if fooocus_online else "Flux Cloud"
-            auth["models"] = ["fooocus", "juggernaut-xl", "flux", "flux-realism", "turbo"]
+            auth["active_engine"] = "Fooocus (RTX 4050 / Juggernaut XL)" if fooocus_online else "Fooocus (Kapalı)"
+            auth["models"] = ["fooocus", "juggernaut-xl"]
             self.send_response(200)
             self.send_header("Content-type", "application/json")
             self.end_headers()
@@ -193,9 +134,6 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
                 "data": [
                     {"id": "fooocus", "object": "model", "owned_by": "local_rtx4050", "active": fooocus_online},
                     {"id": "juggernaut-xl", "object": "model", "owned_by": "local_rtx4050", "active": fooocus_online},
-                    {"id": "flux", "object": "model", "owned_by": "pollinations", "active": True},
-                    {"id": "flux-realism", "object": "model", "owned_by": "pollinations", "active": True},
-                    {"id": "turbo", "object": "model", "owned_by": "pollinations", "active": True},
                 ],
             }
             self.send_response(200)
@@ -253,7 +191,7 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 err_payload = {
                     "error": {
-                        "message": f"Flux bridge error: {str(e)}",
+                        "message": f"Fooocus üretim hatası: {str(e)}",
                         "type": "bridge_error",
                     }
                 }
@@ -294,14 +232,14 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("=" * 65)
-    print(f" MoneyPrinterTurbo - Codex Köprüsü")
+    print(f" MoneyPrinterTurbo - Codex & Fooocus Köprüsü")
     print(f" Adres: http://127.0.0.1:{PORT}")
     print("=" * 65)
     print(" [OK] Metin & Senaryo : ChatGPT Plus (Codex CLI)")
     if is_fooocus_running():
         print(f" [OK] Görsel Motoru    : Fooocus (NVIDIA RTX 4050 / Port {_active_fooocus_port})")
     else:
-        print(" [BILGI] Görsel Motoru : Pollinations Flux (Bulut Yedek)")
+        print(" [UYARI] Görsel Motoru : Fooocus KAPALI (Masaüstünden 'Fooocus AI' başlatıcısını açın)")
     print("=" * 65)
     print(" Kapatmak için bu pencereyi kapatabilir veya Ctrl + C yapabilirsiniz.\n")
     socketserver.TCPServer.allow_reuse_address = True

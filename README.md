@@ -27,9 +27,9 @@ Bu sürüm, **MoneyPrinterTurbo** projesini API maliyetlerinden tamamen arındı
 * **`codex_bridge.bat`:** Tek tıkla arka planda çalışan ve Docker ile Windows arasındaki iletişimi sağlayan hafif köprü sunucusu (`http://127.0.0.1:8765`).
 
 ### 2. 🎨 Yerel Donanım Destekli Görsel Üretimi (Fooocus & RTX 4050)
-* **Sınırsız & Ücretsiz Görseller:** Bulut kotalarına takılmadan, kendi **NVIDIA GeForce RTX (4050 / 3060 vb.)** ekran kartınızla **Juggernaut XL v8 (SDXL)** motorunu kullanarak fotogerçekçi, sinematik ve sıfır bozulmalı 768x1344 (9:16 Reels/Shorts/TikTok) dikey görseller üretir.
+* **Sınırsız & Ücretsiz Görseller:** Bulut kotalarına ve yavaş dış API'lere takılmadan, kendi **NVIDIA GeForce RTX (4050 / 3060 vb.)** ekran kartınızla **Juggernaut XL v8 (SDXL)** motorunu kullanarak fotogerçekçi, sinematik ve sıfır bozulmalı 768x1344 (9:16 Reels/Shorts/TikTok) dikey görseller üretir.
 * **`fooocus_ai.bat`:** Masaüstünüzden veya proje dizininden bağımsız olarak tek tıkla Fooocus motorunu başlatan pratik başlatıcı.
-* **Akıllı Yedekleme (Smart Fallback):** Fooocus kapalı olduğunda video üretiminiz asla aksamaz; sistem otomatik olarak ücretsiz bulut Flux servisine geçiş yapar. Fooocus açıldığında ise anında yerel ekran kartınıza döner.
+* **%100 Yerel Güvence:** Dış bulut servislerine bağımlılık tamamen kaldırılmıştır; tüm görseller doğrudan kendi bilgisayarınızın donanım gücüyle en yüksek 8K netlikte yerel olarak çizilir.
 
 ### 3. 🇹🇷 %100 Türkçe Arayüz & Gelişmiş Yapılandırma
 * Streamlit Web arayüzü ve API için eksiksiz Türkçe dil desteği.
@@ -78,7 +78,6 @@ graph TD
     
     Bridge -->|Senaryo, Mod & Sosyal Medya Metinleri| Codex["💬 ChatGPT Plus / Pro<br/>(Codex CLI OAuth)"]
     Bridge -->|Yerel Görsel Üretimi| Fooocus["🎨 Fooocus Engine (Port 7865)<br/>NVIDIA RTX 4050 + Juggernaut XL"]
-    Bridge -.->|Yedek Bulut| Flux["☁️ Flux Cloud (Pollinations)"]
 ```
 
 ---
@@ -220,8 +219,8 @@ Videolarınızın senaryolarını **ChatGPT Plus** ile, görsellerini **kendi ek
 **S: Fooocus çalıştırmak laptop veya masaüstü ekran kartıma zarar verir mi?**  
 **C:** Kesinlikle hayır. Fooocus bir görsel üretirken kartı sadece 30-40 saniye çalıştırır ve işi bitince kart hemen boştaki düşük güç durumuna döner. Saatlerce oynanan 3D oyunlara kıyasla ekran kartını çok daha az yorar.
 
-**S: Fooocus AI penceresini açmazsam video oluşturabilir miyim?**  
-**C:** Evet! Köprü sistemimiz akıllı yedekleme (*fallback*) özelliğine sahiptir. Fooocus kapalıysa görseller otomatik olarak ücretsiz bulut servisi (Flux) üzerinden çizilir.
+**S: Neden harici bulut servisleri yerine doğrudan yerel Fooocus kullanılıyor?**  
+**C:** Harici bulut servisleri yavaş, düşük çözünürlüklü ve kotaya tabidir. Fooocus ise kendi NVIDIA RTX 4050 ekran kartınız üzerinde doğrudan Juggernaut XL ile saniyeler içinde 8K sinematik, sıfır bozulmalı ve tamamen ücretsiz dikey görseller üretir. Dışa bağımlılık sıfırdır.
 
 **S: Başka görsel modelleri (Checkpoint / LoRA) ekleyebilir miyim?**  
 **C:** Evet, `Fooocus/models/checkpoints` klasörüne dilediğiniz SDXL modelini ekleyebilir ve yapılandırma dosyasından modelinizi değiştirebilirsiniz.
