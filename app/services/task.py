@@ -358,9 +358,12 @@ def generate_terms(task_id, params, video_script):
         )
     else:
         if isinstance(video_terms, str):
-            video_terms = [term.strip() for term in re.split(r"[,，]", video_terms)]
+            if "\n" in video_terms:
+                video_terms = [t.strip() for t in video_terms.split("\n") if t.strip()]
+            else:
+                video_terms = [term.strip() for term in re.split(r"[,，]", video_terms) if term.strip()]
         elif isinstance(video_terms, list):
-            video_terms = [term.strip() for term in video_terms]
+            video_terms = [term.strip() for term in video_terms if term.strip()]
         else:
             raise ValueError("video_terms must be a string or a list of strings.")
 

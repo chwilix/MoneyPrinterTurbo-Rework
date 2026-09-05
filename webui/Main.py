@@ -4742,11 +4742,64 @@ def _render_script_settings(panel, params):
                         else:
                             st.session_state["video_terms"] = ", ".join(terms)
 
+            current_vsource = str(
+                st.session_state.get("video_source_select", config.app.get("video_source", "pexels")) or ""
+            )
+            is_fooocus_source = current_vsource == "openai_image"
+
+            field_label = tr("Fooocus Scene Prompts") if is_fooocus_source else tr("Video Keywords")
+            field_help = tr("Fooocus Scene Prompts Help") if is_fooocus_source else tr("Video Keywords Help")
+
             params.video_terms = st.text_area(
-                tr("Video Keywords"),
-                help=tr("Video Keywords Help"),
+                field_label,
+                help=field_help,
+                height=140 if is_fooocus_source else 100,
                 key="video_terms",
             )
+
+            # Sahneleri tek tek ekleme / silme editörü (Fooocus modu seçildiğinde)
+            if is_fooocus_source:
+                with st.expander(tr("Edit Scenes One by One"), expanded=False):
+                    raw_text = str(st.session_state.get("video_terms", "") or "")
+                    lines = [line.strip() for line in raw_text.split("\n") if line.strip()]
+
+                    st.caption("Her sahnenin görsel promptunu aşağıdan bağımsız olarak düzenleyebilir, yeni sahne ekleyebilir veya silebilirsiniz:")
+
+                    modified = False
+                    new_lines = []
+                    for idx, line in enumerate(lines):
+                        c_input, c_del = st.columns([5, 1])
+                        with c_input:
+                            val = st.text_input(
+                                f"{tr('Scene')} {idx + 1}",
+                                value=line,
+                                key=f"fooocus_sc_input_{idx}",
+                            )
+                            new_lines.append(val)
+                            if val != line:
+                                modified = True
+                        with c_del:
+                            st.write("")
+                            if st.button("🗑️", key=f"del_fooocus_sc_{idx}", help=f"{idx + 1}. sahneyi sil"):
+                                new_lines.pop()
+                                modified = True
+                                break
+
+                    c_add, c_clear = st.columns(2)
+                    with c_add:
+                        if st.button(tr("Add Scene"), key="btn_add_fooocus_sc", use_container_width=True):
+                            new_lines.append(f"Cinematic historical scene {len(lines) + 1}, 8k photorealistic, volumetric lighting, 9:16 portrait")
+                            modified = True
+
+                    with c_clear:
+                        if lines and st.button(tr("Delete Scene"), key="btn_del_last_fooocus_sc", use_container_width=True):
+                            if new_lines:
+                                new_lines.pop()
+                            modified = True
+
+                    if modified:
+                        st.session_state["video_terms"] = "\n".join(new_lines)
+                        st.rerun()
 
 
 def _render_video_settings(panel, params):
