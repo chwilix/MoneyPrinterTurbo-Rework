@@ -455,9 +455,9 @@ def index_page():
               <i class="fa-regular fa-clock text-amber-400"></i> Hedef Video Süresi:
             </label>
             <select id="video-duration" onchange="updatePacingCalculation()" class="bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-rose-500 font-bold">
-              <option value="30">30 Saniye (Vurucu & Hızlı Shorts - ~70 kelime)</option>
-              <option value="45" selected>45 Saniye (İdeal Shorts - Tavsiye Edilen - ~105 kelime)</option>
-              <option value="60">60 Saniye (Maksimum Süre & Detaylı - ~140 kelime)</option>
+              <option value="30">30 Saniye (Vurucu & Hızlı Shorts - ~55 kelime)</option>
+              <option value="45" selected>45 Saniye (İdeal Shorts - Tavsiye Edilen - ~80-85 kelime)</option>
+              <option value="60">60 Saniye (Maksimum Süre & Detaylı - ~110 kelime)</option>
             </select>
           </div>
 
