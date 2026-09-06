@@ -41,7 +41,7 @@ Bu sürüm, standart stok video üreteçlerinin ötesine geçerek projeyi **API 
 4. **🏛️ Backlot Studio PRO:**
    * Üretilen videoları, kapak görsellerini (thumbnail), alternatif sahneleri ve viral sosyal medya etiketlerini yönetebileceğiniz entegre medya merkezi.
 5. **🧠 Sıfır Maliyetli AI Desteği:**
-   * **ChatGPT Plus (Codex CLI Köprüsü):** API ücreti ödemeden kendi Plus oturumunuzla `gpt-4o` kalitesinde senaryolar.
+   * **ChatGPT Plus (Codex CLI Köprüsü):** API ücreti ödemeden kendi Plus oturumunuzla doğrudan `gpt-5.6-sol` en güncel model gücüyle senaryolar.
    * **Yerel Fooocus AI:** NVIDIA RTX ekran kartınızla SDXL üzerinden 8K fotogerçekçi 9:16 görseller.
 6. **🇹🇷 %100 Türkçe & Kusursuz Altyazı:**
    * Tüm arayüz, hata mesajları, seslendiriciler ve Montserrat fontlu kelime vurgulu altyazılarda eksiksiz Türkçe desteği.
@@ -201,6 +201,65 @@ Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler i�
 | **Kanal Stüdyosu** | `8505` | `studio_ai.bat` | Viral Shorts niş ve storyboard fabrikası |
 | **ChatGPT Codex Köprüsü** | `8765` | `codex_bridge.bat` | Sıfır maliyetli senaryo köprüsü |
 | **Fooocus AI (RTX)** | `7865` | `fooocus_ai.bat` | Yerel ekran kartıyla görsel üretim motoru |
+
+---
+
+## ❓ Sıkça Sorulan Sorular (SSS)
+
+<details>
+<summary><b>1. Video süresi nasıl belirlenir? Süreyi nasıl uzatıp kısaltabilirim?</b></summary>
+<br/>
+Videonun toplam süresi, üretilen senaryonun kelime sayısına ve seçilen seslendiricinin (TTS) konuşma hızına bağlıdır. Türkçe seslendirmede saniyede ortalama 2 – 2.5 kelime telaffuz edilir. Daha uzun video (örneğin 60 saniye) üretmek için sahne/paragraf sayısını artırabilir veya <b>Kanal Stüdyosu</b> üzerinden hedef süreyi belirleyebilirsiniz.
+</details>
+
+<details>
+<summary><b>2. "Akıllı Birleşik Arama" hangi kaynakları tarar ve ne zaman seçilmelidir?</b></summary>
+<br/>
+Pexels, Pixabay ve Coverr'ın yanı sıra <b>NASA Video Arşivi</b>, <b>Wikimedia Commons</b> ve <b>Archive.org (Public Domain)</b> kaynaklarını eşzamanlı tarar. Sistem, konuyu analiz ederek uzay, tarih, savaş, arkeoloji veya gizem gibi konularda genel stok yerine gerçek tarihi/belgesel arşiv materyallerini otomatik olarak çeker.
+</details>
+
+<details>
+<summary><b>3. OpenMontage (Remotion) ile MoviePy arasındaki temel fark nedir?</b></summary>
+<br/>
+<b>OpenMontage (Remotion):</b> React ve WebGL tabanlıdır. Sinematik Ken Burns kamera hareketi, ritmik sarı kelime vurgulu altyazılar (karaoke), yumuşak geçiş efektleri (Fade, Slide, Wipe, Flip) ve dinamik sayaç kartları sunar. YouTube Shorts, TikTok ve Instagram Reels için idealdir.<br/>
+<b>MoviePy:</b> Klasik hafif montaj motorudur. Düşük donanımlı bilgisayarlarda veya hızlı denemelerde saniyeler içinde render almak için mükemmeldir.
+</details>
+
+<details>
+<summary><b>4. Altyazılarda ses başlamadan önceki sessizlikte metin taşması sorunu var mı?</b></summary>
+<br/>
+Hayır. Geliştirilen <b>RMS ses enerjisi analizi</b> sayesinde, seslendirme başlamadan önceki nefes veya sessizlik boşlukları milisaniyelik hassasiyetle kırpılır. Altyazı, ilk kelimenin telaffuz edildiği anda ekranda belirir.
+</details>
+
+<details>
+<summary><b>5. Kendi ekran kartımla (NVIDIA RTX) görsel üretebilir miyim?</b></summary>
+<br/>
+Evet. Projede yer alan <code>fooocus_ai.bat</code> dosyasını çalıştırarak yerel <b>Fooocus AI (SDXL)</b> motorunu başlatabilirsiniz. WebUI'dan Video Kaynağı olarak Fooocus seçildiğinde, hiçbir bulut servisine ücret ödemeden kendi GPU'nuzla 9:16 fotogerçekçi görseller üretilir.
+</details>
+
+<details>
+<summary><b>6. ChatGPT Plus veya harici OpenAI API bakiyesi ödemek zorunda mıyım?</b></summary>
+<br/>
+Hayır. <code>codex_bridge.bat</code> başlatıcısı, bilgisayarınızda açık olan ChatGPT Plus/Pro oturumunuzu bir köprü üzerinden bağlar. Böylece ekstra API kredisi almadan sınırsız ve <code>gpt-5.6-sol</code> en üst model gücüyle senaryolar üretebilirsiniz. Alternatif olarak ücretsiz Google Gemini API anahtarınızı da kullanabilirsiniz.
+</details>
+
+<details>
+<summary><b>7. Üretilen videonun sadece tek bir sahnesini değiştirebilir miyim?</b></summary>
+<br/>
+Evet! <b>Backlot Studio</b> (<code>http://localhost:8080/backlot/</code>) arayüzünde videonuzun kartına tıklayıp <b>"Klip Değiştir"</b> butonuna basarak tüm videoyu yeniden işlemeden yalnızca dilediğiniz sahnenin materyalini yeni bir aramayla değiştirebilirsiniz.
+</details>
+
+<details>
+<summary><b>8. Türkçe karakterlerde (ğ, ü, ş, ı, ö, ç) altyazılarda bozulma oluyor mu?</b></summary>
+<br/>
+Hayır. Remotion motoruna entegre edilen <b>Montserrat (Latin-Extended)</b> yazı tipi sayesinde tüm Türkçe karakterler ve özel glifler bozulma veya kare kutu olmadan kusursuz görüntülenir.
+</details>
+
+<details>
+<summary><b>9. Remotion kurgusu sırasında "npm install" veya render hatası alırsam ne yapmalıyım?</b></summary>
+<br/>
+Node.js sürümünüzün en az <b>v18 veya v20 (LTS)</b> olduğundan emin olun. Ardından terminalde <code>cd engines/remotion-composer</code> dizinine gidip <code>npm install</code> komutunu çalıştırarak paketleri güncelleyin.
+</details>
 
 ---
 
