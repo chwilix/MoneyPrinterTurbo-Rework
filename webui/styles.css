@@ -409,24 +409,24 @@ div[class*="st-key-panel_"] {
     flex-direction: column !important;
     flex: 1 1 100% !important;
     height: 100% !important;
-    min-height: 670px !important; /* Masaüstünde ortak dengeli taban yüksekliği */
+    min-height: 640px !important; /* Masaüstünde ortak dengeli taban yüksekliği */
     padding: 1.1rem 1rem !important;
     border-radius: 12px !important;
     box-sizing: border-box !important;
+    gap: 0.55rem !important; /* Bölümler arasındaki dikey boşlukları eşitle */
 }
 
 /* Kartın içindeki dikey blok */
-div[class*="st-key-main_settings_grid"] div[data-testid="stColumn"] div[data-testid="stVerticalBlockBorderWrapper"] > div[data-testid="stVerticalBlock"],
 div[class*="st-key-panel_"] > div[data-testid="stVerticalBlock"] {
     display: flex !important;
     flex-direction: column !important;
     flex: 1 1 100% !important;
     height: 100% !important;
-    gap: 0.55rem !important; /* Bölümler arasındaki dikey boşlukları eşitle */
+    gap: 0.55rem !important;
 }
 
 /* Panel Başlıkları Standardizasyonu */
-div[class*="st-key-main_settings_grid"] div[data-testid="stVerticalBlockBorderWrapper"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:first-child,
+div[class*="st-key-panel_"] > div[data-testid="stElementContainer"]:first-child,
 div[class*="st-key-panel_"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:first-child {
     min-height: 2.1rem !important;
     display: flex !important;
@@ -436,7 +436,7 @@ div[class*="st-key-panel_"] > div[data-testid="stVerticalBlock"] > div[data-test
     border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent) !important;
 }
 
-div[class*="st-key-main_settings_grid"] div[data-testid="stVerticalBlockBorderWrapper"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:first-child p,
+div[class*="st-key-panel_"] > div[data-testid="stElementContainer"]:first-child p,
 div[class*="st-key-panel_"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:first-child p {
     font-size: 1.05rem !important;
     font-weight: 700 !important;
@@ -448,6 +448,17 @@ div[class*="st-key-panel_"] > div[data-testid="stVerticalBlock"] > div[data-test
 /* Eleman alt boşluklarını sıfırla, gap yönetsin */
 div[class*="st-key-main_settings_grid"] div[data-testid="stElementContainer"] {
     margin-bottom: 0 !important;
+}
+
+/* 4. Panel (Altyazı Ayarları) sıfırlama butonunu kartın alt çizgisine sabitle */
+div[class*="st-key-subtitle_reset_action_row"] {
+    margin-top: auto !important;
+    padding-top: 0.75rem !important;
+}
+
+/* 2. Paneldeki en alt bölümün dengeli duruşu */
+div[class*="st-key-panel_video_settings"] > div[data-testid="stElementContainer"]:last-child {
+    margin-top: auto !important;
 }
 
 /* Açılır alan (select) ve tek satırlı input standart yükseklikleri */
@@ -479,17 +490,19 @@ div[class*="st-key-main_settings_grid"] label[data-testid="stWidgetLabel"] p {
     line-height: 1.25 !important;
 }
 
-/* Yönetmen Talimatları etiketinin standart etiket ile tam uyumu */
-div[class*="st-key-custom_notes_field"] {
-    gap: 0.2rem !important;
+/* ==========================================================================
+   Selectbox: Klavyeden metin girişini, imleci ve tarayıcı otomatik doldurma menülerini engelle
+   ========================================================================== */
+div[data-testid="stSelectbox"] input {
+    cursor: pointer !important;
+    caret-color: transparent !important;
+    user-select: none !important;
 }
 
-div[class*="st-key-custom_notes_field"] [data-testid="stMarkdownContainer"] p {
-    margin: 0 0 0.15rem 0 !important;
-    font-size: 0.815rem !important;
-    font-weight: 600 !important;
-    line-height: 1.25 !important;
+div[data-testid="stSelectbox"] div[data-baseweb="select"] {
+    cursor: pointer !important;
 }
+
 
 /* 中等宽度下将四个设置面板调整为 2×2。主内容区还会扣除页面边距，因此
    1200～1440px 的常见视口不足以稳定容纳四列英文标签；断点覆盖到 1500px，

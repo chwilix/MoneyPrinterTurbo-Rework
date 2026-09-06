@@ -86,6 +86,36 @@ st.set_page_config(
 style_file = Path(__file__).with_name("styles.css")
 streamlit_style = f"<style>{style_file.read_text(encoding='utf-8')}</style>"
 st.markdown(streamlit_style, unsafe_allow_html=True)
+st.html(
+    """
+    <script>
+    (function() {
+        function lockSelectboxes() {
+            document.querySelectorAll('div[data-testid="stSelectbox"] input').forEach(function(inp) {
+                if (!inp.getAttribute('data-mpt-locked')) {
+                    inp.setAttribute('data-mpt-locked', '1');
+                    inp.setAttribute('autocomplete', 'off');
+                    inp.setAttribute('autocorrect', 'off');
+                    inp.setAttribute('autocapitalize', 'off');
+                    inp.setAttribute('spellcheck', 'false');
+                    inp.setAttribute('data-lpignore', 'true');
+                    inp.setAttribute('data-1p-ignore', 'true');
+                    inp.addEventListener('keydown', function(e) {
+                        if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }
+                    }, true);
+                }
+            });
+        }
+        lockSelectboxes();
+        const observer = new MutationObserver(lockSelectboxes);
+        observer.observe(document.body, { childList: true, subtree: true });
+    })();
+    </script>
+    """
+)
 # 定义资源目录
 font_dir = os.path.join(root_dir, "resource", "fonts")
 song_dir = os.path.join(root_dir, "resource", "songs")
@@ -2437,6 +2467,10 @@ def stable_selectbox(label, options, default_value, key, format_func=None, **kwa
     if format_func is None:
         format_func = str
 
+    # Selectbox'lara klavye ile yazı yazılmasını engelle, sadece seçim yapılmasını sağla
+    if not accepts_custom_value:
+        kwargs.setdefault("filter_mode", None)
+
     return st.selectbox(
         label,
         options=options,
@@ -2444,6 +2478,19 @@ def stable_selectbox(label, options, default_value, key, format_func=None, **kwa
         key=widget_key,
         **kwargs,
     )
+
+
+_orig_st_selectbox = st.selectbox
+
+
+def _non_typeable_selectbox(*args, **kwargs):
+    # Kullanıcının selectbox kutularına yazı yazmasını engelle, saf seçim kutusu olarak çalıştır
+    if not kwargs.get("accept_new_options"):
+        kwargs.setdefault("filter_mode", None)
+    return _orig_st_selectbox(*args, **kwargs)
+
+
+st.selectbox = _non_typeable_selectbox
 
 
 # Streamlit 原生 selectbox 暂不支持 HTML optgroup。这里使用 1.59 自带的
@@ -4864,23 +4911,18 @@ def _render_script_settings(panel, params):
                 params.video_subject = st.text_area(
                     tr("Video Subject"),
                     placeholder=tr("Video Subject Placeholder"),
-                    height=80,
+                    height=70,
                     key="video_subject",
                     label_visibility="collapsed",
                 ).strip()
 
-            with st.container(key="custom_notes_field"):
-                st.markdown(
-                    "**📝 Bu Videoya Özel Notlar (Yönetmen Talimatları)**",
-                    help="Bu videoda özellikle olmasını veya OLMAMASINI istediğiniz detaylar. Yapay zekâ bu direktifleri senaryo, sahne planı, görsel arama/üretim ve kurgu aşamalarında yalnızca bu video için dikkate alır. Global ayarları değiştirmez.",
-                )
-                params.custom_notes = st.text_area(
-                    "Bu Videoya Özel Notlar",
-                    placeholder="Örn: İnsan yüzü olmasın, teknik terim kullanma, hızlı kurgu olsun, esprili anlat, karanlık tonlar tercih et...",
-                    height=65,
-                    key="custom_notes",
-                    label_visibility="collapsed",
-                ).strip()
+            params.custom_notes = st.text_area(
+                "📝 Bu Videoya Özel Notlar (Yönetmen Talimatları)",
+                placeholder="Örn: İnsan yüzü olmasın, teknik terim kullanma, hızlı kurgu olsun, esprili anlat, karanlık tonlar tercih et...",
+                height=60,
+                key="custom_notes",
+                help="Bu videoda özellikle olmasını veya OLMAMASINI istediğiniz detaylar. Yapay zekâ bu direktifleri senaryo, sahne planı, görsel arama/üretim ve kurgu aşamalarında yalnızca bu video için dikkate alır. Global ayarları değiştirmez.",
+            ).strip()
 
             video_languages = [
                 (tr("Auto Detect"), ""),
@@ -5036,7 +5078,7 @@ def _render_script_settings(panel, params):
             params.video_script = st.text_area(
                 tr("Video Script"),
                 help=tr("Video Script Help"),
-                height=115,
+                height=90,
                 key="video_script",
             )
             using_loomloom_scripts = (
@@ -5133,7 +5175,7 @@ def _render_script_settings(panel, params):
             params.video_terms = st.text_area(
                 field_label,
                 help=field_help,
-                height=130 if is_fooocus_source else 75,
+                height=110 if is_fooocus_source else 60,
                 key="video_terms",
                 placeholder="Cinematic scene 1, 8k...\nCinematic scene 2, 8k...\nCinematic scene 3, 8k..." if is_fooocus_source else None,
             )
@@ -7220,14 +7262,15 @@ def _render_subtitle_settings(panel, params):
                     "Shorts tarzı dinamik kelime vurgusu (karaoke), yumuşak gölgelendirme ve modern tipografi otomatik uygulanır."
                 )
 
-                if st.button(
-                    tr("Restore Default Subtitle Settings"),
-                    key="restore_default_subtitle_settings",
-                    icon=":material/restart_alt:",
-                    on_click=reset_subtitle_settings,
-                    use_container_width=True,
-                ):
-                    st.toast(tr("Default Subtitle Settings Restored"))
+                with st.container(key="subtitle_reset_action_row"):
+                    if st.button(
+                        tr("Restore Default Subtitle Settings"),
+                        key="restore_default_subtitle_settings",
+                        icon=":material/restart_alt:",
+                        on_click=reset_subtitle_settings,
+                        use_container_width=True,
+                    ):
+                        st.toast(tr("Default Subtitle Settings Restored"))
             else:
                 font_names = get_all_fonts()
                 saved_font_name = config.ui.get(
@@ -7502,14 +7545,15 @@ def _render_subtitle_settings(panel, params):
                 ):
                     st.warning(tr("Subtitle Font Does Not Support Text"))
 
-                if st.button(
-                    tr("Restore Default Subtitle Settings"),
-                    key="restore_default_subtitle_settings",
-                    icon=":material/restart_alt:",
-                    on_click=reset_subtitle_settings,
-                    use_container_width=True,
-                ):
-                    st.toast(tr("Default Subtitle Settings Restored"))
+                with st.container(key="subtitle_reset_action_row"):
+                    if st.button(
+                        tr("Restore Default Subtitle Settings"),
+                        key="restore_default_subtitle_settings",
+                        icon=":material/restart_alt:",
+                        on_click=reset_subtitle_settings,
+                        use_container_width=True,
+                    ):
+                        st.toast(tr("Default Subtitle Settings Restored"))
 
 
 def _render_generation_controls(
