@@ -788,6 +788,28 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.3);
         }
 
+        .badge-engine {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            bottom: auto !important;
+            right: auto !important;
+            height: auto !important;
+            width: auto !important;
+            display: inline-block;
+            background: rgba(147, 51, 234, 0.45);
+            color: #e9d5ff;
+            border: 1px solid rgba(192, 132, 252, 0.7);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 7px;
+            border-radius: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            line-height: normal;
+            pointer-events: none;
+            z-index: 5;
+        }
+
         /* Delete Confirm Dialog */
         .confirm-dialog {
             background: var(--bg-secondary);
@@ -1469,6 +1491,13 @@
 
                         <!-- Tab 4: Senaryo & Detay -->
                         <div class="tab-pane" id="tabPaneScript">
+                            <div id="modalCustomNotesContainer" style="margin-bottom: 12px; display: none;">
+                                <div style="font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                                    <span>📝</span> Yönetmen Talimatları & Özel Notlar:
+                                </div>
+                                <div class="script-box" id="modalCustomNotes" style="max-height: 80px; border-left: 3px solid #38bdf8; background: rgba(56, 189, 248, 0.05); color: #e2e8f0; font-size: 12px; font-style: italic;">-</div>
+                            </div>
+
                             <div style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">
                                 <span>Senaryo Metni:</span>
                                 <button class="btn btn-xs" onclick="copyToClipboard(document.getElementById('modalScript').innerText, this)">
@@ -1648,9 +1677,11 @@
                         ? `${API_PREFIX}/api/videos/${v.id}/thumbnail${cacheBuster}` 
                         : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400"><rect fill="%23161922" width="100%" height="100%"/><text fill="%23747d8c" font-size="20" font-family="sans-serif" x="50%" y="50%" text-anchor="middle">Önizleme Yok</text></svg>');
 
+                const displayTitle = v.clean_title || (v.social_pack && v.social_pack.titles && v.social_pack.titles.length > 0 ? v.social_pack.titles[0] : (v.title || 'Başlıksız Video'));
+
                 card.innerHTML = `
                     <div class="card-thumb-wrap ${isLandscape ? 'landscape' : ''}" onclick="openVideoModal('${v.id}')">
-                        <img class="card-thumb" src="${thumbUrl}" alt="${v.title}" loading="lazy" decoding="async">
+                        <img class="card-thumb" src="${thumbUrl}" alt="${escapeHtml(displayTitle)}" loading="lazy" decoding="async">
                         <div class="thumb-overlay">
                             <div class="play-btn-large">&#9654;</div>
                         </div>
@@ -1658,10 +1689,10 @@
                         <span class="badge-duration">${formatDuration(v.duration)}</span>
                         ${v.has_cover ? '<span class="badge-social" style="background: rgba(46, 213, 115, 0.25); color: #2ed573; border-color: rgba(46, 213, 115, 0.5); left: 10px; bottom: 10px; right: auto; top: auto; font-weight: 700;">🖼️ Kapaklı</span>' : ''}
                         ${v.has_social_pack ? '<span class="badge-social">🚀 Kit Hazır</span>' : ''}
-                        ${v.compositor === 'openmontage' ? '<span class="badge-social" style="background: rgba(147, 51, 234, 0.35); color: #d8b4fe; border-color: rgba(192, 132, 252, 0.6); left: 10px; top: 10px; right: auto; font-weight: 700; box-shadow: 0 0 10px rgba(168, 85, 247, 0.3);">💎 OpenMontage</span>' : ''}
+                        ${v.compositor === 'openmontage' ? '<span class="badge-engine">💎 OpenMontage</span>' : ''}
                     </div>
                     <div class="card-body">
-                        <div class="card-title" title="${v.title}">${v.title || 'Başlıksız Video'}</div>
+                        <div class="card-title" title="${escapeHtml(displayTitle)}">${escapeHtml(displayTitle)}</div>
                         <div class="card-meta">
                             <span>${formatDate(v.created_at)}</span>
                             <span>${v.compositor === 'openmontage' ? '<strong style="color: #c084fc;">💎 OpenMontage</strong>' : '🎬 MoviePy'}</span>
@@ -2234,10 +2265,9 @@
             try {
                 const res = await fetch(`${API_PREFIX}/api/videos/${videoId}`);
                 if (!res.ok) throw new Error('Video bulunamadı');
-                const v = await res.json();
                 currentVideo = v;
-
-                document.getElementById('modalVideoTitle').innerText = v.title || v.id;
+                const modalTitle = v.clean_title || (v.social_pack && v.social_pack.titles && v.social_pack.titles.length > 0 ? v.social_pack.titles[0] : (v.title || v.id));
+                document.getElementById('modalVideoTitle').innerText = modalTitle;
                 document.getElementById('modalDuration').innerText = `${formatDuration(v.duration)} (${v.duration} sn)`;
                 document.getElementById('modalAspect').innerText = v.aspect || '9:16';
                 document.getElementById('modalSize').innerText = formatFileSize(v.file_size);
@@ -2247,6 +2277,18 @@
                     engineElem.innerHTML = v.compositor === 'openmontage' ? '<strong style="color: #c084fc;">💎 OpenMontage</strong>' : '<strong>🎬 MoviePy</strong>';
                 }
                 document.getElementById('modalScript').innerText = v.script || '(Senaryo metni bulunamadı)';
+
+                // Display Custom Notes if available
+                const notesContainer = document.getElementById('modalCustomNotesContainer');
+                const notesElem = document.getElementById('modalCustomNotes');
+                if (notesContainer && notesElem) {
+                    if (v.custom_notes && v.custom_notes.trim()) {
+                        notesContainer.style.display = 'block';
+                        notesElem.innerText = v.custom_notes.trim();
+                    } else {
+                        notesContainer.style.display = 'none';
+                    }
+                }
 
                 // Display Storyboard Plan if available
                 const sbContainer = document.getElementById('modalStoryboardContainer');

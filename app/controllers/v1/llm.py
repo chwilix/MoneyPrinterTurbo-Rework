@@ -24,13 +24,17 @@ router = new_router(dependencies=[Depends(base.verify_token)])
     summary="Create a script for the video",
 )
 def generate_video_script(request: Request, body: VideoScriptRequest):
-    video_script = llm.generate_script(
-        video_subject=body.video_subject,
-        language=body.video_language,
-        paragraph_number=body.paragraph_number,
-        video_script_prompt=body.video_script_prompt,
-        custom_system_prompt=body.custom_system_prompt,
-    )
+    kwargs = {
+        "video_subject": body.video_subject,
+        "language": body.video_language,
+        "paragraph_number": body.paragraph_number,
+        "video_script_prompt": body.video_script_prompt,
+        "custom_system_prompt": body.custom_system_prompt,
+    }
+    custom_notes = getattr(body, "custom_notes", "") or ""
+    if custom_notes:
+        kwargs["custom_notes"] = custom_notes
+    video_script = llm.generate_script(**kwargs)
     response = {"video_script": video_script}
     return utils.get_response(200, response)
 
@@ -41,12 +45,16 @@ def generate_video_script(request: Request, body: VideoScriptRequest):
     summary="Generate video terms based on the video script",
 )
 def generate_video_terms(request: Request, body: VideoTermsRequest):
-    video_terms = llm.generate_terms(
-        video_subject=body.video_subject,
-        video_script=body.video_script,
-        amount=body.amount,
-        match_script_order=body.match_materials_to_script,
-    )
+    kwargs = {
+        "video_subject": body.video_subject,
+        "video_script": body.video_script,
+        "amount": body.amount,
+        "match_script_order": body.match_materials_to_script,
+    }
+    custom_notes = getattr(body, "custom_notes", "") or ""
+    if custom_notes:
+        kwargs["custom_notes"] = custom_notes
+    video_terms = llm.generate_terms(**kwargs)
     response = {"video_terms": video_terms}
     return utils.get_response(200, response)
 

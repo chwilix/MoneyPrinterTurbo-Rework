@@ -504,6 +504,7 @@ def _initialize_session_state():
 
     defaults = {
         "video_subject": "",
+        "custom_notes": "",
         "video_script": "",
         "video_terms": "",
         "paragraph_number_input": _saved_ui_number(
@@ -1320,6 +1321,7 @@ def _apply_restored_params(params):
 
     # 文案与高级脚本设置。
     st.session_state["video_subject"] = params.get("video_subject") or ""
+    st.session_state["custom_notes"] = params.get("custom_notes") or ""
     st.session_state["video_script"] = params.get("video_script") or ""
     st.session_state["video_terms"] = str(video_terms)
     _set_stable_widget_value(
@@ -4372,6 +4374,7 @@ def _render_local_script_generation(params):
                     paragraph_number=params.paragraph_number,
                     video_script_prompt=params.video_script_prompt,
                     custom_system_prompt=params.custom_system_prompt,
+                    custom_notes=params.custom_notes,
                     app_config=app_config_snapshot,
                 )
                 word_count = len(script.split()) if script else 0
@@ -4384,6 +4387,7 @@ def _render_local_script_generation(params):
                     script,
                     amount=calc_amount if params.match_materials_to_script else 5,
                     match_script_order=params.match_materials_to_script,
+                    custom_notes=params.custom_notes,
                     app_config=app_config_snapshot,
                 )
                 return script, terms
@@ -4435,6 +4439,7 @@ def _render_local_script_generation(params):
                     allow_progress=allow_prog,
                     allow_comparison=allow_comp,
                     graphic_position=pos_pref,
+                    custom_notes=params.custom_notes,
                     app_config=app_config_snapshot,
                 )
                 return plan
@@ -4864,6 +4869,19 @@ def _render_script_settings(panel, params):
                     label_visibility="collapsed",
                 ).strip()
 
+            with st.container(key="custom_notes_field"):
+                st.markdown(
+                    "**📝 Bu Videoya Özel Notlar (Yönetmen Talimatları)**",
+                    help="Bu videoda özellikle olmasını veya OLMAMASINI istediğiniz detaylar. Yapay zekâ bu direktifleri senaryo, sahne planı, görsel arama/üretim ve kurgu aşamalarında yalnızca bu video için dikkate alır. Global ayarları değiştirmez.",
+                )
+                params.custom_notes = st.text_area(
+                    "Bu Videoya Özel Notlar",
+                    placeholder="Örn: İnsan yüzü olmasın, teknik terim kullanma, hızlı kurgu olsun, esprili anlat, karanlık tonlar tercih et...",
+                    height=75,
+                    key="custom_notes",
+                    label_visibility="collapsed",
+                ).strip()
+
             video_languages = [
                 (tr("Auto Detect"), ""),
             ]
@@ -5052,6 +5070,7 @@ def _render_script_settings(panel, params):
                                 params.video_script,
                                 amount=calc_amount if params.match_materials_to_script else 5,
                                 match_script_order=params.match_materials_to_script,
+                                custom_notes=params.custom_notes,
                                 app_config=app_config_snapshot,
                             ),
                         )

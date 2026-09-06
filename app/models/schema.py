@@ -86,6 +86,7 @@ class VideoParams(BaseModel):
     """
 
     video_subject: str
+    custom_notes: Optional[str] = ""  # Specific director notes / instructions (do's & don'ts) for this video
     video_script: str = ""  # Script used to generate the video
     video_terms: Optional[str | list] = None  # Keywords used to generate the video
     video_aspect: Optional[VideoAspect] = VideoAspect.portrait.value
@@ -198,6 +199,7 @@ class VideoScriptParams:
     """
 
     video_subject: Optional[str] = "春天的花海"
+    custom_notes: Optional[str] = ""
     video_language: Optional[str] = ""
     paragraph_number: int = Field(default=1, ge=1, le=10)
     video_script_prompt: str = Field(default="", max_length=2000)
@@ -215,6 +217,7 @@ class VideoTermsParams:
     """
 
     video_subject: Optional[str] = "春天的花海"
+    custom_notes: Optional[str] = ""
     video_script: Optional[str] = (
         "春天的花海，如诗如画般展现在眼前。万物复苏的季节里，大地披上了一袭绚丽多彩的盛装。金黄的迎春、粉嫩的樱花、洁白的梨花、艳丽的郁金香……"
     )

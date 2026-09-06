@@ -171,6 +171,12 @@ def ingest_task_video(
         else:
             compositor = "moviepy"
 
+        custom_notes = ""
+        if hasattr(params, "custom_notes"):
+            custom_notes = getattr(params, "custom_notes", "") or ""
+        elif isinstance(params, dict):
+            custom_notes = params.get("custom_notes", "") or ""
+
         storyboard_plan = None
         if hasattr(params, "storyboard_plan"):
             storyboard_plan = getattr(params, "storyboard_plan", None)
@@ -199,6 +205,7 @@ def ingest_task_video(
         "task_id": task_id,
         "title": subject,
         "subject": subject,
+        "custom_notes": custom_notes,
         "script": video_script,
         "duration": round(duration, 2),
         "aspect": aspect,
@@ -217,7 +224,14 @@ def ingest_task_video(
         social_pack = llm.generate_social_pack(video_subject=subject, video_script=video_script)
         if social_pack:
             metadata["social_pack"] = social_pack
+            if social_pack.get("titles") and len(social_pack["titles"]) > 0:
+                metadata["title"] = social_pack["titles"][0]
     except Exception as e:
+        logger.warning(f"could not auto-generate social pack during ingestion for {video_id}: {e}")
+
+    clean_t = resolve_clean_video_title(metadata)
+    metadata["title"] = clean_t
+    metadata["clean_title"] = clean_t
         logger.warning(f"could not auto-generate social pack during ingestion for {video_id}: {e}")
 
     with open(dest_meta, "w", encoding="utf-8") as f:
@@ -291,6 +305,47 @@ def cleanup_task_cache(task_id: str = "", keep_final_video: bool = False) -> Non
     os.makedirs(tasks_root, exist_ok=True)
 
 
+def resolve_clean_video_title(metadata: Dict[str, Any]) -> str:
+    """Extracts a concise, human-friendly video title rather than raw generation prompt."""
+    # 1. Prioritize viral title from social pack if available
+    social_pack = metadata.get("social_pack") or {}
+    titles = social_pack.get("titles") or []
+    if titles and isinstance(titles, list) and len(titles) > 0 and titles[0].strip():
+        return titles[0].strip()
+
+    title = (metadata.get("title") or metadata.get("subject") or "").strip()
+
+    # 2. Check if current title is an instruction/prompt
+    prompt_indicators = [
+        "saniyelik", "video hazırla", "video oluştur", "sahne kullan", "dikey video", "türkçe dikey",
+        "anlatan", "hakkında bir video", "girişte", "sayaç kartı", "ilerleme çubuğu", "aşama kullan",
+    ]
+    is_prompt = any(ind in title.lower() for ind in prompt_indicators) or len(title) > 60
+
+    if is_prompt:
+        # Check storyboard plan for a clean title or label
+        storyboard = metadata.get("storyboard_plan") or []
+        if storyboard and isinstance(storyboard, list) and len(storyboard) > 0:
+            first_scene = storyboard[0]
+            mg = first_scene.get("motion_graphic") or {}
+            stat_label = mg.get("stat_label") or ""
+            mg_title = mg.get("title") or ""
+            if stat_label and 3 < len(stat_label) <= 45:
+                return stat_label
+            if mg_title and 3 < len(mg_title) <= 45:
+                return mg_title
+
+        # Check script opening line
+        script = (metadata.get("script") or "").strip()
+        if script:
+            first_line = script.split("\n")[0].strip()
+            first_sent = first_line.split(".")[0].strip()
+            if first_sent and len(first_sent) <= 60:
+                return first_sent
+
+    return title or "Başlıksız Video"
+
+
 def list_videos(query: str = "") -> List[Dict[str, Any]]:
     """Returns a list of all Backlot videos sorted by creation date descending."""
     videos_dir = get_backlot_videos_dir(create=True)
@@ -362,6 +417,10 @@ def list_videos(query: str = "") -> List[Dict[str, Any]]:
                 and isinstance(metadata.get("social_pack"), dict)
                 and metadata.get("social_pack", {}).get("titles")
             )
+            clean_t = resolve_clean_video_title(metadata)
+            metadata["clean_title"] = clean_t
+            if len(metadata.get("title", "")) > 60 or any(ind in metadata.get("title", "").lower() for ind in ["saniyelik", "video hazırla", "video oluştur"]):
+                metadata["title"] = clean_t
 
             results.append(metadata)
     except Exception as e:
@@ -389,6 +448,11 @@ def get_video(video_id: str) -> Optional[Dict[str, Any]]:
                 metadata = json.load(f)
         except Exception:
             pass
+
+    clean_t = resolve_clean_video_title(metadata)
+    metadata["clean_title"] = clean_t
+    if len(metadata.get("title", "")) > 60 or any(ind in metadata.get("title", "").lower() for ind in ["saniyelik", "video hazırla", "video oluştur"]):
+        metadata["title"] = clean_t
 
     metadata["id"] = video_id
     metadata["video_path"] = video_path

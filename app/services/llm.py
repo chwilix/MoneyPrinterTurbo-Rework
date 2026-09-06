@@ -747,6 +747,7 @@ def build_script_prompt(
     paragraph_number: int = 1,
     video_script_prompt: str = "",
     custom_system_prompt: str = "",
+    custom_notes: str = "",
 ) -> str:
     paragraph_number = _normalize_script_paragraph_number(paragraph_number)
     video_script_prompt = _limit_script_text(
@@ -767,6 +768,13 @@ def build_script_prompt(
 """.rstrip()
     if language:
         prompt += f"\n- language: {language}"
+    if custom_notes and custom_notes.strip():
+        prompt += f"""
+
+# Specific Director Instructions (Do's and Don'ts for this Video):
+{custom_notes.strip()}
+(CRITICAL: Strictly adhere to these instructions. Seamlessly incorporate requested elements and strictly exclude any forbidden/unwanted elements.)
+""".rstrip()
     if video_script_prompt:
         prompt += f"""
 
@@ -783,6 +791,7 @@ def generate_script(
     paragraph_number: int = 1,
     video_script_prompt: str = "",
     custom_system_prompt: str = "",
+    custom_notes: str = "",
     app_config=None,
 ) -> str:
     paragraph_number = _normalize_script_paragraph_number(paragraph_number)
@@ -798,11 +807,13 @@ def generate_script(
         paragraph_number=paragraph_number,
         video_script_prompt=video_script_prompt,
         custom_system_prompt=custom_system_prompt,
+        custom_notes=custom_notes,
     )
     final_script = ""
     logger.info(
         "generating video script: "
         f"subject={video_subject}, paragraph_number={paragraph_number}, "
+        f"has_custom_notes={bool(custom_notes.strip())}, "
         f"has_custom_prompt={bool(video_script_prompt.strip())}, "
         f"has_custom_system_prompt={bool(custom_system_prompt.strip())}"
     )
@@ -951,6 +962,7 @@ def generate_terms(
     video_script: str,
     amount: int = 5,
     match_script_order: bool = False,
+    custom_notes: str = "",
     app_config=None,
 ) -> List[str]:
     # Dynamically compute ideal amount based on script length
@@ -986,6 +998,14 @@ def generate_terms(
             '"search term 4", "search term 5"]'
         )
 
+    custom_notes_constraint = ""
+    if custom_notes and custom_notes.strip():
+        custom_notes_constraint = f"""
+9. Specific Director Visual Instructions:
+{custom_notes.strip()}
+(CRITICAL: Generated search terms MUST strictly follow these rules, avoiding any forbidden/unwanted visual elements and focusing on requested themes.)
+"""
+
     prompt = f"""
 # Role: Video Search Terms Generator
 
@@ -1002,7 +1022,7 @@ def generate_terms(
 7. You must only return the json-array of strings. You must not return anything else. You must not return the script.
 8. Reply with english search terms only.
 {ordering_rule}
-
+{custom_notes_constraint}
 ## Output Example:
 {output_example}
 
@@ -1785,9 +1805,12 @@ def build_storyboard_prompt(
     allow_progress: bool = True,
     allow_comparison: bool = True,
     graphic_position: str = "auto",
+    custom_notes: str = "",
 ) -> str:
     lang_name = "Turkish" if language in ["tr", "tr-TR", "tr_TR"] else "English" if language.startswith("en") else language or "Turkish"
     extra_req = f"\nAdditional User Requirements: {custom_requirements}" if custom_requirements else ""
+    if custom_notes and custom_notes.strip():
+        extra_req += f"\n\n### Specific Director Instructions (Do's and Don'ts for this Video):\n{custom_notes.strip()}\n(CRITICAL: Strictly adhere to these instructions. Incorporate requested visual elements/styles, and strictly exclude any forbidden/unwanted visual elements or themes in visual_prompt and stock_search_terms.)"
     script_context = f"\nUse or adapt this existing script:\n{existing_script}" if existing_script else ""
 
     effective_scene_count = scene_count if (scene_count and scene_count > 1) else 5
@@ -2025,6 +2048,7 @@ def generate_storyboard_plan(
     allow_progress: bool = True,
     allow_comparison: bool = True,
     graphic_position: str = "auto",
+    custom_notes: str = "",
     app_config=None,
 ) -> List[dict]:
     """
@@ -2043,6 +2067,7 @@ def generate_storyboard_plan(
         allow_progress=allow_progress,
         allow_comparison=allow_comparison,
         graphic_position=graphic_position,
+        custom_notes=custom_notes,
     )
     logger.info(f"generating storyboard plan for '{video_subject[:50]}' ({scene_count} scenes)...")
 
