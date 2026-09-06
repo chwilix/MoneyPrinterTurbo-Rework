@@ -4837,7 +4837,7 @@ def _get_current_video_source() -> str:
 def _render_script_settings(panel, params):
     """渲染文案设置并更新生成参数。"""
     with panel:
-        with st.container(border=True):
+        with st.container(border=True, key="panel_script_settings"):
             st.write(tr("Video Script Settings"))
             # 标签行需要容纳“配置大模型”入口，因此无法继续使用 text_area
             # 内置标签。把标签和输入框收进同一个字段容器后，可覆盖内部间距，
@@ -4864,7 +4864,7 @@ def _render_script_settings(panel, params):
                 params.video_subject = st.text_area(
                     tr("Video Subject"),
                     placeholder=tr("Video Subject Placeholder"),
-                    height=96,
+                    height=80,
                     key="video_subject",
                     label_visibility="collapsed",
                 ).strip()
@@ -4877,7 +4877,7 @@ def _render_script_settings(panel, params):
                 params.custom_notes = st.text_area(
                     "Bu Videoya Özel Notlar",
                     placeholder="Örn: İnsan yüzü olmasın, teknik terim kullanma, hızlı kurgu olsun, esprili anlat, karanlık tonlar tercih et...",
-                    height=75,
+                    height=65,
                     key="custom_notes",
                     label_visibility="collapsed",
                 ).strip()
@@ -5036,7 +5036,7 @@ def _render_script_settings(panel, params):
             params.video_script = st.text_area(
                 tr("Video Script"),
                 help=tr("Video Script Help"),
-                height=180,
+                height=115,
                 key="video_script",
             )
             using_loomloom_scripts = (
@@ -5133,7 +5133,7 @@ def _render_script_settings(panel, params):
             params.video_terms = st.text_area(
                 field_label,
                 help=field_help,
-                height=180 if is_fooocus_source else 100,
+                height=130 if is_fooocus_source else 75,
                 key="video_terms",
                 placeholder="Cinematic scene 1, 8k...\nCinematic scene 2, 8k...\nCinematic scene 3, 8k..." if is_fooocus_source else None,
             )
@@ -5143,7 +5143,7 @@ def _render_video_settings(panel, params):
     """渲染视频设置并返回本次选择的本地素材。"""
     uploaded_files = []
     with panel:
-        with st.container(border=True):
+        with st.container(border=True, key="panel_video_settings"):
             st.write(tr("Video Settings"))
             video_concat_modes = [
                 (tr("Sequential"), "sequential"),
@@ -6602,7 +6602,7 @@ def _render_background_music_settings(params, elevenlabs_api_key_rendered=False)
 def _render_audio_settings(panel, params):
     """渲染音频设置并返回上传音频与当前配音模式。"""
     with panel:
-        with st.container(border=True):
+        with st.container(border=True, key="panel_audio_settings"):
             st.write(tr("Audio Settings"))
 
             # 配音方式是音频设置的一级状态，负责明确区分自动配音、用户上传和无配音。
@@ -7112,7 +7112,7 @@ def _render_audio_settings(panel, params):
 def _render_subtitle_settings(panel, params):
     """渲染字幕设置并更新生成参数。"""
     with panel:
-        with st.container(border=True):
+        with st.container(border=True, key="panel_subtitle_settings"):
             st.write(tr("Subtitle Settings"))
             st.session_state.setdefault(
                 "subtitle_enabled_checkbox",
