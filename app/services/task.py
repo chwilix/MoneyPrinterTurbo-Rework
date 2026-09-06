@@ -347,15 +347,30 @@ def generate_terms(task_id, params, video_script):
     logger.info("\n\n## generating video terms")
     video_terms = params.video_terms
     if not video_terms:
-        # 开启素材按文案顺序匹配后，关键词本身也必须按脚本叙事顺序生成；
-        # 否则后续即使顺序下载和顺序拼接，也只能复用一组全局主题词，
-        # 无法改善“后面内容的画面提前出现”的问题。
-        video_terms = llm.generate_terms(
-            video_subject=params.video_subject,
-            video_script=video_script,
-            amount=8 if params.match_materials_to_script else 5,
-            match_script_order=params.match_materials_to_script,
-        )
+        sb_plan = getattr(params, "storyboard_plan", None)
+        if sb_plan:
+            if params.video_source == "openai_image":
+                video_terms = [
+                    s.get("visual_prompt", "").strip()
+                    for s in sb_plan
+                    if s.get("visual_prompt", "").strip()
+                ]
+            else:
+                video_terms = [
+                    (s.get("stock_search_terms") or s.get("visual_prompt", "")).strip()
+                    for s in sb_plan
+                    if (s.get("stock_search_terms") or s.get("visual_prompt", "")).strip()
+                ]
+        if not video_terms:
+            # 开启素材按文案顺序匹配后，关键词本身也必须按脚本叙事顺序生成；
+            # 否则后续即使顺序下载和顺序拼接，也只能复用一组全局主题词，
+            # 无法改善“后面内容的画面提前出现”的问题。
+            video_terms = llm.generate_terms(
+                video_subject=params.video_subject,
+                video_script=video_script,
+                amount=8 if params.match_materials_to_script else 5,
+                match_script_order=params.match_materials_to_script,
+            )
     else:
         if isinstance(video_terms, str):
             if "\n" in video_terms:
@@ -379,7 +394,7 @@ def generate_terms(task_id, params, video_script):
 
     # 可选的 TwelveLabs Marengo 语义重排：未启用时返回原顺序，无任何副作用。
     # 顺序匹配模式下关键词顺序本身就是脚本叙事顺序，必须保持原样，故跳过。
-    if not params.match_materials_to_script:
+    if not params.match_materials_to_script and not getattr(params, "storyboard_plan", None):
         video_terms = twelvelabs.rerank_terms_by_subject(
             video_subject=params.video_subject,
             search_terms=video_terms,
@@ -748,6 +763,20 @@ def get_video_materials(
         # 顺序匹配模式只在用户显式开启时生效。这里强制素材下载按关键词顺序
         # 轮询，避免某个早期关键词下载太多素材，把后续脚本主题挤出最终时间线。
         try:
+            effective_clip_duration = params.video_clip_duration
+            sb_plan = getattr(params, "storyboard_plan", None)
+            if sb_plan and len(sb_plan) > 0:
+                if params.video_source != "openai_image":
+                    sb_terms = [
+                        (s.get("stock_search_terms") or s.get("visual_prompt", "")).strip()
+                        for s in sb_plan
+                        if (s.get("stock_search_terms") or s.get("visual_prompt", "")).strip()
+                    ]
+                    if sb_terms:
+                        video_terms = sb_terms
+                # Each storyboard scene is 1 visual clip; calculate duration so exactly 1 clip per term is downloaded
+                effective_clip_duration = max(effective_clip_duration, math.ceil(audio_duration / len(sb_plan)))
+
             downloaded_videos = material.download_videos(
                 task_id=task_id,
                 search_terms=video_terms,
@@ -755,12 +784,12 @@ def get_video_materials(
                 video_aspect=params.video_aspect,
                 video_concat_mode=(
                     VideoConcatMode.sequential
-                    if params.match_materials_to_script
+                    if (params.match_materials_to_script or sb_plan)
                     else params.video_concat_mode
                 ),
                 audio_duration=audio_duration * params.video_count,
-                max_clip_duration=params.video_clip_duration,
-                match_script_order=params.match_materials_to_script,
+                max_clip_duration=effective_clip_duration,
+                match_script_order=bool(params.match_materials_to_script or sb_plan),
             )
         except volcengine_seedance.VolcEngineSeedanceError as exc:
             # 未确认状态和已生成但下载失败都对应一个可在方舟控制台恢复的远端
@@ -874,7 +903,7 @@ def generate_final_videos(
     )
     # 多视频生成默认会打散素材以增加差异；但“按文案顺序匹配素材”追求的是
     # 时间线稳定性和可解释性，所以开启后所有输出都使用顺序拼接。
-    if params.match_materials_to_script:
+    if params.match_materials_to_script or getattr(params, "storyboard_plan", None):
         video_concat_mode = VideoConcatMode.sequential
     elif params.video_count == 1:
         video_concat_mode = params.video_concat_mode
@@ -882,33 +911,15 @@ def generate_final_videos(
         video_concat_mode = VideoConcatMode.random
     video_transition_mode = params.video_transition_mode
 
+    compositor = getattr(params, "video_compositor", "moviepy") or "moviepy"
     _progress = 50
     for i in range(params.video_count):
         index = i + 1
         combined_video_path = path.join(
             utils.task_dir(task_id), f"combined-{index}.mp4"
         )
-        logger.info(f"\n\n## combining video: {index} => {combined_video_path}")
-        video.combine_videos(
-            combined_video_path=combined_video_path,
-            video_paths=downloaded_videos,
-            audio_file=audio_file,
-            video_aspect=params.video_aspect,
-            video_fit_mode=params.video_fit_mode,
-            video_concat_mode=video_concat_mode,
-            video_transition_mode=video_transition_mode,
-            max_clip_duration=params.video_clip_duration,
-            threads=params.n_threads,
-            clip_speed=params.video_clip_speed,
-        )
-
-        _progress += 50 / params.video_count / 2
-        sm.state.update_task(task_id, progress=_progress)
-
         final_video_path = path.join(utils.task_dir(task_id), f"final-{index}.mp4")
 
-        # 视频配乐模式先明确禁用默认 BGM 解析，避免旧任务残留的 bgm_file 被
-        # 误用。只有音量大于 0 才生成代理并调用付费 API；0 音量统一跳过。
         bgm_file_override = "" if video_music_provider else None
         if video_music_requested:
             service = video_music_provider["service"]
@@ -919,16 +930,16 @@ def generate_final_videos(
                 (f"{params.bgm_type}-bgm-{index}{video_music_provider['suffix']}"),
             )
             try:
+                # If combined_video_path doesn't exist yet, we can pass audio_file or first video
+                probe_video = downloaded_videos[0] if downloaded_videos else ""
                 service.generate_bgm(
-                    video_path=combined_video_path,
+                    video_path=probe_video,
                     output_path=generated_bgm_path,
                     video_duration=audio_duration,
                     prompt=_get_video_music_prompt(params),
                 )
                 bgm_file_override = generated_bgm_path
             except video_music_provider["error_type"] as exc:
-                # 视频、旁白和字幕都已生成时，第三方配乐临时失败不应浪费整条
-                # 任务。当前视频明确禁用 BGM，并把降级结果返回 WebUI 提醒用户。
                 logger.warning(
                     f"{display_name} BGM generation failed: task_id={task_id}, "
                     f"video_index={index}, error={exc}"
@@ -936,29 +947,80 @@ def generate_final_videos(
                 bgm_file_override = ""
                 warnings.append({"code": warning_code, "video_index": index})
 
-        logger.info(f"\n\n## generating video: {index} => {final_video_path}")
-        bgm_mix_succeeded = video.generate_video(
-            video_path=combined_video_path,
-            audio_path=audio_file,
-            subtitle_path=subtitle_path,
-            output_file=final_video_path,
-            params=params,
-            bgm_file_override=bgm_file_override,
-        )
-        if (
-            video_music_provider is not None
-            and bgm_file_override
-            and not bgm_mix_succeeded
-        ):
-            # 第三方已成功返回并通过 FFmpeg 校验，但 MoviePy 最终混音仍可能
-            # 因运行环境失败。视频服务会保留无 BGM 成片；API 生成失败时
-            # override 为空，因此不会重复追加警告。
-            warnings.append(
-                {
-                    "code": video_music_provider["warning_code"],
-                    "video_index": index,
-                }
+        # Dual Engine Selection: OpenMontage (Remotion) vs Classic MoviePy
+        render_done = False
+        if compositor == "openmontage":
+            from app.services import openmontage_adapter
+            if openmontage_adapter.is_available():
+                logger.info(f"\n\n## [OpenMontage] Rendering video {index} => {final_video_path}")
+                sm.state.update_task(task_id, progress=_progress + 10)
+                try:
+                    render_done = openmontage_adapter.render_openmontage_video(
+                        task_id=task_id,
+                        downloaded_materials=downloaded_videos,
+                        audio_path=audio_file,
+                        subtitle_path=subtitle_path,
+                        output_file=final_video_path,
+                        params=params,
+                        audio_duration=audio_duration,
+                        bgm_file_override=bgm_file_override,
+                    )
+                    if render_done and os.path.isfile(final_video_path):
+                        # Keep combined_video_path populated for consistency
+                        try:
+                            shutil.copy2(final_video_path, combined_video_path)
+                        except Exception:
+                            pass
+                except Exception as e:
+                    logger.error(f"[OpenMontage] render encountered an error: {e}")
+                    render_done = False
+
+            if not render_done:
+                logger.warning(
+                    f"[OpenMontage] Falling back to classic MoviePy engine for task: {task_id}"
+                )
+
+        if not render_done:
+            logger.info(f"\n\n## [MoviePy] combining video: {index} => {combined_video_path}")
+            video.combine_videos(
+                combined_video_path=combined_video_path,
+                video_paths=downloaded_videos,
+                audio_file=audio_file,
+                video_aspect=params.video_aspect,
+                video_fit_mode=params.video_fit_mode,
+                video_concat_mode=video_concat_mode,
+                video_transition_mode=video_transition_mode,
+                max_clip_duration=params.video_clip_duration,
+                threads=params.n_threads,
+                clip_speed=params.video_clip_speed,
             )
+
+            _progress += 50 / params.video_count / 2
+            sm.state.update_task(task_id, progress=_progress)
+
+            logger.info(f"\n\n## [MoviePy] generating video: {index} => {final_video_path}")
+            bgm_mix_succeeded = video.generate_video(
+                video_path=combined_video_path,
+                audio_path=audio_file,
+                subtitle_path=subtitle_path,
+                output_file=final_video_path,
+                params=params,
+                bgm_file_override=bgm_file_override,
+            )
+            if (
+                video_music_provider is not None
+                and bgm_file_override
+                and not bgm_mix_succeeded
+            ):
+                # 第三方已成功返回并通过 FFmpeg 校验，但 MoviePy 最终混音仍可能
+                # 因运行环境失败。视频服务会保留无 BGM 成片；API 生成失败时
+                # override 为空，因此不会重复追加警告。
+                warnings.append(
+                    {
+                        "code": video_music_provider["warning_code"],
+                        "video_index": index,
+                    }
+                )
 
         _progress += 50 / params.video_count / 2
         sm.state.update_task(task_id, progress=_progress)

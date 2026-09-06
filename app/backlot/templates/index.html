@@ -1268,6 +1268,7 @@
                             <span>⏱️ <strong style="color: var(--text-primary);" id="modalDuration">-</strong></span>
                             <span>📐 <strong style="color: var(--text-primary);" id="modalAspect">-</strong></span>
                             <span>💾 <strong style="color: var(--text-primary);" id="modalSize">-</strong></span>
+                            <span>⚙️ <span id="modalEngine">-</span></span>
                             <span>📅 <strong style="color: var(--text-primary);" id="modalDate">-</strong></span>
                         </div>
 
@@ -1474,7 +1475,14 @@
                                     <span>📋</span> Kopyala
                                 </button>
                             </div>
-                            <div class="script-box" id="modalScript" style="max-height: 280px;">-</div>
+                            <div class="script-box" id="modalScript" style="max-height: 180px;">-</div>
+
+                            <div id="modalStoryboardContainer" style="margin-top: 14px; display: none;">
+                                <div style="font-size: 13px; font-weight: 700; color: #c084fc; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                                    <span>🎬</span> Akıllı Sahne Planı (OpenMontage Storyboard)
+                                </div>
+                                <div id="modalStoryboardList" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;"></div>
+                            </div>
                         </div>
                     </div>
 
@@ -1650,11 +1658,13 @@
                         <span class="badge-duration">${formatDuration(v.duration)}</span>
                         ${v.has_cover ? '<span class="badge-social" style="background: rgba(46, 213, 115, 0.25); color: #2ed573; border-color: rgba(46, 213, 115, 0.5); left: 10px; bottom: 10px; right: auto; top: auto; font-weight: 700;">🖼️ Kapaklı</span>' : ''}
                         ${v.has_social_pack ? '<span class="badge-social">🚀 Kit Hazır</span>' : ''}
+                        ${v.compositor === 'openmontage' ? '<span class="badge-social" style="background: rgba(147, 51, 234, 0.35); color: #d8b4fe; border-color: rgba(192, 132, 252, 0.6); left: 10px; top: 10px; right: auto; font-weight: 700; box-shadow: 0 0 10px rgba(168, 85, 247, 0.3);">💎 OpenMontage</span>' : ''}
                     </div>
                     <div class="card-body">
                         <div class="card-title" title="${v.title}">${v.title || 'Başlıksız Video'}</div>
                         <div class="card-meta">
                             <span>${formatDate(v.created_at)}</span>
+                            <span>${v.compositor === 'openmontage' ? '<strong style="color: #c084fc;">💎 OpenMontage</strong>' : '🎬 MoviePy'}</span>
                             <span>${formatFileSize(v.file_size)}</span>
                         </div>
                         <div class="card-actions" style="flex-direction: column; gap: 6px;">
@@ -2232,7 +2242,33 @@
                 document.getElementById('modalAspect').innerText = v.aspect || '9:16';
                 document.getElementById('modalSize').innerText = formatFileSize(v.file_size);
                 document.getElementById('modalDate').innerText = formatDate(v.created_at);
+                const engineElem = document.getElementById('modalEngine');
+                if (engineElem) {
+                    engineElem.innerHTML = v.compositor === 'openmontage' ? '<strong style="color: #c084fc;">💎 OpenMontage</strong>' : '<strong>🎬 MoviePy</strong>';
+                }
                 document.getElementById('modalScript').innerText = v.script || '(Senaryo metni bulunamadı)';
+
+                // Display Storyboard Plan if available
+                const sbContainer = document.getElementById('modalStoryboardContainer');
+                const sbList = document.getElementById('modalStoryboardList');
+                if (sbContainer && sbList) {
+                    if (v.storyboard_plan && Array.isArray(v.storyboard_plan) && v.storyboard_plan.length > 0) {
+                        sbContainer.style.display = 'block';
+                        sbList.innerHTML = v.storyboard_plan.map(s => `
+                            <div style="background: rgba(147, 51, 234, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 6px; padding: 8px 10px; font-size: 11.5px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #d8b4fe; font-weight: 700;">
+                                    <span>Sahne #${s.scene_index || 1} ${s.screen_text ? '— 🏷️ ' + s.screen_text : ''}</span>
+                                    <span style="opacity: 0.85; font-weight: normal; font-size: 10.5px;">🎥 ${s.ken_burns || 'zoom-in'}</span>
+                                </div>
+                                <div style="color: var(--text-primary); margin-bottom: 3px;">🗣️ ${s.sentence || ''}</div>
+                                <div style="color: var(--text-muted); font-size: 11px;">🎨 <em>${s.visual_prompt || ''}</em></div>
+                            </div>
+                        `).join('');
+                    } else {
+                        sbContainer.style.display = 'none';
+                    }
+                }
+
                 document.getElementById('modalDownloadBtn').href = `${API_PREFIX}/api/videos/${v.id}/download`;
 
                 // Display Social Media Kit

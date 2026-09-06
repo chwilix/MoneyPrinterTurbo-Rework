@@ -146,20 +146,17 @@ def _extract_qwen_generation_text(response) -> str:
 
 
 def _find_codex_executable() -> str | None:
-    """Find the path to the codex executable on the system."""
-    exe = shutil.which("codex") or shutil.which("codex.exe")
-    if exe and os.path.exists(exe):
-        return exe
+    """Find the path to the real codex.exe executable on the system."""
     local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
-        matches = glob.glob(
+        matches = [m for m in glob.glob(
             os.path.join(local_app_data, "OpenAI", "Codex", "bin", "*", "codex.exe")
-        )
+        ) if os.path.isfile(m)]
         if matches:
             return matches[-1]
     user_profile = os.environ.get("USERPROFILE")
     if user_profile:
-        matches = glob.glob(
+        matches = [m for m in glob.glob(
             os.path.join(
                 user_profile,
                 "AppData",
@@ -170,9 +167,12 @@ def _find_codex_executable() -> str | None:
                 "*",
                 "codex.exe",
             )
-        )
+        ) if os.path.isfile(m)]
         if matches:
             return matches[-1]
+    exe = shutil.which("codex.exe") or shutil.which("codex")
+    if exe and os.path.exists(exe):
+        return exe
     return None
 
 
@@ -1770,11 +1770,168 @@ def generate_thumbnail_prompt(
         if i < _max_retries - 1:
             logger.warning(f"retrying thumbnail prompt generation... {i + 1}")
 
-    logger.warning("falling back to heuristic thumbnail prompt")
-    return _fallback_thumbnail_prompt(video_subject, video_script)
+# =============================================================================
+# Intelligent Storyboard Planner (Cümle + Görsel + Ekran Yazısı Kurgu Planı)
+# =============================================================================
+
+def build_storyboard_prompt(
+    video_subject: str,
+    language: str = "tr",
+    scene_count: int = 5,
+    custom_requirements: str = "",
+    existing_script: str = "",
+) -> str:
+    lang_name = "Turkish" if language in ["tr", "tr-TR", "tr_TR"] else "English" if language.startswith("en") else language or "Turkish"
+    extra_req = f"\nAdditional User Requirements: {custom_requirements}" if custom_requirements else ""
+    script_context = f"\nUse or adapt this existing script:\n{existing_script}" if existing_script else ""
+
+    effective_scene_count = scene_count if (scene_count and scene_count > 1) else 5
+
+    return f"""
+# Role: Professional Viral Video Director & Storyboard Architect
+
+## Goal:
+Plan an elite, cinematic, high-retention video storyboard for TikTok, YouTube Shorts, and Instagram Reels.
+The video subject is: "{video_subject}"
+Number of scenes: {effective_scene_count} (if user specified specific steps in the prompt, adapt scene count to match those steps naturally, between 4 to 7 scenes)
+Narration Language: {lang_name}
+{extra_req}
+{script_context}
+
+## Instructions:
+For each sequential scene (1 to {effective_scene_count}), create:
+1. `scene_index`: integer (1 to {effective_scene_count}).
+2. `sentence`: Exactly what is spoken by the voiceover during this scene in {lang_name}. Must be punchy, dramatic, compelling, concise (10-18 words per scene).
+3. `stock_search_terms`: Exactly 2 to 4 concrete English words describing the physical action or subject, optimized for stock footage search on Pexels / Pixabay (e.g. "coffee harvest cherries", "coffee beans roasting", "coffee grinder machine", "pour over coffee", "steaming coffee cup"). DO NOT include buzzwords like 'cinematic', '8k', 'photorealistic', 'lighting'. Only concrete physical search keywords!
+4. `visual_prompt`: Detailed, photorealistic English visual prompt describing the scene for Fooocus AI image generator (RTX 4050 / Juggernaut XL). Must describe realistic subjects, camera angle, volumetric dramatic lighting, 8k, photorealistic.
+5. `screen_text`: Viral on-screen punchline / kinetic title in {lang_name} (2-4 WORDS ONLY, ALL CAPS, e.g. "GİZLİ PROJE", "1945 YILI", "ŞOK GERÇEK", "DİKKAT EDİN"). This text will appear animated on screen while this sentence is spoken.
+6. `ken_burns`: Camera motion ("zoom-in", "pan-left", "zoom-out", or "pan-right").
+
+## Output Format:
+Return ONLY a valid JSON array of objects. Do not include markdown formatting or commentary.
+Example:
+[
+  {{
+    "scene_index": 1,
+    "sentence": "1945 yılında dünyanın en gizli sığınağında başlatılan bu deney, insanlık tarihini değiştirecekti.",
+    "stock_search_terms": "vintage underground laboratory",
+    "visual_prompt": "Cinematic underground bunker laboratory in 1945, glowing vacuum tubes, amber lights, vintage computers, dramatic shadows, 8k photorealistic",
+    "screen_text": "GİZLİ 1945 DENEYİ",
+    "ken_burns": "zoom-in"
+  }},
+  {{
+    "scene_index": 2,
+    "sentence": "Bilim insanları insan bilincini dijital bir ortama aktarmayı hedefliyorlardı.",
+    "stock_search_terms": "neural network digital",
+    "visual_prompt": "Futuristic glowing neural brain network transferring digital light pulses into retro computer terminal, moody volumetric lighting, photorealistic",
+    "screen_text": "DİJİTAL BİLİNÇ",
+    "ken_burns": "pan-left"
+  }}
+]
+""".strip()
+
+
+def _parse_storyboard_plan(response: str, scene_count: int = 5) -> List[dict]:
+    clean = _strip_code_fence(response).strip()
+    match = re.search(r"\[.*\]", clean, re.DOTALL)
+    if match:
+        clean = match.group(0)
+
+    scenes = json.loads(clean)
+    if not isinstance(scenes, list) or len(scenes) == 0:
+        raise ValueError("Storyboard response is not a valid list")
+
+    kb_cycle = ["zoom-in", "pan-left", "zoom-out", "pan-right"]
+    normalized = []
+    for idx, s in enumerate(scenes, 1):
+        sentence = str(s.get("sentence", "")).strip()
+        visual_prompt = str(s.get("visual_prompt", "")).strip()
+        stock_search_terms = str(s.get("stock_search_terms", "")).strip()
+        if not stock_search_terms and visual_prompt:
+            # Fallback: extract 2-3 clean keywords
+            clean_words = [
+                w for w in re.split(r"[, \.\-]+", visual_prompt)
+                if len(w) > 2 and w.lower() not in (
+                    "cinematic", "photorealistic", "detailed", "lighting", "ultra",
+                    "hyper", "close", "scene", "view", "representing", "shot", "8k"
+                )
+            ]
+            stock_search_terms = " ".join(clean_words[:3]) or "cinematic scene"
+
+        screen_text = str(s.get("screen_text", "")).strip().upper()
+        if not screen_text and sentence:
+            words = sentence.split()
+            screen_text = " ".join(words[:3]).upper()
+        ken_burns = s.get("ken_burns") or kb_cycle[(idx - 1) % len(kb_cycle)]
+
+        normalized.append({
+            "scene_index": idx,
+            "sentence": sentence,
+            "stock_search_terms": stock_search_terms,
+            "visual_prompt": visual_prompt,
+            "screen_text": screen_text,
+            "ken_burns": ken_burns,
+        })
+    return normalized
+
+
+def _fallback_storyboard_plan(video_subject: str, language: str = "tr", scene_count: int = 5) -> List[dict]:
+    kb_cycle = ["zoom-in", "pan-left", "zoom-out", "pan-right"]
+    scenes = []
+    # Derive simple English subject keywords if possible
+    base_term = " ".join(video_subject.split()[:3])
+    for i in range(1, scene_count + 1):
+        scenes.append({
+            "scene_index": i,
+            "sentence": f"{video_subject} ile ilgili çarpıcı sahne {i}.",
+            "stock_search_terms": f"{base_term} scene {i}",
+            "visual_prompt": f"Cinematic scene representing {video_subject}, high detail, 8k photorealistic, dramatic lighting, shot {i}",
+            "screen_text": f"BÖLÜM {i}",
+            "ken_burns": kb_cycle[(i - 1) % len(kb_cycle)],
+        })
+    return scenes
 
 
 
+def generate_storyboard_plan(
+    video_subject: str,
+    language: str = "tr",
+    scene_count: int = 5,
+    custom_requirements: str = "",
+    existing_script: str = "",
+    app_config=None,
+) -> List[dict]:
+    """
+    Generates a structured storyboard plan with sentences, Fooocus visual prompts,
+    and on-screen punchline texts (ekran yazıları).
+    """
+    prompt = build_storyboard_prompt(
+        video_subject=video_subject,
+        language=language,
+        scene_count=scene_count,
+        custom_requirements=custom_requirements,
+        existing_script=existing_script,
+    )
+    logger.info(f"generating storyboard plan for '{video_subject[:50]}' ({scene_count} scenes)...")
+
+    for i in range(_max_retries):
+        try:
+            response = _generate_response(prompt=prompt, app_config=app_config)
+            if isinstance(response, str) and "Error: " in response:
+                logger.error(f"failed to generate storyboard plan: {response}")
+                break
+            scenes = _parse_storyboard_plan(response, scene_count=scene_count)
+            if scenes:
+                logger.success(f"storyboard plan generated successfully: {len(scenes)} scenes")
+                return scenes
+        except Exception as e:
+            logger.warning(f"failed to parse storyboard plan: {e}")
+
+        if i < _max_retries - 1:
+            logger.warning(f"retrying storyboard plan generation... {i + 1}")
+
+    logger.warning("falling back to heuristic storyboard plan")
+    return _fallback_storyboard_plan(video_subject, language, scene_count=scene_count)
 
 
 if __name__ == "__main__":

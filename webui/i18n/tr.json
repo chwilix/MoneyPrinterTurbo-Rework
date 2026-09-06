@@ -81,6 +81,10 @@
     "Delete Scene": "❌ Son Sahneyi Sil",
     "Scene": "Sahne",
     "Video Settings": "**Video Ayarları**",
+    "Video Compositor Engine": "Montaj & Kurgu Motoru",
+    "Video Compositor Help": "Remotion (OpenMontage): Ken Burns sinematik kamera hareketleri, kelime vurgulu ritmik altyazılar ve profesyonel geçişler üretir. MoviePy: Klasik hızlı montaj motoru.",
+    "Classic Fast (MoviePy)": "🎬 Klasik Hızlı (MoviePy)",
+    "Professional Montage (OpenMontage / Remotion)": "💎 Profesyonel Kurgu (OpenMontage / Remotion)",
     "Video Concat Mode": "Video Birleştirme Modu",
     "Random": "Rastgele Birleştirme (Önerilen)",
     "Sequential": "Sıralı Birleştirme",
@@ -409,6 +413,14 @@
     "OFox Upstream Vendor Help": "OFox video üretimini hangi üst akış sağlayıcısının sunacağı. BytePlus (uluslararası) tutarlı içerik politikasıyla varsayılandır; Volcano Engine Çin anakarası sağlayıcısıdır; Otomatik, OFox ağ geçidinin yükü sağlayıcılar arasında dengelemesine izin verir.",
     "OFox Vendor BytePlus": "BytePlus (uluslararası, varsayılan)",
     "OFox Vendor Volcengine": "Volcano Engine (Çin anakarası)",
-    "OFox Vendor Auto": "Otomatik (ağ geçidi yük dengeleme)"
+    "OFox Vendor Auto": "Otomatik (ağ geçidi yük dengeleme)",
+    "Generate AI Storyboard Plan": "🎬 AI Akıllı Sahne Planı (Storyboard)",
+    "Generate AI Storyboard Plan Help": "Metni sahne sahne kurgular: her cümlenin görsel istemini, kesme zamanlarını, kamera hareketini ve ekran punchline yazılarını planlar.",
+    "Generating AI Storyboard Plan": "AI Akıllı Sahne Planı (Storyboard) Hazırlanıyor...",
+    "AI Storyboard Plan Generated": "AI Akıllı Sahne Planı başarıyla oluşturuldu!",
+    "Active AI Storyboard Plan": "Aktif Akıllı Kurgu ve Sahne Planı",
+    "Scenes": "Sahne",
+    "Storyboard Plan Help Note": "Bu plan OpenMontage kurgu motoru ile birleştirildiğinde her sahneye özel görsel, ekran punchline başlıkları ve dinamik kamera hareketi uygulanır.",
+    "Clear Storyboard Plan": "Sahne Planını Temizle"
   }
 }

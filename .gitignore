@@ -42,3 +42,8 @@ htmlcov/
 .codegraph
 /docs/superpowers
 .understand-anything
+
+# Remotion render outputs & temp task assets
+/engines/remotion-composer/out/
+/engines/remotion-composer/public/tasks/
+/engines/remotion-composer/.remotion/

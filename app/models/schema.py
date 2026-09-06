@@ -1,6 +1,6 @@
 import warnings
 from enum import Enum
-from typing import Any, List, Literal, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 
 import pydantic
 from pydantic import BaseModel, ConfigDict, Field
@@ -94,6 +94,8 @@ class VideoParams(BaseModel):
     video_transition_mode: Optional[VideoTransitionMode] = None
     video_clip_duration: int = Field(default=5, ge=1)
     video_clip_speed: Optional[float] = 1.0
+    video_compositor: Optional[str] = "moviepy"  # "moviepy" or "openmontage"
+    storyboard_plan: Optional[List[Dict[str, Any]]] = None  # Sentence-by-sentence visual & screen-text plan
     match_materials_to_script: bool = False
     video_count: int = Field(default=1, ge=1)
 

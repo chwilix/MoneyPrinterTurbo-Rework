@@ -91,6 +91,10 @@
     "Delete Scene": "❌ Delete Last Scene",
     "Scene": "Scene",
     "Video Settings": "**Video Settings**",
+    "Video Compositor Engine": "Video Compositor Engine",
+    "Video Compositor Help": "Remotion (OpenMontage): Cinematic Ken Burns pan/zoom, word-highlighted karaoke captions, and professional transitions. MoviePy: Classic fast video compositor.",
+    "Classic Fast (MoviePy)": "🎬 Classic Fast (MoviePy)",
+    "Professional Montage (OpenMontage / Remotion)": "💎 Professional Montage (OpenMontage / Remotion)",
     "Video Concat Mode": "Video Concatenation Mode",
     "Random": "Random Concatenation (Recommended)",
     "Sequential": "Sequential Concatenation",
@@ -494,6 +498,14 @@
     "OFox Upstream Vendor Help": "Which upstream vendor serves OFox video generation. BytePlus (international) is the default with a consistent content policy; Volcano Engine is the mainland-China vendor; Auto lets the OFox gateway load-balance across vendors.",
     "OFox Vendor BytePlus": "BytePlus (International, default)",
     "OFox Vendor Volcengine": "Volcano Engine (Mainland China)",
-    "OFox Vendor Auto": "Auto (gateway load balancing)"
+    "OFox Vendor Auto": "Auto (gateway load balancing)",
+    "Generate AI Storyboard Plan": "🎬 Generate AI Storyboard Plan",
+    "Generate AI Storyboard Plan Help": "Plans script scene-by-scene: visual prompts, sentence timings, camera movement, and kinetic on-screen texts.",
+    "Generating AI Storyboard Plan": "Generating AI Storyboard Plan...",
+    "AI Storyboard Plan Generated": "AI Storyboard Plan successfully generated!",
+    "Active AI Storyboard Plan": "Active AI Storyboard Plan",
+    "Scenes": "Scenes",
+    "Storyboard Plan Help Note": "When using OpenMontage engine, each scene receives its dedicated visual prompt, kinetic on-screen punchline, and dynamic camera movement.",
+    "Clear Storyboard Plan": "Clear Storyboard Plan"
   }
 }

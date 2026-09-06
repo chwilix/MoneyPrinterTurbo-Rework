@@ -66,15 +66,23 @@ Bu sürüm, **MoneyPrinterTurbo** projesini API maliyetlerinden tamamen arındı
 ### 8. 🔇 Sessiz Uvicorn Loglama & Optimize Performans
 * Arka planda terminali dolduran `GET /api/status` yoklama logları susturularak temiz ve kesintisiz geliştirme ortamı sağlanmıştır.
 
+### 9. 💎 OpenMontage & Remotion Profesyonel Kurgu Motoru (Next-Gen Video Compositor)
+* **Remotion Tabanlı React Kurgu Motoru (`engines/remotion-composer`):** Klasik MoviePy kesmelerinin ötesinde; modern Ken Burns sinematik kamera hareketleri (zoom-in, zoom-out, pan-left, pan-right), ritmik kelime vurgulu (karaoke) altyazılar ve yüksek kare hızı.
+* **Akıllı Sahne Planı (Storyboard) Entegrasyonu:** 5 aşamalı kurgu şablonu, her sahneye özel sinematik kanca (punchline) ekran başlıkları ve konuşma hızına göre otomatik sahne süre hizalaması.
+* **Türkçe Karakter Desteği (%100 Latin-Ext):** Google Fonts `Montserrat` (800/900 weight) entegrasyonu sayesinde `ş, ğ, ı, ö, ç, ü, â` gibi tüm Türkçe karakterlerde sıfır glif bozulması (font glitch) ve mükemmel Shorts tipografisi.
+* **Gelişmiş Altyazı Düzeni & Tampon Alanı:** Kelimeler arasındaki tampon boşluklar ve optimize edilmiş satır yüksekliği sayesinde büyüyen kelimelerin komşu kelimelere yapışması (text collision) tamamen engellenmiştir.
+* **Kanal Stüdyosu OpenMontage Modu (Port 8505):** Zanaat & Restorasyon, Tarih & Keşif, Korku & Gizem ve CarTok nişlerinde 5 aşamalı, 30–40 saniyelik yapılandırılmış Video Konusu ve Özel Senaryo Gereksinimleri üreten hazır üretim paneli.
+
 ---
 
 ## 🏗️ Sistem Mimarisi
 
 ```mermaid
 graph TD
-    Studio["🏛️ Kanal Stüdyosu (Port 8505)<br/>Karanlık Tarih, Korku & CarTok 8K Fabrikası<br/>TR/EN Viral Başlık & Etiket Motoru"] -->|Fikir, Senaryo, Mod & Başlık Talebi| Bridge["🌉 Codex Bridge (Port 8765)<br/>FastAPI / Python"]
+    Studio["🏛️ Kanal Stüdyosu (Port 8505)<br/>MoviePy & OpenMontage Storyboard Fabrikası<br/>TR/EN Viral Başlık & Etiket Motoru"] -->|Fikir, Senaryo, Mod & Başlık Talebi| Bridge["🌉 Codex Bridge (Port 8765)<br/>FastAPI / Python"]
     UI["🖥️ Web Arayüzü (Port 8501)<br/>MoneyPrinterTurbo"] -->|Video İsteği| API["⚙️ MPT API (Port 8080)<br/>Docker / Python"]
     API -->|LLM & Görsel Talepleri| Bridge
+    API -->|OpenMontage Render Talebi| Remotion["💎 OpenMontage / Remotion<br/>(engines/remotion-composer)<br/>Ken Burns, Karaoke & Montserrat"]
     
     Bridge -->|Senaryo, Mod & Sosyal Medya Metinleri| Codex["💬 ChatGPT Plus / Pro<br/>(Codex CLI OAuth)"]
     Bridge -->|Yerel Görsel Üretimi| Fooocus["🎨 Fooocus Engine (Port 7865)<br/>NVIDIA RTX 4050 + Juggernaut XL"]
@@ -172,6 +180,17 @@ Videolarınızın senaryolarını **ChatGPT Plus** ile, görsellerini **kendi ek
 1. [Fooocus Resmi Sürümünü (v2.5.0+)](https://github.com/lllyasviel/Fooocus/releases) indirin ve masaüstünüze veya proje klasörünüze çıkartın.
 2. `Fooocus/models/checkpoints/` dizinine **`juggernautXL_v8Rundiffusion.safetensors`** modelini yerleştirin.
 3. Proje dizinindeki **`fooocus_ai.bat`** dosyasını çalıştırın. (Port 7865 aktif olacaktır).
+
+### 3. OpenMontage & Remotion Kurulumu (Profesyonel Kurgu & Altyazı Motoru)
+Format attığınızda veya projeyi yeni bir bilgisayara kurduğunuzda, Remotion motorunun bağımlılıklarını tek seferlik yükleyin:
+1. `engines/remotion-composer` dizininde npm paketlerini kurun:
+   ```bash
+   cd engines/remotion-composer
+   npm install
+   cd ../..
+   ```
+2. MPT WebUI'da (`http://localhost:8501`) video oluştururken **Video Kurgu Motoru** seçeneğini **"💎 Profesyonel Kurgu (OpenMontage / Remotion)"** olarak seçin.
+3. Ken Burns kamera pan/zoom efektleri, Montserrat destekli Türkçe karakterli ritmik altyazılar ve storyboard sahne planı otomatik olarak render edilecektir.
 
 ---
 

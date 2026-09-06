@@ -30,6 +30,17 @@ def get_backlot_videos_dir(create: bool = True) -> str:
     return d
 
 
+def _get_ffmpeg_exe() -> str:
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and os.path.exists(exe):
+            return exe
+    except Exception:
+        pass
+    return "ffmpeg"
+
+
 def generate_thumbnail(video_path: str, thumbnail_path: str) -> bool:
     """Generates a high quality thumbnail from the video at 1.0s or mid-duration."""
     if not os.path.isfile(video_path):
@@ -40,7 +51,7 @@ def generate_thumbnail(video_path: str, thumbnail_path: str) -> bool:
     # 1. Try ffmpeg CLI (scale down to max 540px width for fast web rendering)
     try:
         cmd = [
-            "ffmpeg",
+            _get_ffmpeg_exe(),
             "-y",
             "-ss",
             "00:00:01.000",
@@ -110,7 +121,7 @@ def ingest_task_video(
     copied = False
     try:
         cmd = [
-            "ffmpeg",
+            _get_ffmpeg_exe(),
             "-y",
             "-i",
             src_video,
@@ -153,6 +164,19 @@ def ingest_task_video(
         elif isinstance(params, dict):
             voice_name = params.get("voice_name", "") or ""
 
+        if hasattr(params, "video_compositor"):
+            compositor = getattr(params, "video_compositor", "moviepy") or "moviepy"
+        elif isinstance(params, dict):
+            compositor = params.get("video_compositor", "moviepy") or "moviepy"
+        else:
+            compositor = "moviepy"
+
+        storyboard_plan = None
+        if hasattr(params, "storyboard_plan"):
+            storyboard_plan = getattr(params, "storyboard_plan", None)
+        elif isinstance(params, dict):
+            storyboard_plan = params.get("storyboard_plan", None)
+
     if not subject:
         subject = video_script[:40].replace("\n", " ").strip() or f"Video {video_id}"
 
@@ -179,6 +203,8 @@ def ingest_task_video(
         "duration": round(duration, 2),
         "aspect": aspect,
         "voice_name": voice_name,
+        "compositor": compositor,
+        "storyboard_plan": storyboard_plan,
         "created_at": datetime.now().isoformat(),
         "file_size": os.path.getsize(dest_video) if os.path.exists(dest_video) else 0,
         "has_thumbnail": os.path.isfile(dest_thumb) and os.path.getsize(dest_thumb) > 0,

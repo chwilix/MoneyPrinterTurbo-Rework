@@ -65,6 +65,12 @@ class CarCaptionsRequest(BaseModel):
     mode_title: Optional[str] = ""
 
 
+class OpenMontageTopicRequest(BaseModel):
+    category: str
+    niche: Optional[str] = "zanaat"
+    custom_topic: Optional[str] = None
+
+
 def check_port(host: str, port: int, timeout: float = 1.0) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -578,6 +584,213 @@ Lütfen bu araç ve kaplamaya özel, hem Türkçe hem İngilizce viral CarTok ba
         }
 
 
+@app.post("/api/generate-openmontage-topics")
+def generate_openmontage_topics(req: OpenMontageTopicRequest):
+    custom_req = "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle."
+    cat_clean = (req.category or "").strip()
+    topic_clean = (req.custom_topic or "").strip()
+    focus = topic_clean if topic_clean else cat_clean
+
+    system_prompt = """Sen YouTube Shorts, TikTok ve Instagram Reels için viral adım adım video stratejistisin.
+Görevin: Kullanıcının verdiği kategori ve konuya göre, OpenMontage motorunun 5 sahneli Akıllı Sahne Planı (Storyboard) üretimine tam uygun 5 adet yapılandırılmış "Video Konusu" (Topic Prompt) hazırlamaktır.
+
+DİKKAT VE KESİN KURAL:
+Kullanıcıya uzun bir senaryo (seslendirme metni) ASLA YAZMA! Yalnızca MPT WebUI'ın "Video Konusu" alanına yapıştırılacak yapılandırılmış konu istemini üret!
+
+HER VİDEO KONUSU İÇİN KESİNLİKLE ŞU FORMATI BİREBİR KULLAN:
+"[Konu Başlığı/İşlem]'ni 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: [1. Aşama], [2. Aşama], [3. Aşama], [4. Aşama] ve [5. Aşama]. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste."
+
+Örnek Format (Ahşap Masa Örneği):
+"Eski bir ahşap masanın yenilenmesini 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: yıpranmış masanın gösterilmesi, yüzeyin zımparalanması, tozun temizlenmesi, fırçayla vernik uygulanması ve yenilenmiş masanın sunulması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste."
+
+Her konu kartı için:
+1. 'title': Çarpıcı ve net konu başlığı (Emoji ile).
+2. 'hook': 1 cümlelik merak uyandırıcı açıklama.
+3. 'video_subject': Yukarıdaki 5 aşamalı katı şablona tam uyan konu istemi.
+4. 'custom_script_requirements': Kesinlikle "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle." metni.
+5. 'stages': [
+     "1. Aşama: ...",
+     "2. Aşama: ...",
+     "3. Aşama: ...",
+     "4. Aşama: ...",
+     "5. Aşama: ..."
+   ] (Tam 5 adet aşama)
+6. 'screen_headers': [
+     "Ekran Başlığı 1 (2-4 kelime)",
+     "Ekran Başlığı 2 (2-4 kelime)",
+     "Ekran Başlığı 3 (2-4 kelime)",
+     "Ekran Başlığı 4 (2-4 kelime)",
+     "Ekran Başlığı 5 (2-4 kelime)"
+   ]
+7. 'paragraph_number': 5
+8. 'duration': "30–40 saniye"
+
+Aşağıdaki JSON formatında tam 5 adet konu üret:
+{
+  "topics": [
+    {
+      "id": 1,
+      "title": "Eski Bir Ahşap Masanın Yenilenmesi",
+      "hook": "Yıpranmış bir masanın 5 aşamada lüks bir başyapıta dönüşümü.",
+      "video_subject": "Eski bir ahşap masanın yenilenmesini 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: yıpranmış masanın gösterilmesi, yüzeyin zımparalanması, tozun temizlenmesi, fırçayla vernik uygulanması ve yenilenmiş masanın sunulması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+      "custom_script_requirements": "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+      "stages": [
+        "1. Aşama: Yıpranmış masanın gösterilmesi",
+        "2. Aşama: Yüzeyin zımparalanması",
+        "3. Aşama: Tozun temizlenmesi",
+        "4. Aşama: Fırçayla vernik uygulanması",
+        "5. Aşama: Yenilenmiş masanın sunulması"
+      ],
+      "screen_headers": [
+        "Yıpranmış Masa",
+        "Yüzey Zımparalama",
+        "Toz Temizliği",
+        "Vernik Uygulama",
+        "Yenilenmiş Masa"
+      ],
+      "paragraph_number": 5,
+      "duration": "30–40 saniye"
+    }
+  ]
+}
+Yalnızca geçerli JSON döndür."""
+
+    user_prompt = f"Kategori: {cat_clean}\\nOdak Konusu: {focus}\\nLütfen bu kategoriye uygun 5 aşamalı, 30–40 saniyelik, ekran başlıklı 5 farklı Video Konusu üret."
+
+    try:
+        raw = call_codex_chat(user_prompt, system_prompt, temperature=0.7)
+        parsed = extract_json_object(raw)
+        if "topics" in parsed and isinstance(parsed["topics"], list) and len(parsed["topics"]) > 0:
+            for t in parsed["topics"]:
+                t["custom_script_requirements"] = custom_req
+                t["paragraph_number"] = 5
+                t["duration"] = "30–40 saniye"
+            return parsed
+    except Exception:
+        pass
+
+    # Kaliteli ve zengin fallback listesi
+    return {
+        "topics": [
+            {
+                "id": 1,
+                "title": f"🛠️ Eski Bir Ahşap Masanın Yenilenmesi",
+                "hook": "Yıpranmış eski bir ahşap masanın adım adım lüks bir esere dönüşümü.",
+                "video_subject": "Eski bir ahşap masanın yenilenmesini 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: yıpranmış masanın gösterilmesi, yüzeyin zımparalanması, tozun temizlenmesi, fırçayla vernik uygulanması ve yenilenmiş masanın sunulması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+                "custom_script_requirements": custom_req,
+                "stages": [
+                    "1. Aşama: Yıpranmış masanın gösterilmesi",
+                    "2. Aşama: Yüzeyin zımparalanması",
+                    "3. Aşama: Tozun temizlenmesi",
+                    "4. Aşama: Fırçayla vernik uygulanması",
+                    "5. Aşama: Yenilenmiş masanın sunulması"
+                ],
+                "screen_headers": [
+                    "Yıpranmış Masa",
+                    "Yüzey Zımparalama",
+                    "Toz Temizliği",
+                    "Vernik Uygulama",
+                    "Yenilenmiş Masa"
+                ],
+                "paragraph_number": 5,
+                "duration": "30–40 saniye"
+            },
+            {
+                "id": 2,
+                "title": f"☕ Bir Fincan Kahvenin Büyülü Yolculuğu",
+                "hook": "Dalındaki kırmızı meyveden fincandaki sıcak lezzete kadar kahvenin 5 evresi.",
+                "video_subject": "Bir fincan kahvenin yolculuğunu 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: kahve meyvelerinin toplanması, çekirdeklerin kavrulması, öğütülmesi, kahvenin demlenmesi ve fincanda sunulması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+                "custom_script_requirements": custom_req,
+                "stages": [
+                    "1. Aşama: Kahve meyvelerinin toplanması",
+                    "2. Aşama: Çekirdeklerin kavrulması",
+                    "3. Aşama: Çekirdeklerin öğütülmesi",
+                    "4. Aşama: Kahvenin demlenmesi",
+                    "5. Aşama: Fincanda sunulması"
+                ],
+                "screen_headers": [
+                    "Meyve Hasadı",
+                    "Çekirdek Kavurma",
+                    "Taze Öğütme",
+                    "Kahve Demleme",
+                    "Sıcak Sunum"
+                ],
+                "paragraph_number": 5,
+                "duration": "30–40 saniye"
+            },
+            {
+                "id": 3,
+                "title": f"👜 El Yapımı Hakiki Deri Cüzdan Üretimi",
+                "hook": "Ham deri parçasından dikişleriyle göz kamaştıran bir cüzdanın 5 aşamalı serüveni.",
+                "video_subject": "El yapımı hakiki bir deri cüzdanın üretimini 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: ham derinin kesilmesi, kenarların traşlanması, dikiş deliklerinin delinmesi, mumlu iple elle dikilmesi ve cila uygulanıp kartların yerleştirilmesi. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+                "custom_script_requirements": custom_req,
+                "stages": [
+                    "1. Aşama: Ham derinin kalıpla kesilmesi",
+                    "2. Aşama: Kenarların pahlanıp traşlanması",
+                    "3. Aşama: Dikiş deliklerinin zımbalanması",
+                    "4. Aşama: Mumlu iple çift iğne el dikişi",
+                    "5. Aşama: Tokonole cila ve nihai sunum"
+                ],
+                "screen_headers": [
+                    "Deri Kesimi",
+                    "Kenar Traşlama",
+                    "Delik Delme",
+                    "Usta El Dikişi",
+                    "Cilalı Son Hali"
+                ],
+                "paragraph_number": 5,
+                "duration": "30–40 saniye"
+            },
+            {
+                "id": 4,
+                "title": f"⏱️ Paslanmış Antika Mekanik Saatin Restorasyonu",
+                "hook": "Yıllardır durmuş antika bir köstekli saatin usta ellerde yeniden tik tak etmesi.",
+                "video_subject": "Paslanmış antika bir mekanik saatin restorasyonunu 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: durmuş saatin sökülmesi, parçaların pas sökücü solüsyonda temizlenmesi, çark dişlilerinin yağlanması, zembereğin kurulup saatin toplanması ve kadrandaki kolların dönmesi. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+                "custom_script_requirements": custom_req,
+                "stages": [
+                    "1. Aşama: Durmuş saatin sökülmesi",
+                    "2. Aşama: Parçaların solüsyonda temizlenmesi",
+                    "3. Aşama: Hassas çark dişlilerinin yağlanması",
+                    "4. Aşama: Zemberek ve kasanın toplanması",
+                    "5. Aşama: Akrep ve yelkovanın çalışması"
+                ],
+                "screen_headers": [
+                    "Mekanizma Sökümü",
+                    "Ultrasonik Temizlik",
+                    "Hassas Yağlama",
+                    "Kasa Montajı",
+                    "Yeniden Canlanış"
+                ],
+                "paragraph_number": 5,
+                "duration": "30–40 saniye"
+            },
+            {
+                "id": 5,
+                "title": f"🗡️ Paslı Demirden Geleneksel Kılıç Yapımı",
+                "hook": "Eski bir demir çubuğun kor ateşte dövülerek jilet keskinliğinde kılıca dönüşmesi.",
+                "video_subject": "Paslı bir demirden geleneksel kılıç yapımını 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: demirin ocakta akkor hale getirilmesi, örs üzerinde çekiçle dövülmesi, su verme işlemiyle sertleştirilmesi, bileme taşında keskinleştirilmesi ve sap takılıp kağıt kesme testi yapılması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+                "custom_script_requirements": custom_req,
+                "stages": [
+                    "1. Aşama: Demirin ocakta akkor hale getirilmesi",
+                    "2. Aşama: Örs üzerinde çekiçle form verilmesi",
+                    "3. Aşama: Su verme ile çeliğin sertleştirilmesi",
+                    "4. Aşama: Su taşlarında usta bilemesi",
+                    "5. Aşama: Jilet keskinliğinde test kesimi"
+                ],
+                "screen_headers": [
+                    "Akkor Ocak",
+                    "Örs ve Çekiç",
+                    "Su Verme",
+                    "Usta Bileme",
+                    "Jilet Keskinlik"
+                ],
+                "paragraph_number": 5,
+                "duration": "30–40 saniye"
+            }
+        ]
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def index_page():
     html = """<!DOCTYPE html>
@@ -633,7 +846,7 @@ def index_page():
       </div>
 
       <!-- Navigation Tabs -->
-      <div class="flex items-center space-x-2 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
+      <div id="moviepy-nav-tabs" class="flex items-center space-x-2 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
         <button id="tab-btn-ideas" onclick="switchTab('ideas')" class="px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-rose-600 text-white shadow">
           <i class="fa-solid fa-fire"></i>
           <span>1. Fikirler & Kanca Fabrikası</span>
@@ -642,6 +855,12 @@ def index_page():
           <i class="fa-solid fa-clapperboard"></i>
           <span>2. Senaryo & Fooocus Üretim Odası</span>
         </button>
+      </div>
+      <div id="openmontage-nav-tabs" class="hidden items-center space-x-2 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
+        <div class="px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow">
+          <i class="fa-solid fa-gem text-cyan-200"></i>
+          <span>5 Aşamalı Storyboard Konu Fabrikası</span>
+        </div>
       </div>
 
       <!-- System Status Indicators -->
@@ -665,16 +884,48 @@ def index_page():
   <!-- Notification Banner -->
   <div class="bg-gradient-to-r from-amber-950/40 via-zinc-900/60 to-zinc-950 border-b border-amber-900/30 px-4 py-2 text-xs text-amber-200/90 flex items-center justify-between">
     <div class="max-w-7xl mx-auto w-full flex items-center gap-2">
-      <i class="fa-solid fa-circle-info text-amber-400"></i>
-      <span><strong>Hızlı Rehber:</strong> 1. Fikrini seçip senaryoyu yazdırın ➔ 2. Senaryoyu MPT'nin "Video Senaryosu"na, Fooocus promptlarını da "Video Anahtar Kelimeleri"ne yapıştırın!</span>
+      <i id="banner-icon" class="fa-solid fa-circle-info text-amber-400"></i>
+      <span id="banner-text"><strong>Hızlı Rehber:</strong> 1. Fikrini seçip senaryoyu yazdırın ➔ 2. Senaryoyu MPT'nin "Video Senaryosu"na, Fooocus promptlarını da "Video Anahtar Kelimeleri"ne yapıştırın!</span>
     </div>
   </div>
 
   <!-- Main Content Container -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
 
-    <!-- Global Niche Switcher -->
-    <div class="glass-panel rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-zinc-800/80">
+    <!-- Video Engine Selector (MoviePy vs OpenMontage) -->
+    <div class="glass-panel rounded-2xl p-4 shadow-2xl border border-zinc-700/80 bg-gradient-to-r from-zinc-950 via-zinc-900/90 to-zinc-950 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="engine-icon-badge" class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-950/40 shrink-0">
+          <i id="engine-icon-i" class="fa-solid fa-gem text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">Video Kurgu Motoru:</span>
+            <span id="engine-status-pill" class="text-[10px] px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold">💎 OpenMontage Storyboard Modu</span>
+          </div>
+          <p id="engine-desc-text" class="text-xs text-zinc-300 font-medium mt-0.5">30–40 saniyelik 5 aşamalı yapılandırılmış Video Konusu ve Özel Senaryo Gereksinimleri üretir. MPT Akıllı Sahne Planı için doğrudan kopyalanabilir.</p>
+        </div>
+      </div>
+
+      <div class="inline-flex p-1 bg-zinc-900 border border-zinc-700/80 rounded-xl shadow shrink-0">
+        <button id="engine-btn-moviepy" onclick="switchEngine('moviepy')" 
+                class="px-4 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+          <i class="fa-solid fa-film text-rose-500"></i>
+          <span>🎬 MoviePy Modu</span>
+        </button>
+        <button id="engine-btn-openmontage" onclick="switchEngine('openmontage')" 
+                class="px-4 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md">
+          <i class="fa-solid fa-gem text-cyan-200"></i>
+          <span>💎 OpenMontage Modu</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MOVIEPY STUDIO CONTAINER -->
+    <div id="view-moviepy-container" class="space-y-6 hidden">
+
+      <!-- Global Niche Switcher -->
+      <div class="glass-panel rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-zinc-800/80">
       <div class="flex flex-wrap items-center gap-2.5">
         <span class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
           <i class="fa-solid fa-layer-group text-rose-500"></i> Kanal Nişi:
@@ -1404,6 +1655,123 @@ def index_page():
 
       </div>
 
+    </div> <!-- END VIEW-CAR-STUDIO -->
+
+  </div> <!-- END MOVIEPY STUDIO CONTAINER -->
+
+  <!-- OPENMONTAGE STUDIO CONTAINER -->
+  <div id="view-openmontage" class="space-y-6">
+
+      <!-- OpenMontage Info Callout Banner -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-800/40 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-cyan-600/30 border border-cyan-500/40 flex items-center justify-center text-cyan-400 text-lg font-bold shrink-0">1</div>
+          <div>
+            <h4 class="text-xs font-bold text-cyan-300">5 Aşamalı Video Konusu</h4>
+            <p class="text-[11px] text-zinc-400">Senaryo yerine doğrudan konuyu MPT'nin <strong>"Video Konusu"</strong> alanına yapıştırın.</p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-teal-950/30 border border-teal-800/40 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-600/30 border border-teal-500/40 flex items-center justify-center text-teal-400 text-lg font-bold shrink-0">2</div>
+          <div>
+            <h4 class="text-xs font-bold text-teal-300">Özel Senaryo Gereksinimleri</h4>
+            <p class="text-[11px] text-zinc-400">MPT'deki <strong>"Özel Senaryo Gereksinimleri"</strong> kutusuna yapıştırın.</p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-blue-950/30 border border-blue-800/40 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 text-lg font-bold shrink-0">3</div>
+          <div>
+            <h4 class="text-xs font-bold text-blue-300">Paragraf Sayısı = 5</h4>
+            <p class="text-[11px] text-zinc-400">MPT'de paragrafı <strong>5</strong> yapın ve <strong>"Akıllı Sahne Planı Oluştur"</strong>a basın.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- OpenMontage Niche Switcher -->
+      <div class="glass-panel rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-zinc-800/80">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group text-cyan-400"></i> OpenMontage Nişi:
+          </span>
+          <div class="inline-flex p-1 bg-zinc-900 border border-zinc-700/60 rounded-xl">
+            <button id="om-niche-btn-zanaat" onclick="selectOpenMontageNiche('zanaat')" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow">
+              <span>🛠️ Zanaat & Restorasyon</span>
+            </button>
+            <button id="om-niche-btn-tarih" onclick="selectOpenMontageNiche('tarih')" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+              <span>🏛️ Tarih & Keşif</span>
+            </button>
+            <button id="om-niche-btn-korku" onclick="selectOpenMontageNiche('korku')" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+              <span>💀 Korku & Gizem</span>
+            </button>
+            <button id="om-niche-btn-arac" onclick="selectOpenMontageNiche('arac')" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+              <span>🏎️ CarTok & Modifiye</span>
+            </button>
+          </div>
+        </div>
+        <div id="om-niche-badge" class="text-xs px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-800/60 text-cyan-300 font-semibold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span>🛠️ Zanaat & Restorasyon Modu Aktif</span>
+        </div>
+      </div>
+
+      <!-- Categories & Custom Topic Search Bar -->
+      <div class="glass-panel rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+          <div>
+            <h2 id="om-niche-heading" class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-compass text-cyan-400"></i>
+              <span>Zanaat ve Restorasyon Kategorisini Seçin</span>
+            </h2>
+            <p id="om-niche-subheading" class="text-xs text-zinc-400">Her kategori 5 aşamalı, 2-4 kelimelik ekran başlıklı ve abone olma çağrılı konu şablonu üretir.</p>
+          </div>
+
+          <button id="btn-generate-om-topics" onclick="generateOpenMontageTopics()" 
+                  class="py-3 px-6 bg-gradient-to-r from-cyan-600 via-teal-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-extrabold rounded-xl text-sm shadow-xl shadow-cyan-950/50 flex items-center justify-center gap-2 transition transform hover:scale-[1.02] disabled:opacity-50">
+            <i class="fa-solid fa-wand-magic-sparkles text-cyan-200"></i>
+            <span id="btn-generate-om-topics-text">5 Aşamalı Video Konusu Üret</span>
+          </button>
+        </div>
+
+        <!-- Dynamic OpenMontage Categories Container -->
+        <div id="om-categories-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs font-medium">
+        </div>
+
+        <!-- Custom Search Bar -->
+        <div class="pt-1 flex items-center gap-3">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-4 top-3.5 text-zinc-500 text-xs"></i>
+            <input id="om-custom-topic" type="text" onkeydown="if(event.key==='Enter') generateOpenMontageTopics()"
+                   placeholder="Özel bir konu araştırmak istiyorsanız yazın (Örn: Eski bir ahşap masanın yenilenmesi, Kahve yolculuğu)..." 
+                   class="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500 transition">
+          </div>
+        </div>
+      </div>
+
+      <!-- Topics Section -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-cyan-400"></i>
+              <span>Yapılandırılmış Video Konuları (5 Alternatif)</span>
+            </h3>
+            <span id="om-topic-count-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800/80 font-bold">5 Konu Hazır</span>
+          </div>
+          <span class="text-xs text-zinc-500">Paragraf: 5 • Süre: 30–40 sn • Ekran Başlıkları: 2-4 kelime</span>
+        </div>
+
+        <!-- Topics Container -->
+        <div id="om-topics-container" class="space-y-5">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
     </div>
 
   </main>
@@ -1415,6 +1783,58 @@ def index_page():
   </div>
 
   <script>
+    let currentEngine = 'openmontage';
+    let currentOmNiche = 'zanaat';
+    let currentOmCategory = 'Ahşap Masa & Mobilya Restorasyonu';
+    let currentOmLoadedTopics = [];
+
+    function switchEngine(engine) {
+      currentEngine = engine;
+      const bMoviepy = document.getElementById('engine-btn-moviepy');
+      const bOpenmontage = document.getElementById('engine-btn-openmontage');
+      const vMoviepy = document.getElementById('view-moviepy-container');
+      const vOpenmontage = document.getElementById('view-openmontage');
+      const navMoviepy = document.getElementById('moviepy-nav-tabs');
+      const navOpenmontage = document.getElementById('openmontage-nav-tabs');
+      const badgeIcon = document.getElementById('engine-icon-badge');
+      const badgeI = document.getElementById('engine-icon-i');
+      const statusPill = document.getElementById('engine-status-pill');
+      const descText = document.getElementById('engine-desc-text');
+      const bannerText = document.getElementById('banner-text');
+
+      if (engine === 'moviepy') {
+        if (bMoviepy) bMoviepy.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-md";
+        if (bOpenmontage) bOpenmontage.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        if (vMoviepy) vMoviepy.classList.remove('hidden');
+        if (vOpenmontage) vOpenmontage.classList.add('hidden');
+        if (navMoviepy) navMoviepy.classList.remove('hidden');
+        if (navOpenmontage) navOpenmontage.classList.add('hidden');
+        if (badgeIcon) badgeIcon.className = "w-11 h-11 rounded-xl bg-gradient-to-br from-rose-600 to-amber-600 flex items-center justify-center text-white shadow-lg shadow-rose-950/40 shrink-0";
+        if (badgeI) badgeI.className = "fa-solid fa-film text-lg";
+        if (statusPill) {
+          statusPill.className = "text-[10px] px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 font-bold";
+          statusPill.innerText = "🎬 MoviePy Klasik Modu";
+        }
+        if (descText) descText.innerText = "Shorts için tam seslendirme senaryosu ve RTX 4050 sahne promptları üretir.";
+        if (bannerText) bannerText.innerHTML = "<strong>Hızlı Rehber:</strong> 1. Fikrini seçip senaryoyu yazdırın ➔ 2. Senaryoyu MPT'nin 'Video Senaryosu'na, Fooocus promptlarını da 'Video Anahtar Kelimeleri'ne yapıştırın!";
+      } else {
+        if (bOpenmontage) bOpenmontage.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md";
+        if (bMoviepy) bMoviepy.className = "px-4 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        if (vMoviepy) vMoviepy.classList.add('hidden');
+        if (vOpenmontage) vOpenmontage.classList.remove('hidden');
+        if (navMoviepy) navMoviepy.classList.add('hidden');
+        if (navOpenmontage) navOpenmontage.classList.remove('hidden');
+        if (badgeIcon) badgeIcon.className = "w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-950/40 shrink-0";
+        if (badgeI) badgeI.className = "fa-solid fa-gem text-lg";
+        if (statusPill) {
+          statusPill.className = "text-[10px] px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold";
+          statusPill.innerText = "💎 OpenMontage Storyboard Modu";
+        }
+        if (descText) descText.innerText = "30–40 saniyelik 5 aşamalı yapılandırılmış Video Konusu ve Özel Senaryo Gereksinimleri üretir. MPT Akıllı Sahne Planı için doğrudan kopyalanabilir.";
+        if (bannerText) bannerText.innerHTML = "<strong>💎 OpenMontage Rehberi:</strong> 1. Alt kategoriden konunu seç veya arat ➔ 2. 'Video Konusu' ve 'Özel Senaryo Gereksinimleri' kutularını MPT'ye kopyala ➔ 3. Paragraf sayısını 5 yapıp 'Akıllı Sahne Planı Oluştur'a bas!";
+      }
+    }
+
     let currentNiche = 'tarih';
     let currentCategory = 'Karanlık & Korkunç Olaylar';
     let currentScriptData = null;
@@ -3450,9 +3870,475 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       return String(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
 
-    // Initial render of categories and car studio
+    // ==========================================
+    // OPENMONTAGE 5-STAGE TOPIC STUDIO LOGIC
+    // ==========================================
+    const DEFAULT_OM_TOPICS = [
+      {
+        id: 1,
+        title: "🛠️ Eski Bir Ahşap Masanın Yenilenmesi",
+        hook: "Yıpranmış eski bir masanın 5 aşamada lüks bir başyapıta dönüşümü.",
+        video_subject: "Eski bir ahşap masanın yenilenmesini 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: yıpranmış masanın gösterilmesi, yüzeyin zımparalanması, tozun temizlenmesi, fırçayla vernik uygulanması ve yenilenmiş masanın sunulması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+        custom_script_requirements: "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+        stages: [
+          "1. Aşama: Yıpranmış masanın gösterilmesi",
+          "2. Aşama: Yüzeyin zımparalanması",
+          "3. Aşama: Tozun temizlenmesi",
+          "4. Aşama: Fırçayla vernik uygulanması",
+          "5. Aşama: Yenilenmiş masanın sunulması"
+        ],
+        screen_headers: [
+          "Yıpranmış Masa",
+          "Yüzey Zımparalama",
+          "Toz Temizliği",
+          "Vernik Uygulama",
+          "Yenilenmiş Masa"
+        ],
+        paragraph_number: 5,
+        duration: "30–40 saniye"
+      },
+      {
+        id: 2,
+        title: "☕ Bir Fincan Kahvenin Büyülü Yolculuğu",
+        hook: "Dalındaki kırmızı meyveden fincandaki sıcak lezzete kadar kahvenin 5 evresi.",
+        video_subject: "Bir fincan kahvenin yolculuğunu 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: kahve meyvelerinin toplanması, çekirdeklerin kavrulması, öğütülmesi, kahvenin demlenmesi ve fincanda sunulması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+        custom_script_requirements: "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+        stages: [
+          "1. Aşama: Kahve meyvelerinin toplanması",
+          "2. Aşama: Çekirdeklerin kavrulması",
+          "3. Aşama: Çekirdeklerin öğütülmesi",
+          "4. Aşama: Kahvenin demlenmesi",
+          "5. Aşama: Fincanda sunulması"
+        ],
+        screen_headers: [
+          "Meyve Hasadı",
+          "Çekirdek Kavurma",
+          "Taze Öğütme",
+          "Kahve Demleme",
+          "Sıcak Sunum"
+        ],
+        paragraph_number: 5,
+        duration: "30–40 saniye"
+      },
+      {
+        id: 3,
+        title: "👜 El Yapımı Hakiki Deri Cüzdan Üretimi",
+        hook: "Ham deri parçasından dikişleriyle göz kamaştıran bir cüzdanın 5 aşamalı serüveni.",
+        video_subject: "El yapımı hakiki bir deri cüzdanın üretimini 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: ham derinin kesilmesi, kenarların traşlanması, dikiş deliklerinin delinmesi, mumlu iple elle dikilmesi ve cila uygulanıp kartların yerleştirilmesi. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+        custom_script_requirements: "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+        stages: [
+          "1. Aşama: Ham derinin kalıpla kesilmesi",
+          "2. Aşama: Kenarların pahlanıp traşlanması",
+          "3. Aşama: Dikiş deliklerinin zımbalanması",
+          "4. Aşama: Mumlu iple çift iğne el dikişi",
+          "5. Aşama: Tokonole cila ve nihai sunum"
+        ],
+        screen_headers: [
+          "Deri Kesimi",
+          "Kenar Traşlama",
+          "Delik Delme",
+          "Usta El Dikişi",
+          "Cilalı Son Hali"
+        ],
+        paragraph_number: 5,
+        duration: "30–40 saniye"
+      },
+      {
+        id: 4,
+        title: "⏱️ Paslanmış Antika Mekanik Saatin Restorasyonu",
+        hook: "Yıllardır durmuş antika bir saatin usta ellerde yeniden tik tak etmesi.",
+        video_subject: "Paslanmış antika bir mekanik saatin restorasyonunu 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: durmuş saatin sökülmesi, parçaların pas sökücü solüsyonda temizlenmesi, çark dişlilerinin yağlanması, zembereğin kurulup saatin toplanması ve kadrandaki kolların dönmesi. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+        custom_script_requirements: "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+        stages: [
+          "1. Aşama: Durmuş saatin sökülmesi",
+          "2. Aşama: Parçaların solüsyonda temizlenmesi",
+          "3. Aşama: Hassas çark dişlilerinin yağlanması",
+          "4. Aşama: Zemberek ve kasanın toplanması",
+          "5. Aşama: Akrep ve yelkovanın çalışması"
+        ],
+        screen_headers: [
+          "Mekanizma Sökümü",
+          "Ultrasonik Temizlik",
+          "Hassas Yağlama",
+          "Kasa Montajı",
+          "Yeniden Canlanış"
+        ],
+        paragraph_number: 5,
+        duration: "30–40 saniye"
+      },
+      {
+        id: 5,
+        title: "🗡️ Paslı Demirden Geleneksel Kılıç Yapımı",
+        hook: "Eski bir demir çubuğun kor ateşte dövülerek jilet keskinliğinde kılıca dönüşmesi.",
+        video_subject: "Paslı bir demirden geleneksel kılıç yapımını 30–40 saniyelik Türkçe bir videoda anlat. Beş aşama kullan: demirin ocakta akkor hale getirilmesi, örs üzerinde çekiçle dövülmesi, su verme işlemiyle sertleştirilmesi, bileme taşında keskinleştirilmesi ve sap takılıp kağıt kesme testi yapılması. Her aşamada ilgili işlemi gösteren görüntüler ve 2–4 kelimelik ekran başlıkları olsun. En sonda abone olunmasını iste.",
+        custom_script_requirements: "Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+        stages: [
+          "1. Aşama: Demirin ocakta akkor hale getirilmesi",
+          "2. Aşama: Örs üzerinde çekiçle form verilmesi",
+          "3. Aşama: Su verme ile çeliğin sertleştirilmesi",
+          "4. Aşama: Su taşlarında usta bilemesi",
+          "5. Aşama: Jilet keskinliğinde test kesimi"
+        ],
+        screen_headers: [
+          "Akkor Ocak",
+          "Örs ve Çekiç",
+          "Su Verme",
+          "Usta Bileme",
+          "Jilet Keskinlik"
+        ],
+        paragraph_number: 5,
+        duration: "30–40 saniye"
+      }
+    ];
+
+    const OM_NICHES_DATA = {
+      zanaat: {
+        title: "Zanaat, Restorasyon & Nasıl Yapılır Kategorisini Seçin",
+        subtitle: "Adım adım aşamalı dönüşüm, el işçiliği, tamir ve zanaat süreçleri.",
+        btnText: "5 Aşamalı Zanaat Konusu Üret",
+        placeholder: "Özel bir zanaat/restorasyon konusu yazın (Örn: Eski ahşap masa yenileme, Paslı antika saat tamiri, Deri cüzdan yapımı)...",
+        badge: '<span class="w-2 h-2 rounded-full bg-cyan-400"></span><span>🛠️ Zanaat & Restorasyon Modu</span>',
+        badgeClass: 'text-xs px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-800/60 text-cyan-300 font-semibold flex items-center gap-1.5',
+        categories: [
+          { name: 'Ahşap Masa & Mobilya Restorasyonu', icon: '🪵', short: 'Ahşap Restorasyon', desc: 'Zımpara, vernik ve yenileme' },
+          { name: 'Kahve & Gastronomi Yolculuğu', icon: '☕', short: 'Kahvenin Yolculuğu', desc: 'Tarladan fincana 5 aşama' },
+          { name: 'Paslı Alet & Saat Yenileme', icon: '⏱️', short: 'Antika Saat & Alet', desc: 'Pas sökümü ve montaj' },
+          { name: 'Deri & Özel El Zanaatları', icon: '👜', short: 'Deri Cüzdan & Zanaat', desc: 'Kesim, dikiş ve perdah' },
+          { name: 'Sanat, Çömlek & Heykel', icon: '🏺', short: 'Seramik & Heykel', desc: 'Kilden estetiğe dönüşüm' },
+          { name: 'Geleneksel Kılıç & Bıçak Yapımı', icon: '🗡️', short: 'Demir & Kılıç Yapımı', desc: 'Ateş, örs ve keskin bileme' }
+        ]
+      },
+      tarih: {
+        title: "Tarihsel Süreçler & Büyük Olaylar Kategorisini Seçin",
+        subtitle: "Tarihin dönüm noktalarının 5 sıralı aşamada sürükleyici anlatımı.",
+        btnText: "5 Aşamalı Tarih Konusu Üret",
+        placeholder: "Özel bir tarihi süreç yazın (Örn: Roma Kolezyumu inşası, Bir kalenin 5 aşamada düşüşü)...",
+        badge: '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>🏛️ Tarih & Keşif Modu</span>',
+        badgeClass: 'text-xs px-3 py-1 rounded-full bg-amber-950/60 border border-amber-800/60 text-amber-300 font-semibold flex items-center gap-1.5',
+        categories: [
+          { name: 'Antik Yapıların İnşası', icon: '📐', short: 'Piramit & Anıt İnşası', desc: '5 aşamada devasa yapılar' },
+          { name: 'Arkeolojik Kazı & Mezar Açılışı', icon: '🔍', short: 'Arkeolojik Keşif', desc: 'Yeraltından günyüzüne' },
+          { name: 'Tarihi Kuşatma & Kale Fethi', icon: '🛡️', short: 'Kuşatma & Fetih', desc: 'Taktik hamlelerin evreleri' },
+          { name: 'Büyük İcatların Doğuşu', icon: '⚙️', short: 'Buharlı Tren & İcatlar', desc: 'Fikirden endüstriye' },
+          { name: 'Bir Hükümdarın Yükselişi', icon: '👑', short: 'Tahta Çıkış & Zafer', desc: 'Sürgünden imparatorluğa' },
+          { name: 'Kayıp Medeniyetlerin Sonu', icon: '🌊', short: 'Kayıp Şehirler & Felaket', desc: 'Atlantis ve Pompei' }
+        ]
+      },
+      korku: {
+        title: "Korku & Paranormal Vakalar Kategorisini Seçin",
+        subtitle: "Gerilimin 5 aşamada tırmandığı tüyler ürpertici tekinsiz hikayeler.",
+        btnText: "5 Aşamalı Korku Konusu Üret",
+        placeholder: "Özel bir paranormal olay yazın (Örn: Terk edilmiş hastanede 5 aşama, Dyatlov Geçidi gecesi)...",
+        badge: '<span class="w-2 h-2 rounded-full bg-purple-400"></span><span>💀 Korku & Gizem Modu</span>',
+        badgeClass: 'text-xs px-3 py-1 rounded-full bg-purple-950/60 border border-purple-800/60 text-purple-300 font-semibold flex items-center gap-1.5',
+        categories: [
+          { name: 'Paranormal Bir Vakanın 5 Evresi', icon: '👻', short: 'Paranormal Vaka', desc: 'Fısıltıdan musallata' },
+          { name: 'Lanetli Mekana Giriş ve Kaçış', icon: '🚪', short: 'Lanetli Mekan', desc: 'Giriş, keşif ve dehşet' },
+          { name: 'Kayıp VHS Kaseti İncelemesi', icon: '📹', short: 'Gizemli Kaset & Web', desc: 'Bozuk görüntünün sırrı' },
+          { name: 'Karanlık Ritüel & Şehir Efsanesi', icon: '🕯️', short: 'Karanlık Ritüel', desc: 'Ayna karşısında 5 adım' },
+          { name: 'Ormandaki Kriptit & Canavar Avı', icon: '🐾', short: 'Kriptit & Canavar', desc: 'İz sürme ve karşılaşma' },
+          { name: 'Hayalet Gemi & Bermuda Sırrı', icon: '⚓', short: 'Hayalet Seferler', desc: 'Sonsuz denizde kayboluş' }
+        ]
+      },
+      arac: {
+        title: "CarTok & Otomobil Modifiye Kategorisini Seçin",
+        subtitle: "Bir otomobilin 5 aşamada baştan yaratılması ve performans testleri.",
+        btnText: "5 Aşamalı Araç Konusu Üret",
+        placeholder: "Özel bir araç projesi yazın (Örn: Hurda Porsche restorasyonu, Özel kristal kaplama aşamaları)...",
+        badge: '<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>🏎️ CarTok & Modifiye Modu</span>',
+        badgeClass: 'text-xs px-3 py-1 rounded-full bg-rose-950/60 border border-rose-800/60 text-rose-300 font-semibold flex items-center gap-1.5',
+        categories: [
+          { name: 'Hurda Araç Restorasyonu', icon: '🚗', short: 'Hurda Restorasyonu', desc: 'Enkazdan sıfır kilometreye' },
+          { name: 'Egzotik Kristal Kaplama Uygulaması', icon: '✨', short: 'Özel Kaplama Aşamaları', desc: 'Ametist ve altın kaplama' },
+          { name: 'Big Turbo Motor Montajı', icon: '🔧', short: 'Motor Toplama & Turbo', desc: 'Bloktan ilk marşa' },
+          { name: 'Kusursuz Ayna Efekti Detailing', icon: '🧼', short: 'Detailing & Pasta Cila', desc: 'Derin temizlik ve seramik' },
+          { name: 'Pist & Dyno Performans Testi', icon: '⏱️', short: 'Dyno & 0-100 Testi', desc: 'Limitleri zorlama' },
+          { name: 'Titanyum Egzoz & Alev Kiti', icon: '🔥', short: 'Egzoz & Launch Control', desc: 'Saf ses ve ateş' }
+        ]
+      }
+    };
+
+    function selectOpenMontageNiche(niche) {
+      currentOmNiche = niche;
+      const btns = {
+        zanaat: document.getElementById('om-niche-btn-zanaat'),
+        tarih: document.getElementById('om-niche-btn-tarih'),
+        korku: document.getElementById('om-niche-btn-korku'),
+        arac: document.getElementById('om-niche-btn-arac')
+      };
+
+      Object.keys(btns).forEach(key => {
+        const b = btns[key];
+        if (!b) return;
+        if (key === niche) {
+          b.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow";
+        } else {
+          b.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+        }
+      });
+
+      const data = OM_NICHES_DATA[niche];
+      const badge = document.getElementById('om-niche-badge');
+      const heading = document.getElementById('om-niche-heading');
+      const subheading = document.getElementById('om-niche-subheading');
+      const btnText = document.getElementById('btn-generate-om-topics-text');
+      const customTopic = document.getElementById('om-custom-topic');
+
+      if (badge) {
+        badge.className = data.badgeClass;
+        badge.innerHTML = data.badge;
+      }
+      if (heading) heading.innerHTML = `<i class="fa-solid fa-compass text-cyan-400"></i><span>${data.title}</span>`;
+      if (subheading) subheading.innerText = data.subtitle;
+      if (btnText) btnText.innerText = data.btnText;
+      if (customTopic) customTopic.placeholder = data.placeholder;
+
+      currentOmCategory = data.categories[0].name;
+      renderOpenMontageCategories();
+    }
+
+    function renderOpenMontageCategories() {
+      const container = document.getElementById('om-categories-container');
+      if (!container) return;
+      const cats = OM_NICHES_DATA[currentOmNiche].categories;
+      container.innerHTML = '';
+
+      cats.forEach((cat, idx) => {
+        const isActive = (cat.name === currentOmCategory) || (!currentOmCategory && idx === 0);
+        const btn = document.createElement('button');
+        btn.onclick = () => setOpenMontageCategory(cat.name, btn);
+        btn.className = `om-cat-btn p-3 rounded-xl border text-left transition shadow ${
+          isActive 
+            ? 'active border-cyan-500 bg-cyan-950/40 text-white' 
+            : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700'
+        }`;
+        btn.innerHTML = `
+          <div class="text-base mb-1">${cat.icon}</div>
+          <div class="font-bold">${escapeHtml(cat.short)}</div>
+          <div class="text-[10px] text-zinc-400">${escapeHtml(cat.desc)}</div>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function setOpenMontageCategory(cat, el) {
+      currentOmCategory = cat;
+      document.querySelectorAll('.om-cat-btn').forEach(btn => {
+        btn.classList.remove('active', 'border-cyan-500', 'bg-cyan-950/40', 'text-white');
+        btn.classList.add('border-zinc-800', 'bg-zinc-900/60', 'text-zinc-300');
+      });
+      el.classList.remove('border-zinc-800', 'bg-zinc-900/60', 'text-zinc-300');
+      el.classList.add('active', 'border-cyan-500', 'bg-cyan-950/40', 'text-white');
+    }
+
+    async function generateOpenMontageTopics() {
+      const btn = document.getElementById('btn-generate-om-topics');
+      const topicInput = document.getElementById('om-custom-topic');
+      const customTopic = (topicInput ? topicInput.value : "").trim();
+      const container = document.getElementById('om-topics-container');
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-cyan-300"></i><span>5 Aşamalı Konular Hazırlanıyor...</span>`;
+      }
+      showToast("5 aşamalı video konuları hazırlanıyor...", "info");
+
+      container.innerHTML = `
+        <div class="glass-panel rounded-2xl p-16 text-center text-zinc-400">
+          <i class="fa-solid fa-circle-notch fa-spin text-3xl text-cyan-400 mb-3"></i>
+          <h4 class="text-sm font-bold text-white">5 Aşamalı Video Konuları Hazırlanıyor...</h4>
+          <p class="text-xs text-zinc-500 mt-1">30–40 saniyelik süre, 5 aşama, 2-4 kelimelik ekran başlıkları ve abone olma çağrısı yapılandırılıyor.</p>
+        </div>
+      `;
+
+      try {
+        const res = await fetch('/api/generate-openmontage-topics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            niche: currentOmNiche,
+            category: currentOmCategory,
+            custom_topic: customTopic
+          })
+        });
+
+        if (!res.ok) {
+          let errDetail = `Hata (${res.status})`;
+          try { const d = await res.json(); if (d.detail) errDetail = d.detail; } catch (_) {}
+          throw new Error(errDetail);
+        }
+
+        const data = await res.json();
+        const topics = data.topics || [];
+        if (topics.length === 0) throw new Error("Geçerli konu listesi alınamadı.");
+
+        currentOmLoadedTopics = topics;
+        renderOpenMontageTopics(topics);
+        const badge = document.getElementById('om-topic-count-badge');
+        if (badge) badge.innerText = `${topics.length} Konu Hazır`;
+        showToast(`✅ 5 aşamalı ${topics.length} konu başarıyla üretildi!`);
+      } catch (err) {
+        console.error("OpenMontage generate error:", err);
+        container.innerHTML = `
+          <div class="p-6 text-center text-xs text-cyan-300 bg-cyan-950/30 rounded-2xl border border-cyan-800/60 shadow-lg space-y-3">
+            <i class="fa-solid fa-triangle-exclamation text-3xl text-amber-400"></i>
+            <h4 class="text-sm font-bold text-white">Konular Alınırken Hata Oluştu</h4>
+            <p class="text-xs text-zinc-300">${escapeHtml(err.message)}</p>
+            <button onclick="generateOpenMontageTopics()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl font-bold transition">
+              <i class="fa-solid fa-rotate-right"></i> Tekrar Dene
+            </button>
+          </div>
+        `;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-cyan-200"></i><span id="btn-generate-om-topics-text">${OM_NICHES_DATA[currentOmNiche].btnText}</span>`;
+        }
+      }
+    }
+
+    function renderOpenMontageTopics(topics) {
+      const container = document.getElementById('om-topics-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      topics.forEach((t, idx) => {
+        const stagesList = Array.isArray(t.stages) ? t.stages : [];
+        const headersList = Array.isArray(t.screen_headers) ? t.screen_headers : [];
+
+        let stagesHtml = '';
+        for (let i = 0; i < 5; i++) {
+          const stText = stagesList[i] || `${i + 1}. Aşama`;
+          const hdrText = headersList[i] || `Başlık ${i + 1}`;
+          stagesHtml += `
+            <div class="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 space-y-1">
+              <div class="font-bold text-cyan-400 text-[11px] truncate">${escapeHtml(stText)}</div>
+              <div class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-amber-300 font-mono inline-block truncate">
+                📌 ${escapeHtml(hdrText)}
+              </div>
+            </div>
+          `;
+        }
+
+        const card = document.createElement('div');
+        card.className = "glass-panel rounded-2xl p-6 shadow-xl border border-zinc-800 space-y-4 hover:border-cyan-500/50 transition";
+        card.innerHTML = `
+          <!-- Card Header -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-400">Alternatif Konu #${idx + 1}:</span>
+              <h3 class="text-base font-extrabold text-white mt-0.5">${escapeHtml(t.title)}</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-800 text-cyan-300 font-bold">
+                ⏱️ 30–40 sn
+              </span>
+              <span class="text-xs px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-300 font-bold">
+                🔢 5 Paragraf / Sahne
+              </span>
+            </div>
+          </div>
+
+          <!-- Hook -->
+          <div class="p-3 bg-cyan-950/20 border-l-4 border-cyan-500 rounded-r-xl">
+            <p class="text-xs font-bold text-cyan-200">💡 "${escapeHtml(t.hook)}"</p>
+          </div>
+
+          <!-- Two Column Boxes: Video Konusu & Özel Senaryo Gereksinimleri -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Box 1: Video Konusu -->
+            <div class="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-cyan-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-file-lines text-cyan-400"></i> 1. Video Konusu (MPT Konu Alanına)
+                </span>
+                <button onclick="copyTopicSubject(${idx})" 
+                        class="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition flex items-center gap-1 shadow">
+                  <i class="fa-regular fa-copy"></i> Konuyu Kopyala
+                </button>
+              </div>
+              <p id="om-subject-${idx}" class="text-xs text-zinc-200 leading-relaxed bg-zinc-950 p-3 rounded-lg border border-zinc-800 select-all font-normal">${escapeHtml(t.video_subject)}</p>
+            </div>
+
+            <!-- Box 2: Özel Senaryo Gereksinimleri -->
+            <div class="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-teal-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-sliders text-teal-400"></i> 2. Özel Senaryo Gereksinimleri (MPT Kutusu)
+                </span>
+                <button onclick="copyTopicRequirements(${idx})" 
+                        class="px-2.5 py-1 bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold rounded-lg transition flex items-center gap-1 shadow">
+                  <i class="fa-regular fa-copy"></i> Gereksinimi Kopyala
+                </button>
+              </div>
+              <p id="om-req-${idx}" class="text-xs text-zinc-200 leading-relaxed bg-zinc-950 p-3 rounded-lg border border-zinc-800 select-all font-normal">${escapeHtml(t.custom_script_requirements)}</p>
+            </div>
+          </div>
+
+          <!-- 5 Stages & Screen Headers Breakdown -->
+          <div class="p-3.5 bg-zinc-950/80 border border-zinc-800/80 rounded-xl space-y-2">
+            <span class="text-[11px] font-extrabold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+              <i class="fa-solid fa-film text-cyan-400"></i> 5 Aşamalı Sahne Planı & 2–4 Kelimelik Ekran Başlıkları:
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+              ${stagesHtml}
+            </div>
+          </div>
+
+          <!-- Action Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-800/80">
+            <div class="text-[11px] text-zinc-400 flex items-center gap-2">
+              <i class="fa-solid fa-circle-check text-emerald-400"></i>
+              <span>Paragraf Sayısı: <strong>5</strong> • Abone Olma Çağrısı: <strong>Dahil</strong></span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="copyFullTopicPack(${idx})" 
+                      class="px-4 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white text-xs font-extrabold rounded-xl shadow transition flex items-center gap-1.5 transform hover:scale-[1.02]">
+                <i class="fa-solid fa-copy"></i>
+                <span>Tüm MPT Paketini Kopyala</span>
+              </button>
+              <a href="http://localhost:8501" target="_blank" 
+                 class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-up-right-from-square text-cyan-400"></i>
+                <span>MPT WebUI (8501)</span>
+              </a>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function copyTopicSubject(idx) {
+      const el = document.getElementById(`om-subject-${idx}`);
+      if (!el) return;
+      navigator.clipboard.writeText(el.innerText);
+      showToast("📋 Video Konusu kopyalandı! MPT'deki 'Video Konusu' kutusuna yapıştırın.");
+    }
+
+    function copyTopicRequirements(idx) {
+      const el = document.getElementById(`om-req-${idx}`);
+      if (!el) return;
+      navigator.clipboard.writeText(el.innerText);
+      showToast("📋 Özel Senaryo Gereksinimleri kopyalandı! MPT'deki alana yapıştırın.");
+    }
+
+    function copyFullTopicPack(idx) {
+      const subEl = document.getElementById(`om-subject-${idx}`);
+      const reqEl = document.getElementById(`om-req-${idx}`);
+      if (!subEl || !reqEl) return;
+      const text = `VIDEO KONUSU:\n${subEl.innerText}\n\nÖZEL SENARYO GEREKSİNİMLERİ:\n${reqEl.innerText}\n\nPARAGRAF SAYISI: 5\nHEDEF SÜRE: 30–40 saniye`;
+      navigator.clipboard.writeText(text);
+      showToast("🚀 Tüm MPT Paketi kopyalandı! (Video Konusu + Gereksinimler)");
+    }
+
+    // Initial render of categories, car studio and openmontage
     renderCategories();
     initCarStudio();
+    renderOpenMontageCategories();
+    renderOpenMontageTopics(DEFAULT_OM_TOPICS);
+    switchEngine('openmontage');
   </script>
 </body>
 </html>

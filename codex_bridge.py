@@ -140,6 +140,19 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps(models_data).encode("utf-8"))
+        elif clean_path == "/openmontage/status":
+            try:
+                from app.services import openmontage_adapter
+                avail = openmontage_adapter.is_local_available()
+                self.send_response(200)
+                self.send_header("Content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"available": avail}).encode("utf-8"))
+            except Exception as e:
+                self.send_response(200)
+                self.send_header("Content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"available": False, "error": str(e)}).encode("utf-8"))
         else:
             self.send_response(200)
             self.send_header("Content-type", "application/json")
@@ -222,9 +235,79 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(
                     json.dumps({"success": False, "error": str(e)}).encode("utf-8")
                 )
+
+        # 3. OpenMontage Remotion Render Köprüsü (Docker -> Host)
+        elif clean_path == "/openmontage/render":
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = self.rfile.read(content_length).decode("utf-8")
+                data = json.loads(body)
+
+                task_id = data.get("task_id", "")
+                print(f"[Bridge - OpenMontage] Render isteği alındı: task_id={task_id}")
+
+                def _to_host(p):
+                    if not p:
+                        return ""
+                    if p.startswith("/MoneyPrinterTurbo/"):
+                        p = p[len("/MoneyPrinterTurbo/"):].lstrip("/\\")
+                    if not os.path.isabs(p):
+                        p = os.path.normpath(os.path.join(root_dir, p))
+                    return p
+
+                from app.services import openmontage_adapter
+                from app.models.schema import VideoParams
+
+                downloaded_materials = [_to_host(m) for m in data.get("downloaded_materials", [])]
+                audio_path = _to_host(data.get("audio_path", ""))
+                subtitle_path = _to_host(data.get("subtitle_path")) if data.get("subtitle_path") else None
+                output_file = _to_host(data.get("output_file", ""))
+                bgm_file_override = _to_host(data.get("bgm_file_override")) if data.get("bgm_file_override") else None
+                audio_duration = float(data.get("audio_duration", 0.0))
+
+                params_dict = data.get("params", {})
+                try:
+                    params_obj = VideoParams(**params_dict)
+                except Exception:
+                    class DictWrapper:
+                        def __init__(self, d):
+                            for k, v in d.items():
+                                setattr(self, k, v)
+                    params_obj = DictWrapper(params_dict)
+
+                success = openmontage_adapter._render_openmontage_local(
+                    task_id=task_id,
+                    downloaded_materials=downloaded_materials,
+                    audio_path=audio_path,
+                    subtitle_path=subtitle_path,
+                    output_file=output_file,
+                    params=params_obj,
+                    audio_duration=audio_duration,
+                    bgm_file_override=bgm_file_override,
+                )
+
+                if success:
+                    print(f"[Bridge - OpenMontage] Render BAŞARILI: {output_file}")
+                    self.send_response(200)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"success": True, "output_file": output_file}).encode("utf-8"))
+                else:
+                    print(f"[Bridge - OpenMontage] Render BAŞARISIZ: task_id={task_id}")
+                    self.send_response(500)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"success": False, "error": "render failed"}).encode("utf-8"))
+            except Exception as e:
+                print(f"[Bridge - OpenMontage HATA] {e}")
+                self.send_response(500)
+                self.send_header("Content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"success": False, "error": str(e)}).encode("utf-8"))
         else:
             self.send_response(404)
             self.end_headers()
+
 
     def log_message(self, format, *args):
         pass

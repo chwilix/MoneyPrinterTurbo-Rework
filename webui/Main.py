@@ -1321,10 +1321,14 @@ def _apply_restored_params(params):
     st.session_state["custom_system_prompt"] = (
         params.get("custom_system_prompt") or llm.DEFAULT_SCRIPT_SYSTEM_PROMPT
     )
+    st.session_state["storyboard_plan"] = params.get("storyboard_plan")
 
     # 视频设置。素材上传控件不能由服务端写入，因此本地素材需要用户重新选择。
     video_source = params.get("video_source") or "pexels"
     _set_stable_widget_value("video_source_select", video_source)
+    _set_stable_widget_value(
+        "video_compositor_select", params.get("video_compositor") or "moviepy"
+    )
     _set_stable_widget_value(
         "video_concat_mode_select", params.get("video_concat_mode") or "random"
     )
@@ -4209,57 +4213,159 @@ def _loomloom_script_signature(
 
 
 def _render_local_script_generation(params):
-    """保留 MoneyPrinterTurbo 原有的本地 LLM 脚本生成路径。"""
-    if not st.button(
-        tr("Generate Video Script and Keywords"),
-        key="auto_generate_script",
-        use_container_width=True,
-        type="secondary",
-        icon=":material/auto_awesome:",
-    ):
-        return
-
-    if not params.video_subject:
-        st.toast(tr("Please Enter the Video Subject First"))
-        st.warning(tr("Please Enter the Video Subject First"))
-        return
-
-    with st.spinner(tr("Generating Video Script and Keywords")):
-
-        def generate_script_and_terms(app_config_snapshot):
-            script = llm.generate_script(
-                video_subject=params.video_subject,
-                language=params.video_language,
-                paragraph_number=params.paragraph_number,
-                video_script_prompt=params.video_script_prompt,
-                custom_system_prompt=params.custom_system_prompt,
-                app_config=app_config_snapshot,
-            )
-            word_count = len(script.split()) if script else 0
-            est_dur = max(20.0, word_count / 2.2)
-            clip_dur = getattr(params, "video_clip_duration", 4) or 4
-            calc_amount = max(6, min(16, math.ceil(est_dur / clip_dur)))
-
-            terms = llm.generate_terms(
-                params.video_subject,
-                script,
-                amount=calc_amount if params.match_materials_to_script else 5,
-                match_script_order=params.match_materials_to_script,
-                app_config=app_config_snapshot,
-            )
-            return script, terms
-
-        script, terms = _run_llm_read_operation(
-            "generate_script_and_terms",
-            generate_script_and_terms,
+    """Yerel LLM senaryo ve akıllı sahne planı (Storyboard) üretimi."""
+    col_std, col_story = st.columns(2)
+    with col_std:
+        gen_std = st.button(
+            tr("Generate Video Script and Keywords"),
+            key="auto_generate_script",
+            use_container_width=True,
+            type="secondary",
+            icon=":material/auto_awesome:",
         )
-        if "Error: " in script:
-            st.error(tr(script))
-        elif "Error: " in terms:
-            st.error(tr(terms))
-        else:
-            st.session_state["video_script"] = script
-            st.session_state["video_terms"] = ", ".join(terms)
+    with col_story:
+        gen_story = st.button(
+            tr("Generate AI Storyboard Plan"),
+            key="auto_generate_storyboard",
+            use_container_width=True,
+            type="secondary",
+            icon=":material/movie_filter:",
+            help=tr("Generate AI Storyboard Plan Help"),
+        )
+
+    if gen_std:
+        if not params.video_subject:
+            st.toast(tr("Please Enter the Video Subject First"))
+            st.warning(tr("Please Enter the Video Subject First"))
+            return
+
+        with st.spinner(tr("Generating Video Script and Keywords")):
+
+            def generate_script_and_terms(app_config_snapshot):
+                script = llm.generate_script(
+                    video_subject=params.video_subject,
+                    language=params.video_language,
+                    paragraph_number=params.paragraph_number,
+                    video_script_prompt=params.video_script_prompt,
+                    custom_system_prompt=params.custom_system_prompt,
+                    app_config=app_config_snapshot,
+                )
+                word_count = len(script.split()) if script else 0
+                est_dur = max(20.0, word_count / 2.2)
+                clip_dur = getattr(params, "video_clip_duration", 4) or 4
+                calc_amount = max(6, min(16, math.ceil(est_dur / clip_dur)))
+
+                terms = llm.generate_terms(
+                    params.video_subject,
+                    script,
+                    amount=calc_amount if params.match_materials_to_script else 5,
+                    match_script_order=params.match_materials_to_script,
+                    app_config=app_config_snapshot,
+                )
+                return script, terms
+
+            script, terms = _run_llm_read_operation(
+                "generate_script_and_terms",
+                generate_script_and_terms,
+            )
+            if "Error: " in script:
+                st.error(tr(script))
+            elif "Error: " in terms:
+                st.error(tr(terms))
+            else:
+                st.session_state["video_script"] = script
+                st.session_state["video_terms"] = ", ".join(terms)
+                st.session_state["storyboard_plan"] = None
+
+    elif gen_story:
+        subject = (params.video_subject or "").strip()
+        existing_script = (st.session_state.get("video_script") or "").strip()
+        if not subject and not existing_script:
+            st.toast(tr("Please Enter the Video Subject First"))
+            st.warning(tr("Please Enter the Video Subject First"))
+            return
+
+        with st.spinner(tr("Generating AI Storyboard Plan")):
+
+            def generate_storyboard(app_config_snapshot):
+                count = params.paragraph_number
+                if not count or count <= 1:
+                    count = 5
+                plan = llm.generate_storyboard_plan(
+                    video_subject=subject or existing_script[:80],
+                    language=params.video_language,
+                    scene_count=count,
+                    custom_requirements=params.video_script_prompt,
+                    existing_script=existing_script,
+                    app_config=app_config_snapshot,
+                )
+                return plan
+
+            plan = _run_llm_read_operation(
+                "generate_storyboard_plan",
+                generate_storyboard,
+            )
+            if isinstance(plan, list) and plan:
+                st.session_state["storyboard_plan"] = plan
+                st.session_state["video_script"] = "\n\n".join(
+                    s.get("sentence", "").strip() for s in plan if s.get("sentence")
+                )
+                curr_vsource = _get_current_video_source()
+                if curr_vsource == "openai_image":
+                    # Fooocus expects each scene prompt on a separate line / paragraph
+                    st.session_state["video_terms"] = "\n\n".join(
+                        s.get("visual_prompt", "").strip() for s in plan if s.get("visual_prompt")
+                    )
+                else:
+                    # Stock video sources (Pexels, Pixabay, etc.) use 2-4 word concrete stock search terms
+                    st.session_state["video_terms"] = ", ".join(
+                        (s.get("stock_search_terms") or s.get("visual_prompt", "")).strip()
+                        for s in plan
+                        if (s.get("stock_search_terms") or s.get("visual_prompt"))
+                    )
+                st.toast(tr("AI Storyboard Plan Generated"))
+            else:
+                st.error("AI Storyboard plan could not be generated.")
+
+
+def _render_storyboard_plan_preview():
+    plan = st.session_state.get("storyboard_plan")
+    if not plan or not isinstance(plan, list):
+        return
+
+    with st.expander(
+        f"🎬 {tr('Active AI Storyboard Plan')} ({len(plan)} {tr('Scenes')})",
+        expanded=True,
+    ):
+        st.caption(tr("Storyboard Plan Help Note"))
+        for s in plan:
+            idx = s.get("scene_index", 1)
+            sent = s.get("sentence", "")
+            stock_terms = s.get("stock_search_terms", "")
+            prompt = s.get("visual_prompt", "")
+            screen_txt = s.get("screen_text", "")
+            kb = s.get("ken_burns", "zoom-in")
+
+            with st.container(border=True):
+                col_info, col_kb = st.columns([5, 1])
+                with col_info:
+                    st.markdown(f"**Sahne {idx}** | 🏷️ *Ekran Başlığı:* **{screen_txt}**")
+                    st.markdown(f"🗣️ **Metin:** {sent}")
+                    if stock_terms:
+                        st.markdown(f"🔍 **Stok Video Arama (Pexels / Pixabay):** `{stock_terms}`")
+                    if prompt:
+                        st.markdown(f"🎨 **Görsel İstemi (Fooocus):** `{prompt}`")
+                with col_kb:
+                    st.caption(f"🎥 {kb}")
+
+        if st.button(
+            tr("Clear Storyboard Plan"),
+            key="clear_storyboard_plan_btn",
+            type="secondary",
+            icon=":material/delete:",
+        ):
+            st.session_state["storyboard_plan"] = None
+            st.rerun(scope="app")
 
 
 def _render_loomloom_candidates():
@@ -4715,6 +4821,7 @@ def _render_script_settings(panel, params):
                 _render_loomloom_script_generation(params)
             else:
                 _render_local_script_generation(params)
+            _render_storyboard_plan_preview()
             params.video_script = st.text_area(
                 tr("Video Script"),
                 help=tr("Video Script Help"),
@@ -4882,6 +4989,26 @@ def _render_video_settings(panel, params):
                     accept_multiple_files=True,
                     key="local_video_materials_uploader",
                 )
+
+            # 视频渲染/剪辑引擎 (Compositor Engine)
+            compositor_options = [
+                (tr("Classic Fast (MoviePy)"), "moviepy"),
+                (tr("Professional Montage (OpenMontage / Remotion)"), "openmontage"),
+            ]
+            selected_compositor = stable_selectbox(
+                tr("Video Compositor Engine"),
+                options=[val for _, val in compositor_options],
+                default_value=_saved_ui_choice(
+                    "video_compositor",
+                    [val for _, val in compositor_options],
+                    "openmontage",
+                ),
+                key="video_compositor_select",
+                format_func=lambda val: dict((v, lbl) for lbl, v in compositor_options)[val],
+                help=tr("Video Compositor Help"),
+            )
+            params.video_compositor = selected_compositor
+            _set_runtime_config("ui", "video_compositor", params.video_compositor)
 
             # 文案顺序匹配会从关键词生成到最终合成全程保持叙事顺序，因此开启时
             # 顺序拼接是唯一符合实际执行逻辑的选项。同步控件值可避免界面仍显示
@@ -7298,6 +7425,7 @@ def _render_generation_controls(
             )
 
         try:
+            params.storyboard_plan = st.session_state.get("storyboard_plan")
             st.toast(tr("Generating Video"))
             logger.info(tr("Start Generating Video"))
             logger.info(utils.to_json(params))
