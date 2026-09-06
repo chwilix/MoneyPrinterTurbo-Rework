@@ -39,10 +39,15 @@ echo Hedef  : %OUTPUT_EXE%
 echo Tip    : Windows GUI Uygulamasi (Pencereli Sihirbaz)
 echo.
 
+set "RES_PARAM="
+if exist "%~dp0installer\setup_bootstrap.ps1" (
+    set "RES_PARAM=/resource:%~dp0installer\setup_bootstrap.ps1,setup_bootstrap.ps1"
+)
+
 if defined ICON_PARAM (
-    "%CSC%" /target:winexe /optimize+ /platform:anycpu /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %ICON_PARAM% /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
+    "%CSC%" /target:winexe /optimize+ /platform:anycpu /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %RES_PARAM% %ICON_PARAM% /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
 ) else (
-    "%CSC%" /target:winexe /optimize+ /platform:anycpu /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
+    "%CSC%" /target:winexe /optimize+ /platform:anycpu /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %RES_PARAM% /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
 )
 
 if errorlevel 1 (

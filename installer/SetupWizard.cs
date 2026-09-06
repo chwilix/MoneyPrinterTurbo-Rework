@@ -661,6 +661,26 @@ namespace MoneyPrinterTurboMaxInstaller
 
         private static string GetBootstrapScript()
         {
+            // 1. EXE içine gömülü (Embedded Resource) scripti oku (Sıfır internet bağımlılığı, %100 garantili)
+            try
+            {
+                var assembly = System.Reflection.Assembly.GetExecutingAssembly();
+                using (var stream = assembly.GetManifestResourceStream("setup_bootstrap.ps1"))
+                {
+                    if (stream != null)
+                    {
+                        using (var reader = new StreamReader(stream, Encoding.UTF8))
+                        {
+                            string content = reader.ReadToEnd();
+                            if (!string.IsNullOrEmpty(content))
+                                return content;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Geliştirici ortamı: Yanındaki dosyadan oku
             string localScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "setup_bootstrap.ps1");
             if (File.Exists(localScript))
                 return File.ReadAllText(localScript, Encoding.UTF8);
@@ -669,6 +689,7 @@ namespace MoneyPrinterTurboMaxInstaller
             if (File.Exists(installerDirScript))
                 return File.ReadAllText(installerDirScript, Encoding.UTF8);
 
+            // 3. Uzak sunucu (Fallback)
             try
             {
                 using (var client = new WebClient())
@@ -681,7 +702,7 @@ namespace MoneyPrinterTurboMaxInstaller
             }
             catch (Exception ex)
             {
-                throw new Exception("Kurulum scripti GitHub üzerinden indirilemedi: " + ex.Message);
+                throw new Exception("Kurulum scripti bulunamadı: " + ex.Message);
             }
         }
     }
