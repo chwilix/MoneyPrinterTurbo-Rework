@@ -1,13 +1,13 @@
 # ==============================================================================
 # MoneyPrinterTurboMax - Akıllı Canlı Kurulum Sihirbazı (Bootstrap Installer)
 # ==============================================================================
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$OutputEncoding = [System.Text.Encoding]::UTF8
-
 param(
     [string]$InstallDir = "",
     [switch]$NoShortcuts
 )
+
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 function Write-Title {
     Clear-Host
@@ -62,9 +62,10 @@ if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     if ([string]::IsNullOrWhiteSpace($userChoice)) {
         $InstallDir = $defaultPath
     } else {
-        $InstallDir = $userChoice
+        $InstallDir = $userChoice.Trim().Trim('"').Trim("'")
     }
 }
+$InstallDir = $InstallDir.Trim().Trim('"').Trim("'")
 
 Write-Info "Kurulum Dizini: $InstallDir"
 if (-not (Test-Path $InstallDir)) {
@@ -115,10 +116,14 @@ if (Test-Path (Join-Path $InstallDir ".git")) {
     git pull origin main
     Write-Success "En son surum guncellendi."
 } else {
-    Write-Info "Repo klonlaniyor ($repoUrl)..."
-    git clone $repoUrl .
+    Write-Info "Kaynak kodlar indiriliyor ($repoUrl)..."
+    git init
+    git remote add origin $repoUrl
+    git fetch --depth 1 origin main
+    git checkout -f -B main origin/main
+    git branch -u origin/main main
     if ($LASTEXITCODE -ne 0) {
-        Write-Err "Klonlama basarisiz oldu. Internet baglantinizi kontrol edin."
+        Write-Err "Kodlar alinamadi. Internet baglantinizi kontrol edin."
         pause
         exit 1
     }
