@@ -33,8 +33,8 @@ Bu sürüm, standart stok video üreteçlerinin ötesine geçerek projeyi **API 
    * Pexels ve Pixabay sınırlarını ortadan kaldırır.
    * **NASA Video Arşivi**, **Wikimedia Commons**, **Archive.org (Public Domain)** ve **Coverr** kaynaklarını tek potada eritir.
    * Konu bazlı akıllı niyet tespiti (Intent Routing) ile uzay, tarih, savaş ve gizem konularında gerçek tarihi belgesel arşivlerini otomatik çeker.
-2. **🎬 Çift Kurgu Motoru (Remotion & MoviePy):**
-   * İhtiyacınıza göre ister ultra hızlı **MoviePy**, ister React tabanlı yeni nesil **OpenMontage (Remotion)** kurgusu.
+2. **🎬 Yeni Nesil Profesyonel Kurgu Motoru (OpenMontage / Remotion):**
+   * React tabanlı yeni nesil **OpenMontage (Remotion)** kurgu motoru.
    * Sinematik **Ken Burns** (yumuşak kamera zum/kaydırma), **Dinamik Sahne Geçişleri** (Fade, Slide, Wipe, Flip) ve tam ses-altyazı RMS enerji senkronizasyonu.
 3. **🎭 Kanal Stüdyosu PRO:**
    * Karanlık Tarih, Korku & Paranormal, CarTok, Zanaat & Restorasyon gibi viral nişlerde tek tıkla kanca (hook), senaryo ve 5 aşamalı storyboard planları üretimi.
@@ -67,21 +67,20 @@ Klasik video üreticileri genellikle genel stok sitelerindeki mutlu modern ofis 
 
 ---
 
-## 🎬 2. Video Kurgu Motorları: MoviePy vs OpenMontage (Remotion)
+## 🎬 2. Yeni Nesil Video Kurgu Motoru: OpenMontage (Remotion)
 
-İhtiyacınıza en uygun motoru arayüzden tek tıkla seçebilirsiniz:
+Tüm videolar, modern sosyal medya algoritmalarına tam uyumlu **OpenMontage (Remotion)** motoru ile stüdyo kalitesinde işlenir:
 
-| Özellik | ⚡ MoviePy (Klasik Motor) | 💎 OpenMontage (Remotion Motoru) |
-| :--- | :--- | :--- |
-| **Mimari** | Python tabanlı MoviePy & FFmpeg | React + Remotion tabanlı WebGL Render |
-| **Kamera Hareketi** | Statik kesmeler | Sinematik **Ken Burns** (Dinamik Zoom & Pan) |
-| **Sahne Geçişleri** | Basit geçişler | **Fade, Slide, Wipe, Flip** dinamik efektler |
-| **Altyazı Tipi** | Klasik satır bazlı altyazı | **Ritmik Kelime Vurgulu (Karaoke)** + Dengeli Çift Satır |
-| **Tipografi** | Sistem fontları | **Montserrat (Latin-Ext)** Türkçe karakter korumalı font |
-| **Hareketli Grafikler** | Desteklenmez | **Dinamik Sayaç Kartları (Stat)** & **Adım İlerleme Çubukları** |
-| **Ses-Altyazı Senkronu** | Standart zamanlama | **RMS Enerji Tabanlı Sessizlik Budama (Sıfır Taşma)** |
-| **Render Süresi** | ~30 – 45 saniye (Çok Hızlı) | ~1.5 – 3 dakika (Stüdyo Kalitesi) |
-| **Hedef Platform** | Hızlı testler ve düşük donanımlı sistemler | YouTube Shorts, TikTok ve Instagram Reels |
+| Özellik | 💎 OpenMontage (Remotion Motoru) |
+| :--- | :--- |
+| **Mimari** | React + Remotion tabanlı WebGL Render mimarisi |
+| **Kamera Hareketi** | Sinematik **Ken Burns** (Dinamik Zoom & Pan) |
+| **Sahne Geçişleri** | **Fade, Slide, Wipe, Flip** dinamik görsel efektler |
+| **Altyazı Tipi** | **Ritmik Kelime Vurgulu (Karaoke)** + Dengeli Çift Satır |
+| **Tipografi** | **Montserrat (Latin-Ext)** Türkçe karakter korumalı özel font |
+| **Hareketli Grafikler** | **Dinamik Sayaç Kartları (Stat)** & **Adım İlerleme Çubukları (Progress)** |
+| **Ses-Altyazı Senkronu** | **RMS Enerji Tabanlı Sessizlik Budama (Milisaniyelik Senkron)** |
+| **Hedef Platform** | YouTube Shorts, TikTok ve Instagram Reels |
 
 ---
 
@@ -219,10 +218,9 @@ Pexels, Pixabay ve Coverr'ın yanı sıra <b>NASA Video Arşivi</b>, <b>Wikimedi
 </details>
 
 <details>
-<summary><b>3. OpenMontage (Remotion) ile MoviePy arasındaki temel fark nedir?</b></summary>
+<summary><b>3. OpenMontage (Remotion) kurgu motorunun avantajları nelerdir?</b></summary>
 <br/>
-<b>OpenMontage (Remotion):</b> React ve WebGL tabanlıdır. Sinematik Ken Burns kamera hareketi, ritmik sarı kelime vurgulu altyazılar (karaoke), yumuşak geçiş efektleri (Fade, Slide, Wipe, Flip) ve dinamik sayaç kartları sunar. YouTube Shorts, TikTok ve Instagram Reels için idealdir.<br/>
-<b>MoviePy:</b> Klasik hafif montaj motorudur. Düşük donanımlı bilgisayarlarda veya hızlı denemelerde saniyeler içinde render almak için mükemmeldir.
+React ve Remotion tabanlı modern bir render mimarisine sahiptir. Sinematik Ken Burns kamera hareketleri, ritmik kelime vurgulu dinamik altyazılar (karaoke), yumuşak geçiş efektleri (Fade, Slide, Wipe, Flip), hareketli sayaç/ilerleme grafikleri ve ses dalgasına göre milisaniyelik sahne eşitlemesi sunar. YouTube Shorts, TikTok ve Instagram Reels içerikleri için özel olarak optimize edilmiştir.
 </details>
 
 <details>

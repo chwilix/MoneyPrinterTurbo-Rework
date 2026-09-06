@@ -1338,7 +1338,7 @@ def _apply_restored_params(params):
     video_source = params.get("video_source") or "pexels"
     _set_stable_widget_value("video_source_select", video_source)
     _set_stable_widget_value(
-        "video_compositor_select", params.get("video_compositor") or "moviepy"
+        "video_compositor_select", params.get("video_compositor") or "openmontage"
     )
     _set_stable_widget_value(
         "video_concat_mode_select", params.get("video_concat_mode") or "random"
@@ -5208,24 +5208,24 @@ def _render_video_settings(panel, params):
                 )
 
             # 视频渲染/剪辑引擎 (Compositor Engine)
+            # MoviePy devredışı bırakıldı; kurgu motoru OpenMontage (Remotion) olarak kilitlendi.
             compositor_options = [
-                (tr("Classic Fast (MoviePy)"), "moviepy"),
                 (tr("Professional Montage (OpenMontage / Remotion)"), "openmontage"),
             ]
             selected_compositor = stable_selectbox(
                 tr("Video Compositor Engine"),
                 options=[val for _, val in compositor_options],
-                default_value=_saved_ui_choice(
-                    "video_compositor",
-                    [val for _, val in compositor_options],
-                    "openmontage",
-                ),
+                default_value="openmontage",
                 key="video_compositor_select",
-                format_func=lambda val: dict((v, lbl) for lbl, v in compositor_options)[val],
-                help=tr("Video Compositor Help"),
+                format_func=lambda val: dict((v, lbl) for lbl, v in compositor_options).get(
+                    val, tr("Professional Montage (OpenMontage / Remotion)")
+                ),
+                disabled=True,
+                help="Klasik MoviePy motoru devre dışı bırakılmıştır. Tüm videolar yüksek kaliteli OpenMontage (Remotion) ile kurgulanır.",
             )
-            params.video_compositor = selected_compositor
+            params.video_compositor = "openmontage"
             _set_runtime_config("ui", "video_compositor", params.video_compositor)
+            st.caption("🔒 *Klasik MoviePy kurgu motoru devre dışı bırakılmıştır. Sistem varsayılan olarak OpenMontage (Remotion) kullanır.*")
 
             is_openmontage = (selected_compositor == "openmontage")
 
