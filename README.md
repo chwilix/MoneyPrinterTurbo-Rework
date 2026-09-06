@@ -1,12 +1,13 @@
 <div align="center">
 
-# MoneyPrinterTurbo (Rework) 💸
+# MoneyPrinterTurboMax (v2.0.0) 🚀💸
 
-### ChatGPT Plus (Codex) & Yerel RTX GPU Destekli Otomatik AI Shorts/Reels Video İstasyonu
+### ChatGPT Plus (Codex), Remotion & Açık Arşiv Destekli Otomatik AI Video Fabrikası
 
 Sadece bir video **konusu** veya **anahtar kelimesi** girin; gerisini yapay zeka halletsin:  
 **Senaryo yazımı, görsel/video seçimi, yapay zeka seslendirmesi, ritmik altyazı ve arka plan müziği sentezi tek tıkla hazır!**
 
+[![Version](https://img.shields.io/badge/Version-v2.0.0-success.svg)](https://github.com/chwilix/MoneyPrinterTurbo-Rework)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)](https://github.com/chwilix/MoneyPrinterTurbo-Rework)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
