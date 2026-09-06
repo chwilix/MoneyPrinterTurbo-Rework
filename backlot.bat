@@ -5,6 +5,10 @@ setlocal enabledelayedexpansion
 
 cd /d "%~dp0"
 
+if exist "%~dp0tools\node" set "PATH=%~dp0tools\node;%PATH%"
+if exist "%~dp0tools\git\cmd" set "PATH=%~dp0tools\git\cmd;%PATH%"
+if exist "%~dp0tools\uv" set "PATH=%~dp0tools\uv;%PATH%"
+
 echo ======================================================================
 echo             MoneyPrinterTurbo - Backlot Video Kutuphanesi
 echo ======================================================================

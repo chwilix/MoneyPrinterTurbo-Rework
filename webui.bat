@@ -4,6 +4,10 @@ set "CURRENT_DIR=%CD%"
 echo ***** Current directory: %CURRENT_DIR% *****
 set "PYTHONPATH=%CURRENT_DIR%"
 
+if exist "%CURRENT_DIR%\tools\node" set "PATH=%CURRENT_DIR%\tools\node;%PATH%"
+if exist "%CURRENT_DIR%\tools\git\cmd" set "PATH=%CURRENT_DIR%\tools\git\cmd;%PATH%"
+if exist "%CURRENT_DIR%\tools\uv" set "PATH=%CURRENT_DIR%\tools\uv;%PATH%"
+
 rem set HF_ENDPOINT=https://hf-mirror.com
 
 if not defined MPT_WEBUI_HOST set "MPT_WEBUI_HOST=127.0.0.1"

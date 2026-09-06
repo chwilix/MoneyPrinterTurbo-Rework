@@ -29,6 +29,9 @@ def is_local_available() -> bool:
     node_modules = os.path.join(remotion_dir, "node_modules")
     if not os.path.isdir(node_modules):
         return False
+    portable_node = os.path.join(utils.root_dir(), "tools", "node")
+    if os.path.isdir(portable_node) and portable_node not in os.environ.get("PATH", ""):
+        os.environ["PATH"] = f"{portable_node};{os.environ.get('PATH', '')}"
     npx_bin = shutil.which("npx.cmd") or shutil.which("npx")
     return npx_bin is not None
 
