@@ -14,6 +14,10 @@ import {
 import { loadFont } from "@remotion/google-fonts/Montserrat";
 import { resolveAsset } from "./lib/resolveAsset";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
+import {
+  MotionGraphicOverlay,
+  MotionGraphicData,
+} from "./components/MotionGraphicOverlay";
 
 const { fontFamily: montserratFont } = loadFont("normal", {
   weights: ["700", "800", "900"],
@@ -36,10 +40,11 @@ export interface MPTSceneItem {
   fadeInFrames?: number;
   fadeOutFrames?: number;
   screenText?: string;
+  motionGraphic?: MotionGraphicData | null;
 }
 
-export interface MPTShortsProps {
-  scenes: MPTSceneItem[];
+export interface MPTShortsProps extends Record<string, unknown> {
+  scenes?: MPTSceneItem[];
   audioSrc?: string;
   voiceVolume?: number;
   bgmSrc?: string;
@@ -57,6 +62,8 @@ export interface MPTShortsProps {
   watermarkOpacity?: number;
   aspect?: "9:16" | "16:9" | "1:1";
   durationInFrames?: number;
+  enableScreenText?: boolean;
+  enableMotionGraphics?: boolean;
 }
 
 const KEN_BURNS_CYCLE: KenBurnsEffect[] = [
@@ -84,6 +91,17 @@ const SceneImage: React.FC<{
 }> = ({ scene, index }) => {
   const frame = useCurrentFrame();
   const duration = Math.max(1, scene.durationInFrames);
+
+  if (!scene.src) {
+    return (
+      <AbsoluteFill
+        style={{
+          backgroundColor: "#05070A",
+        }}
+      />
+    );
+  }
+
   const effect =
     scene.kenBurns || KEN_BURNS_CYCLE[index % KEN_BURNS_CYCLE.length];
 
@@ -190,6 +208,17 @@ const SceneVideo: React.FC<{
 }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const duration = Math.max(1, scene.durationInFrames);
+
+  if (!scene.src) {
+    return (
+      <AbsoluteFill
+        style={{
+          backgroundColor: "#05070A",
+        }}
+      />
+    );
+  }
+
   const fadeIn = scene.fadeInFrames ?? 0;
   const fadeOut = scene.fadeOutFrames ?? 0;
   const fadeOutStart = Math.max(0, duration - fadeOut);
@@ -410,6 +439,8 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
   watermarkText,
   watermarkPosition = "top-right",
   watermarkOpacity = 0.55,
+  enableScreenText = true,
+  enableMotionGraphics = true,
 }) => {
   const { height } = useVideoConfig();
 
@@ -433,6 +464,9 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
         currentFrameOffset += duration;
 
         const isVideo = isVideoSource(scene.src, scene.type);
+        const isStandalone = Boolean(
+          scene.motionGraphic && scene.motionGraphic.mode === "standalone"
+        );
 
         return (
           <Sequence
@@ -440,12 +474,27 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
             from={from}
             durationInFrames={duration}
           >
-            {isVideo ? (
-              <SceneVideo scene={scene} />
-            ) : (
-              <SceneImage scene={scene} index={idx} />
+            {/* Background Media (Image or Video) when not in standalone mode */}
+            {!isStandalone &&
+              (isVideo ? (
+                <SceneVideo scene={scene} />
+              ) : (
+                <SceneImage scene={scene} index={idx} />
+              ))}
+
+            {/* Motion Graphic Component (Stat Counter, Comparison Card, Progress Bar) */}
+            {enableMotionGraphics && scene.motionGraphic && (
+              <MotionGraphicOverlay
+                graphic={scene.motionGraphic}
+                durationInFrames={duration}
+                highlightColor={highlightColor}
+                captionPosition={captionPosition}
+                captionBottomPadding={computedBottomPadding}
+              />
             )}
-            {scene.screenText && (
+
+            {/* Top Screen Text / Punchline */}
+            {enableScreenText && scene.screenText && (
               <SceneTextOverlay
                 text={scene.screenText}
                 durationInFrames={duration}

@@ -71,6 +71,9 @@ def _cached_source_info(item: MaterialInfo) -> dict | None:
         cached["asset_id"] = str(asset_id)
     if source_page:
         cached["source_page"] = source_page
+    tags = source.get("tags")
+    if tags not in (None, ""):
+        cached["tags"] = str(tags)
 
     raw_creator = source.get("creator")
     if isinstance(raw_creator, dict):

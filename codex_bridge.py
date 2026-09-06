@@ -255,8 +255,10 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
                         p = os.path.normpath(os.path.join(root_dir, p))
                     return p
 
+                import importlib
                 from app.services import openmontage_adapter
                 from app.models.schema import VideoParams
+                importlib.reload(openmontage_adapter)
 
                 downloaded_materials = [_to_host(m) for m in data.get("downloaded_materials", [])]
                 audio_path = _to_host(data.get("audio_path", ""))
@@ -274,6 +276,9 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
                             for k, v in d.items():
                                 setattr(self, k, v)
                     params_obj = DictWrapper(params_dict)
+
+                if "storyboard_plan" in params_dict and not getattr(params_obj, "storyboard_plan", None):
+                    setattr(params_obj, "storyboard_plan", params_dict["storyboard_plan"])
 
                 success = openmontage_adapter._render_openmontage_local(
                     task_id=task_id,

@@ -1780,12 +1780,48 @@ def build_storyboard_prompt(
     scene_count: int = 5,
     custom_requirements: str = "",
     existing_script: str = "",
+    allow_screen_text: bool = True,
+    allow_stat: bool = True,
+    allow_progress: bool = True,
+    allow_comparison: bool = True,
+    graphic_position: str = "auto",
 ) -> str:
     lang_name = "Turkish" if language in ["tr", "tr-TR", "tr_TR"] else "English" if language.startswith("en") else language or "Turkish"
     extra_req = f"\nAdditional User Requirements: {custom_requirements}" if custom_requirements else ""
     script_context = f"\nUse or adapt this existing script:\n{existing_script}" if existing_script else ""
 
     effective_scene_count = scene_count if (scene_count and scene_count > 1) else 5
+
+    screen_text_instruction = (
+        f'5. `screen_text`: Viral on-screen punchline / kinetic title in {lang_name} (2-4 WORDS ONLY, ALL CAPS, e.g. "GİZLİ PROJE", "1945 YILI", "ŞOK GERÇEK").'
+        if allow_screen_text
+        else '5. `screen_text`: KULLANICI ÜST BAŞLIKLARI KAPATTI. Tüm sahneler için `screen_text: ""` (boş dize) ver. Kesinlikle ekran yazısı üretme!'
+    )
+
+    mg_restrictions = []
+    if not allow_stat:
+        mg_restrictions.append("- SAYAÇ VE İSTATİSTİK KARTLARI KAPATILDI: Kesinlikle 'stat' kartı üretme!")
+    if not allow_progress:
+        mg_restrictions.append("- İLERLEME ÇUBUĞU KAPATILDI: Kesinlikle 'progress' çubuğu üretme!")
+    if not allow_comparison:
+        mg_restrictions.append("- KARŞILAŞTIRMA KARTI KAPATILDI: Kesinlikle 'comparison' kartı üretme!")
+    if not allow_stat and not allow_progress and not allow_comparison:
+        mg_restrictions.append("- TÜM HAREKETLİ GRAFİKLER KULLANICI TARAFINDAN KAPATILDI: Her sahne için `\"motion_graphic\": null` yap! Hiçbir grafik üretme!")
+
+    restrictions_text = "\n".join(mg_restrictions)
+
+    if graphic_position == "top":
+        pos_instruction = "- KONUMLANDIRMA: Grafikler için daima `\"position\": \"top\"` seç (merkezi ve altyazıyı açık bırakır)."
+    elif graphic_position == "bottom":
+        pos_instruction = "- KONUMLANDIRMA: Grafikler için daima `\"position\": \"bottom\"` seç (altyazının üstünde güvenli bölgede durur)."
+    elif graphic_position == "center":
+        pos_instruction = "- KONUMLANDIRMA: Grafikler için `\"position\": \"center\"` seç."
+    else:
+        pos_instruction = (
+            "- KRİTİK GÖRSEL ODAK VE ALTYAZI KORUMASI (ÖNEMLİ!):\n"
+            "  Grafikler ana görüntüyü veya altyazıları ASLA kapatmamalıdır! Ekranda önemli bir nesne (avuçtaki tohumlar, çiçek, insan yüzü, cihaz, el vb.) varsa grafik ASLA o nesnenin üzerine konulmamalıdır.\n"
+            "  Varsayılan olarak daima `\"position\": \"top\"` (üst kısım) tercih et (bu hem merkezi ana odağı hem de alt kısımdaki altyazıları tamamen açık ve net tutar). Yalnızca üst kısımda çok baskın bir ana nesne varsa `\"position\": \"bottom\"` kullan."
+        )
 
     return f"""
 # Role: Professional Viral Video Director & Storyboard Architect
@@ -1803,9 +1839,28 @@ For each sequential scene (1 to {effective_scene_count}), create:
 1. `scene_index`: integer (1 to {effective_scene_count}).
 2. `sentence`: Exactly what is spoken by the voiceover during this scene in {lang_name}. Must be punchy, dramatic, compelling, concise (10-18 words per scene).
 3. `stock_search_terms`: Exactly 2 to 4 concrete English words describing the physical action or subject, optimized for stock footage search on Pexels / Pixabay (e.g. "coffee harvest cherries", "coffee beans roasting", "coffee grinder machine", "pour over coffee", "steaming coffee cup"). DO NOT include buzzwords like 'cinematic', '8k', 'photorealistic', 'lighting'. Only concrete physical search keywords!
+   - KRİTİK STOK ARAMA KURALI: Somut eylemler ve aletler kullan! Örneğin sulama için kesinlikle "watering planted seed" gibi soyut tamlamalar yazma (stok siteleri bunu yağmur veya ayrık otu sanır); onun yerine "watering plant soil", "watering can plant" veya "gardener watering plant" gibi somut arama kelimeleri kullan!
+   - Tohum ekimi için: "planting seed soil" veya "hands planting seed".
+   - Filizlenme için: "seedling growing soil timelapse" veya "sprout emerging soil".
+   - Çiçek açma için: "flower blooming timelapse" veya "rose blooming timelapse".
 4. `visual_prompt`: Detailed, photorealistic English visual prompt describing the scene for Fooocus AI image generator (RTX 4050 / Juggernaut XL). Must describe realistic subjects, camera angle, volumetric dramatic lighting, 8k, photorealistic.
-5. `screen_text`: Viral on-screen punchline / kinetic title in {lang_name} (2-4 WORDS ONLY, ALL CAPS, e.g. "GİZLİ PROJE", "1945 YILI", "ŞOK GERÇEK", "DİKKAT EDİN"). This text will appear animated on screen while this sentence is spoken.
+{screen_text_instruction}
 6. `ken_burns`: Camera motion ("zoom-in", "pan-left", "zoom-out", or "pan-right").
+7. `motion_graphic`: OPTIONAL object for animated Remotion motion graphics.
+   CRITICAL GUIDELINES:
+   {restrictions_text}
+   {pos_instruction}
+   - DO NOT force motion graphics onto every scene! Most scenes should be purely visual (`"motion_graphic": null`).
+   - DO NOT invent or fabricate fake statistics or random numbers!
+   - ONLY include `motion_graphic` if the scene's voiceover naturally discusses a real metric, date/year, percentage, duration (e.g. "100+ YIL", "1518", "%85"), a direct Before/After contrast ("ÖNCESİ" vs "SONRASI"), or a clear progress stage.
+   - If no natural graphic is needed for this scene, set `"motion_graphic": null`.
+   - When applicable, format as:
+     For a stat / metric / date:
+     {{"type": "stat", "mode": "overlay", "position": "top", "title": "TARİHİ YAŞ", "stat_value": "100+ YIL", "stat_label": "Antika Ahşap Gövde"}}
+     For a before vs after comparison:
+     {{"type": "comparison", "mode": "overlay", "position": "top", "title": "DÖNÜŞÜM", "comparison_left_label": "ÖNCESİ", "comparison_left_val": "Yıpranmış Yüzey", "comparison_right_label": "SONRASI", "comparison_right_val": "Kusursuz Vernik"}}
+     For a progress / milestone:
+     {{"type": "progress", "mode": "overlay", "position": "top", "title": "AŞAMA İLERLEMESİ", "progress_value": 80, "progress_label": "Vernikleme & Koruma"}}
 
 ## Output Format:
 Return ONLY a valid JSON array of objects. Do not include markdown formatting or commentary.
@@ -1817,7 +1872,15 @@ Example:
     "stock_search_terms": "vintage underground laboratory",
     "visual_prompt": "Cinematic underground bunker laboratory in 1945, glowing vacuum tubes, amber lights, vintage computers, dramatic shadows, 8k photorealistic",
     "screen_text": "GİZLİ 1945 DENEYİ",
-    "ken_burns": "zoom-in"
+    "ken_burns": "zoom-in",
+    "motion_graphic": {{
+      "type": "stat",
+      "mode": "overlay",
+      "position": "top",
+      "title": "TARİHİ BAŞLANGIÇ",
+      "stat_value": "1945",
+      "stat_label": "Deneyin Başlatıldığı Yıl"
+    }}
   }},
   {{
     "scene_index": 2,
@@ -1825,13 +1888,22 @@ Example:
     "stock_search_terms": "neural network digital",
     "visual_prompt": "Futuristic glowing neural brain network transferring digital light pulses into retro computer terminal, moody volumetric lighting, photorealistic",
     "screen_text": "DİJİTAL BİLİNÇ",
-    "ken_burns": "pan-left"
+    "ken_burns": "pan-left",
+    "motion_graphic": null
   }}
 ]
 """.strip()
 
 
-def _parse_storyboard_plan(response: str, scene_count: int = 5) -> List[dict]:
+def _parse_storyboard_plan(
+    response: str,
+    scene_count: int = 5,
+    allow_screen_text: bool = True,
+    allow_stat: bool = True,
+    allow_progress: bool = True,
+    allow_comparison: bool = True,
+    graphic_position: str = "auto",
+) -> List[dict]:
     clean = _strip_code_fence(response).strip()
     match = re.search(r"\[.*\]", clean, re.DOTALL)
     if match:
@@ -1858,11 +1930,43 @@ def _parse_storyboard_plan(response: str, scene_count: int = 5) -> List[dict]:
             ]
             stock_search_terms = " ".join(clean_words[:3]) or "cinematic scene"
 
-        screen_text = str(s.get("screen_text", "")).strip().upper()
-        if not screen_text and sentence:
+        screen_text = str(s.get("screen_text", "")).strip().upper() if allow_screen_text else ""
+        if allow_screen_text and not screen_text and sentence:
             words = sentence.split()
             screen_text = " ".join(words[:3]).upper()
         ken_burns = s.get("ken_burns") or kb_cycle[(idx - 1) % len(kb_cycle)]
+
+        raw_mg = s.get("motion_graphic")
+        motion_graphic = None
+        if isinstance(raw_mg, dict) and raw_mg.get("type"):
+            mg_type = str(raw_mg.get("type"))
+            # Enforce allowed types
+            type_allowed = (
+                (mg_type == "stat" and allow_stat)
+                or (mg_type == "progress" and allow_progress)
+                or (mg_type == "comparison" and allow_comparison)
+            )
+            if type_allowed:
+                pos = str(raw_mg.get("position", "")).lower()
+                if graphic_position and graphic_position != "auto":
+                    pos = graphic_position
+                elif pos not in ("top", "bottom", "center"):
+                    pos = "top"
+
+                motion_graphic = {
+                    "type": mg_type,
+                    "mode": str(raw_mg.get("mode", "overlay")),
+                    "position": pos,
+                    "title": str(raw_mg.get("title", "")),
+                    "stat_value": str(raw_mg.get("stat_value", "")),
+                    "stat_label": str(raw_mg.get("stat_label", "")),
+                    "comparison_left_label": str(raw_mg.get("comparison_left_label", "")),
+                    "comparison_left_val": str(raw_mg.get("comparison_left_val", "")),
+                    "comparison_right_label": str(raw_mg.get("comparison_right_label", "")),
+                    "comparison_right_val": str(raw_mg.get("comparison_right_val", "")),
+                    "progress_value": int(raw_mg.get("progress_value", 75)) if raw_mg.get("progress_value") is not None else 75,
+                    "progress_label": str(raw_mg.get("progress_label", "")),
+                }
 
         normalized.append({
             "scene_index": idx,
@@ -1871,11 +1975,17 @@ def _parse_storyboard_plan(response: str, scene_count: int = 5) -> List[dict]:
             "visual_prompt": visual_prompt,
             "screen_text": screen_text,
             "ken_burns": ken_burns,
+            "motion_graphic": motion_graphic,
         })
     return normalized
 
 
-def _fallback_storyboard_plan(video_subject: str, language: str = "tr", scene_count: int = 5) -> List[dict]:
+def _fallback_storyboard_plan(
+    video_subject: str,
+    language: str = "tr",
+    scene_count: int = 5,
+    allow_screen_text: bool = True,
+) -> List[dict]:
     kb_cycle = ["zoom-in", "pan-left", "zoom-out", "pan-right"]
     scenes = []
     # Derive simple English subject keywords if possible
@@ -1886,8 +1996,9 @@ def _fallback_storyboard_plan(video_subject: str, language: str = "tr", scene_co
             "sentence": f"{video_subject} ile ilgili çarpıcı sahne {i}.",
             "stock_search_terms": f"{base_term} scene {i}",
             "visual_prompt": f"Cinematic scene representing {video_subject}, high detail, 8k photorealistic, dramatic lighting, shot {i}",
-            "screen_text": f"BÖLÜM {i}",
+            "screen_text": f"BÖLÜM {i}" if allow_screen_text else "",
             "ken_burns": kb_cycle[(i - 1) % len(kb_cycle)],
+            "motion_graphic": None,
         })
     return scenes
 
@@ -1899,11 +2010,17 @@ def generate_storyboard_plan(
     scene_count: int = 5,
     custom_requirements: str = "",
     existing_script: str = "",
+    allow_screen_text: bool = True,
+    allow_stat: bool = True,
+    allow_progress: bool = True,
+    allow_comparison: bool = True,
+    graphic_position: str = "auto",
     app_config=None,
 ) -> List[dict]:
     """
     Generates a structured storyboard plan with sentences, Fooocus visual prompts,
-    and on-screen punchline texts (ekran yazıları).
+    and on-screen punchline texts (ekran yazıları), adhering to enabled motion graphic types
+    and obstacle-avoiding placement preferences.
     """
     prompt = build_storyboard_prompt(
         video_subject=video_subject,
@@ -1911,6 +2028,11 @@ def generate_storyboard_plan(
         scene_count=scene_count,
         custom_requirements=custom_requirements,
         existing_script=existing_script,
+        allow_screen_text=allow_screen_text,
+        allow_stat=allow_stat,
+        allow_progress=allow_progress,
+        allow_comparison=allow_comparison,
+        graphic_position=graphic_position,
     )
     logger.info(f"generating storyboard plan for '{video_subject[:50]}' ({scene_count} scenes)...")
 
@@ -1920,7 +2042,15 @@ def generate_storyboard_plan(
             if isinstance(response, str) and "Error: " in response:
                 logger.error(f"failed to generate storyboard plan: {response}")
                 break
-            scenes = _parse_storyboard_plan(response, scene_count=scene_count)
+            scenes = _parse_storyboard_plan(
+                response,
+                scene_count=scene_count,
+                allow_screen_text=allow_screen_text,
+                allow_stat=allow_stat,
+                allow_progress=allow_progress,
+                allow_comparison=allow_comparison,
+                graphic_position=graphic_position,
+            )
             if scenes:
                 logger.success(f"storyboard plan generated successfully: {len(scenes)} scenes")
                 return scenes
@@ -1931,7 +2061,12 @@ def generate_storyboard_plan(
             logger.warning(f"retrying storyboard plan generation... {i + 1}")
 
     logger.warning("falling back to heuristic storyboard plan")
-    return _fallback_storyboard_plan(video_subject, language, scene_count=scene_count)
+    return _fallback_storyboard_plan(
+        video_subject,
+        language,
+        scene_count=scene_count,
+        allow_screen_text=allow_screen_text,
+    )
 
 
 if __name__ == "__main__":

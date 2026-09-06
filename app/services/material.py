@@ -3,6 +3,7 @@ import io
 import math
 import os
 import random
+import re
 import threading
 import time
 import uuid
@@ -305,8 +306,185 @@ def _filter_materials_by_aspect(
             rendition.get("height"),
             aspect,
         ):
+            term = source_info.get("search_term", "")
+            tags = source_info.get("tags", "")
+            src_page = source_info.get("source_page", "")
+            if term:
+                suitable, _ = check_material_suitability(term, tags, src_page)
+                if not suitable:
+                    continue
             filtered_items.append(item)
     return filtered_items
+
+
+def check_material_suitability(
+    search_term: str,
+    raw_tags: str = "",
+    page_url: str = "",
+) -> tuple[bool, str]:
+    """
+    Evaluates whether a stock video candidate is semantically suitable for the search term,
+    filtering out false polysemes and mismatched genres:
+    - Ski lift / cable car / teleferik for tech/desk cable queries
+    - Outdoor nature / rivers / waterfalls for indoor / desk / office queries
+    - Automotive repairs for general non-car queries
+    - Promotional spam, illustrations, or off-topic abstract designs
+    """
+    term_lower = (search_term or "").lower()
+    tags_lower = (raw_tags or "").lower()
+    url_lower = (page_url or "").lower()
+    combined_meta = f"{tags_lower} {url_lower}"
+
+    # 1. False polyseme: "cable" -> ski lift / cable car / teleferik / funicular / gondola
+    wire_keywords = ("cable", "wire", "cord", "charger", "plug", "cables", "wires")
+    cable_car_terms = (
+        "cable car", "cable railway", "ski lift", "chairlift", "ski", "snow",
+        "winter sports", "alps", "teleferik", "gondola", "piste", "funicular",
+        "pilatusbahn", "chair lift", "ski area"
+    )
+    is_wire_query = any(k in term_lower for k in wire_keywords)
+    is_lift_query = any(k in term_lower for k in ("cable car", "ski", "lift", "gondola", "teleferik", "funicular"))
+    if is_wire_query and not is_lift_query:
+        if any(k in combined_meta for k in cable_car_terms):
+            return False, "cable car / ski lift conflict for wire query"
+
+    # 2. False polyseme: "clean" / "tidy" / "organized" -> outdoor nature for indoor queries
+    indoor_anchors = (
+        "desk", "office", "workspace", "computer", "laptop", "keyboard",
+        "table", "room", "clutter", "study", "workplace", "interior", "indoor"
+    )
+    nature_conflicts = (
+        "river", "forest", "stream", "waterfall", "mountain", "lake",
+        "ocean", "sea", "beach", "underwater", "aerial view", "landscape",
+        "woods", "rapids", "waves", "jungle", "autumn leaves", "outdoor", "outdoors"
+    )
+    is_indoor_query = any(k in term_lower for k in indoor_anchors)
+    is_nature_query = any(k in term_lower for k in ("nature", "river", "forest", "mountain", "beach", "ocean", "landscape", "lake"))
+    if is_indoor_query and not is_nature_query:
+        has_nature = any(k in combined_meta for k in nature_conflicts)
+        has_indoor = any(k in combined_meta for k in indoor_anchors)
+        if has_nature and not has_indoor:
+            return False, "outdoor nature conflict for indoor workspace query"
+
+    # 3. Automotive / mechanic false matches (avoid false positive on 'engineer' or 'engineering')
+    is_car_query = any(k in term_lower for k in ("car", "auto", "mechanic", "repair", "vehicle", "engine", "motor", "drive"))
+    if not is_car_query:
+        car_patterns = (r"\bmechanic\b", r"\bcar repair\b", r"\bgarage\b", r"\bauto repair\b", r"\bautomotive\b", r"\bcar engine\b", r"\bmotor engine\b")
+        if any(re.search(pat, combined_meta) for pat in car_patterns):
+            return False, "automotive conflict for non-vehicle query"
+
+    # 4. Unwanted spam / 3D / abstract / retail placard models
+    unwanted_patterns = (
+        "illustration", "animation", "cartoon", "drawing", "3d render", "cgi",
+        "click here", "sitting model", "shop now", "shopping", "discount",
+        "holding sign", "placard", "abstract", "abstract design", "clay",
+        "bubbles", "air bubbles"
+    )
+    if any(k in combined_meta for k in unwanted_patterns):
+        return False, "unwanted format/spam pattern"
+
+    # 5. Plant & Soil Watering vs Natural Rain / Weather / Non-watering Gardening Actions
+    watering_anchors = (
+        "watering", "water plant", "water seed", "water soil", "watering can",
+        "pour water", "pouring water", "irrigation", "sprinkle water", "sprinkling water",
+        "can suyu", "sulama"
+    )
+    is_watering_query = any(k in term_lower for k in watering_anchors)
+    if is_watering_query:
+        # Rainstorms, rainfall, showers, wild weather, rivers, dandelion in rain, ocean are NOT intentional watering!
+        rain_conflicts = (
+            "rainfall", "in-rain", "in rain", "rain storm", "rain-storm", "heavy rain",
+            "downpour", "storm", "thunderstorm", "puddle", "ocean", "sea waves",
+            "waterfall", "river", "lake", "dandelion", "swimming", "drinking water",
+            "glass of water"
+        )
+        if any(k in combined_meta for k in rain_conflicts):
+            if not any(k in term_lower for k in ("rain", "rainfall", "storm", "dandelion")):
+                return False, "natural rain/storm/wild weather conflict for plant watering query"
+
+        # A video for an intentional watering query MUST actually involve water/watering action
+        water_action_indicators = (
+            "water", "watering", "pour", "pouring", "spray", "spraying", "hose",
+            "irrigate", "irrigation", "droplet", "moist", "hydrat", "can-suyu", "can"
+        )
+        has_water_action = any(k in combined_meta for k in water_action_indicators)
+        if not has_water_action:
+            return False, "missing water or watering action in candidate for watering query"
+
+    return True, "ok"
+
+
+def generate_fallback_search_terms(search_term: str) -> List[str]:
+    """
+    Generates alternative search queries when primary stock search returns 0 suitable candidates.
+    """
+    term = str(search_term or "").strip()
+    term_lower = term.lower()
+    fallbacks: List[str] = []
+
+    # Domain-specific smart expansions
+    if any(k in term_lower for k in ("water", "watering", "sulama", "can suyu")):
+        fallbacks.extend([
+            "watering plant soil",
+            "watering can plant",
+            "a woman watering soil",
+            "person watering plants",
+            "gardener watering plant",
+            "watering can pouring soil",
+        ])
+    if any(k in term_lower for k in ("seed", "planting", "sprout", "seedling", "filiz")):
+        fallbacks.extend([
+            "planting seeds in soil",
+            "hands planting seeds",
+            "seedling growing soil",
+            "sprout growing soil timelapse",
+        ])
+    if any(k in term_lower for k in ("cable", "wire", "cord")):
+        fallbacks.extend([
+            "cable management desk",
+            "desk cable organizer",
+            "computer wires desk",
+            "workspace desk wires",
+        ])
+    if any(k in term_lower for k in ("clean", "organized", "tidy")):
+        fallbacks.extend([
+            "tidy desk workspace",
+            "organized office desk",
+            "minimalist desk setup",
+            "clean office desk",
+        ])
+    if any(k in term_lower for k in ("clutter", "clearing", "messy")):
+        fallbacks.extend([
+            "declutter office desk",
+            "messy work desk",
+            "cleaning desk workspace",
+            "tidy up desk",
+        ])
+    if any(k in term_lower for k in ("setting up", "setup", "workspace")):
+        fallbacks.extend([
+            "workspace setup laptop",
+            "home office setup desk",
+            "setting up desk computer",
+        ])
+
+    # General fallback transformations
+    words = [w for w in re.split(r"\s+", term) if len(w) > 2]
+    if len(words) >= 3:
+        fallbacks.append(f"{words[0]} {words[-1]}")
+        fallbacks.append(f"{words[-2]} {words[-1]}")
+        fallbacks.append(f"{words[0]} {words[1]}")
+    elif len(words) == 2:
+        fallbacks.append(f"{words[0]} office")
+        fallbacks.append(f"{words[1]} setup")
+
+    # Deduplicate while preserving order and excluding original term
+    unique_fallbacks = []
+    for fb in fallbacks:
+        clean_fb = fb.strip()
+        if clean_fb.lower() != term_lower and clean_fb not in unique_fallbacks:
+            unique_fallbacks.append(clean_fb)
+
+    return unique_fallbacks
 
 
 def search_videos_pexels(
@@ -345,7 +523,7 @@ def search_videos_pexels(
 
         query_lower = search_term.lower()
         allow_car = any(k in query_lower for k in ("car", "auto", "mechanic", "repair", "vehicle", "engine", "motor", "drive"))
-        allow_flower = any(k in query_lower for k in ("flower", "blossom", "rose", "plant", "garden", "bloom"))
+        allow_flower = any(k in query_lower for k in ("flower", "blossom", "rose", "plant", "garden", "bloom", "seed", "sprout", "botany", "watering", "soil", "pot", "leaf", "leaves", "greenhouse"))
         allow_shop = any(k in query_lower for k in ("shop", "store", "market", "grocery", "mall"))
 
         # loop through each video in the result
@@ -380,6 +558,11 @@ def search_videos_pexels(
 
             if any(pat in v_url for pat in unwanted_patterns):
                 logger.info(f"skipping unwanted/non-film pexels video: {v_url}")
+                continue
+
+            suitable, reason = check_material_suitability(search_term, "", v_url)
+            if not suitable:
+                logger.info(f"skipping unsuitable pexels video: url={v_url}, reason={reason}")
                 continue
 
             video_files = v["video_files"]
@@ -521,15 +704,12 @@ def search_videos_pixabay(
 
             raw_tags = (v.get("tags", "") or "").lower()
             page_url = str(v.get("pageURL", "")).lower()
-            if not is_car_query and any(k in raw_tags for k in car_terms):
+
+            suitable, reason = check_material_suitability(search_term, raw_tags, page_url)
+            if not suitable:
+                logger.info(f"skipping unsuitable pixabay video id={v.get('id')}: tags={raw_tags!r}, reason={reason}")
                 continue
-            pixabay_unwanted = (
-                "illustration", "animation", "cartoon", "drawing", "3d render", "cgi",
-                "click here", "sitting model", "shop now", "shopping", "discount",
-                "holding sign", "placard", "abstract", "abstract design", "clay"
-            )
-            if any(k in raw_tags or k in page_url for k in pixabay_unwanted):
-                continue
+
             video_files = v["videos"]
             # loop through each url to determine the best quality
             for video_type in video_files:
@@ -553,6 +733,7 @@ def search_videos_pixabay(
                     item.source_info = {
                         "provider": "pixabay",
                         "search_term": search_term,
+                        "tags": raw_tags,
                         "asset_id": (
                             str(v.get("id")) if v.get("id") is not None else None
                         ),
@@ -1891,6 +2072,23 @@ def download_videos(
             minimum_duration=max_clip_duration,
             video_aspect=video_aspect,
         )
+        if not video_items:
+            fallback_terms = generate_fallback_search_terms(search_term)
+            logger.info(
+                f"[Material Matcher] No suitable videos for '{search_term}', retrying with fallback terms: {fallback_terms}"
+            )
+            for fb in fallback_terms:
+                video_items = search_videos(
+                    search_term=fb,
+                    minimum_duration=max_clip_duration,
+                    video_aspect=video_aspect,
+                )
+                if video_items:
+                    logger.info(
+                        f"[Material Matcher] Retrieved {len(video_items)} videos using fallback query '{fb}' for '{search_term}'"
+                    )
+                    break
+
         logger.info(f"found {len(video_items)} videos for '{search_term}'")
 
         for item in video_items:
@@ -2398,6 +2596,23 @@ def _download_videos_by_script_order(
             minimum_duration=max_clip_duration,
             video_aspect=video_aspect,
         )
+        if not video_items:
+            fallback_terms = generate_fallback_search_terms(search_term)
+            logger.info(
+                f"[Material Matcher] No suitable videos for '{search_term}', retrying with fallbacks: {fallback_terms}"
+            )
+            for fb in fallback_terms:
+                video_items = search_videos(
+                    search_term=fb,
+                    minimum_duration=max_clip_duration,
+                    video_aspect=video_aspect,
+                )
+                if video_items:
+                    logger.info(
+                        f"[Material Matcher] Retrieved {len(video_items)} videos using fallback query '{fb}' for '{search_term}'"
+                    )
+                    break
+
         logger.info(f"found {len(video_items)} videos for '{search_term}'")
 
         term_items = []

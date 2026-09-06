@@ -138,6 +138,13 @@ class VideoParams(BaseModel):
     watermark_text: Optional[str] = ""
     watermark_position: Optional[str] = "top-right"  # top-right, top-left, bottom-right, bottom-left
     watermark_opacity: Optional[float] = 0.55
+
+    # OpenMontage motion graphics controls
+    openmontage_screen_text_enabled: bool = True
+    openmontage_stat_card_enabled: bool = True
+    openmontage_progress_bar_enabled: bool = True
+    openmontage_comparison_card_enabled: bool = True
+    openmontage_graphic_position: str = "auto"
     n_threads: Optional[int] = 2
     paragraph_number: int = Field(default=1, ge=1, le=10)
     video_script_prompt: str = Field(default="", max_length=2000)

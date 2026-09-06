@@ -1770,7 +1770,14 @@ def _run_pipeline(
             audio_duration=audio_duration,
         )
         if ingested:
-            backlot_service.cleanup_task_cache(task_id=task_id, keep_final_video=True)
+            backlot_video_path = os.path.join(
+                backlot_service.get_backlot_videos_dir(), ingested["id"], "video.mp4"
+            )
+            if os.path.isfile(backlot_video_path):
+                final_video_paths = [backlot_video_path]
+                kwargs["videos"] = [backlot_video_path]
+                sm.state.update_task(task_id, videos=[backlot_video_path])
+            backlot_service.cleanup_task_cache(task_id=task_id, keep_final_video=False)
     except Exception as e:
         logger.warning(f"failed to ingest video into Backlot or cleanup cache: {e}")
 

@@ -230,6 +230,7 @@ def build_scenes(
     clip_duration_sec: Optional[float] = None,
     storyboard_plan: Optional[List[dict]] = None,
     subtitle_segments: Optional[List[dict]] = None,
+    params: Optional[Any] = None,
 ) -> List[Dict[str, Any]]:
     """
     Builds scene descriptors with intelligent sentence-level timing alignment,
@@ -288,16 +289,45 @@ def build_scenes(
             )
 
             screen_text = sb_item.get("screen_text", "").strip()
+            enable_screen_text = getattr(params, "openmontage_screen_text_enabled", True) if params else True
+            if not enable_screen_text:
+                screen_text = ""
+
             ken_burns = sb_item.get("ken_burns") or KEN_BURNS_PRESETS[i % len(KEN_BURNS_PRESETS)]
+            raw_mg = sb_item.get("motion_graphic")
+            motion_graphic = None
+            if isinstance(raw_mg, dict) and raw_mg.get("type"):
+                mg_type = raw_mg.get("type")
+                allow_stat = getattr(params, "openmontage_stat_card_enabled", True) if params else True
+                allow_progress = getattr(params, "openmontage_progress_bar_enabled", True) if params else True
+                allow_comparison = getattr(params, "openmontage_comparison_card_enabled", True) if params else True
+
+                if (
+                    (mg_type == "stat" and allow_stat)
+                    or (mg_type == "progress" and allow_progress)
+                    or (mg_type == "comparison" and allow_comparison)
+                ):
+                    motion_graphic = dict(raw_mg)
+                    # Position preference from user or scene
+                    pos_pref = getattr(params, "openmontage_graphic_position", "auto") if params else "auto"
+                    if pos_pref and pos_pref != "auto":
+                        motion_graphic["position"] = pos_pref
+                    elif "position" not in motion_graphic or not motion_graphic["position"]:
+                        motion_graphic["position"] = "top"
+
+            trans = str(sb_item.get("transition", "")).lower()
+            fade_in = 6 if trans in ("fade", "fade_in", "crossfade") else 0
+            fade_out = 6 if trans in ("fade", "fade_out", "crossfade") else 0
 
             scenes.append({
                 "src": resolved_src,
                 "durationInFrames": dur_frames,
                 "type": "video" if is_video else "image",
                 "kenBurns": ken_burns,
-                "fadeInFrames": 0,
-                "fadeOutFrames": 0,
+                "fadeInFrames": fade_in,
+                "fadeOutFrames": fade_out,
                 "screenText": screen_text,
+                "motionGraphic": motion_graphic,
             })
             accumulated_frames += dur_frames
 
@@ -425,6 +455,7 @@ def build_remotion_props(
         clip_duration_sec=clip_dur,
         storyboard_plan=storyboard_plan,
         subtitle_segments=subtitle_segments,
+        params=params,
     )
 
     # 5. Resolve audio & BGM
@@ -467,6 +498,8 @@ def build_remotion_props(
         "captionPosition": caption_position,
         "aspect": aspect,
         "durationInFrames": total_frames,
+        "enableScreenText": getattr(params, "openmontage_screen_text_enabled", True),
+        "enableMotionGraphics": True,
     }
 
     watermark_text = getattr(params, "watermark_text", "")

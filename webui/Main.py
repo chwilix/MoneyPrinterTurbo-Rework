@@ -1665,15 +1665,22 @@ def get_all_songs():
 
 def open_task_folder(task_id):
     try:
-        # task_id 应始终是服务端生成的 UUID。这里先做格式校验，避免异常值
-        # 通过路径拼接访问任务目录之外的位置，也避免后续打开目录时触发
-        # 平台 shell 对特殊字符的解释。
         normalized_task_id = str(UUID(str(task_id)))
+        # Check Backlot video folder first where permanent video is located
+        try:
+            from app.services import backlot_service
+            for item in backlot_service.list_videos():
+                if item.get("task_id") == normalized_task_id:
+                    vdir = item.get("dir", "")
+                    if vdir and os.path.isdir(vdir):
+                        webbrowser.open(f"file://{os.path.abspath(vdir)}")
+                        return
+        except Exception:
+            pass
+
         tasks_root = os.path.abspath(os.path.join(root_dir, "storage", "tasks"))
         path = os.path.abspath(os.path.join(tasks_root, normalized_task_id))
 
-        # 即使 UUID 校验通过，也再次确认最终路径仍在任务根目录内，避免
-        # 未来调用方调整 task_id 来源时引入路径穿越风险。
         if not path.startswith(tasks_root + os.sep):
             logger.warning(f"invalid task folder path: {path}")
             return
@@ -4212,26 +4219,47 @@ def _loomloom_script_signature(
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
+def _is_openmontage_compositor() -> bool:
+    """Aktif montaj motorunun OpenMontage olup olmadığını kontrol eder."""
+    key = localized_widget_key("video_compositor_select")
+    val = st.session_state.get(key) or st.session_state.get("video_compositor_select")
+    if val:
+        return str(val) == "openmontage"
+    return str(config.ui.get("video_compositor", "openmontage")) == "openmontage"
+
+
 def _render_local_script_generation(params):
     """Yerel LLM senaryo ve akıllı sahne planı (Storyboard) üretimi."""
-    col_std, col_story = st.columns(2)
-    with col_std:
-        gen_std = st.button(
-            tr("Generate Video Script and Keywords"),
-            key="auto_generate_script",
-            use_container_width=True,
-            type="secondary",
-            icon=":material/auto_awesome:",
-        )
-    with col_story:
+    is_om = _is_openmontage_compositor()
+    if is_om:
+        gen_std = False
         gen_story = st.button(
             tr("Generate AI Storyboard Plan"),
             key="auto_generate_storyboard",
             use_container_width=True,
-            type="secondary",
+            type="primary",
             icon=":material/movie_filter:",
             help=tr("Generate AI Storyboard Plan Help"),
         )
+    else:
+        col_std, col_story = st.columns(2)
+        with col_std:
+            gen_std = st.button(
+                tr("Generate Video Script and Keywords"),
+                key="auto_generate_script",
+                use_container_width=True,
+                type="secondary",
+                icon=":material/auto_awesome:",
+            )
+        with col_story:
+            gen_story = st.button(
+                tr("Generate AI Storyboard Plan"),
+                key="auto_generate_storyboard",
+                use_container_width=True,
+                type="secondary",
+                icon=":material/movie_filter:",
+                help=tr("Generate AI Storyboard Plan Help"),
+            )
 
     if gen_std:
         if not params.video_subject:
@@ -4291,12 +4319,26 @@ def _render_local_script_generation(params):
                 count = params.paragraph_number
                 if not count or count <= 1:
                     count = 5
+                allow_st = st.session_state.get("om_enable_screen_text", config.ui.get("om_enable_screen_text", True))
+                allow_stat = st.session_state.get("om_enable_stat", config.ui.get("om_enable_stat", True))
+                allow_prog = st.session_state.get("om_enable_progress", config.ui.get("om_enable_progress", True))
+                allow_comp = st.session_state.get("om_enable_comparison", config.ui.get("om_enable_comparison", True))
+                pos_key = localized_widget_key("om_graphic_position_select")
+                pos_pref = st.session_state.get(
+                    pos_key,
+                    st.session_state.get("om_graphic_position_select", config.ui.get("om_graphic_position", "auto")),
+                )
                 plan = llm.generate_storyboard_plan(
                     video_subject=subject or existing_script[:80],
                     language=params.video_language,
                     scene_count=count,
                     custom_requirements=params.video_script_prompt,
                     existing_script=existing_script,
+                    allow_screen_text=allow_st,
+                    allow_stat=allow_stat,
+                    allow_progress=allow_prog,
+                    allow_comparison=allow_comp,
+                    graphic_position=pos_pref,
                     app_config=app_config_snapshot,
                 )
                 return plan
@@ -4349,12 +4391,26 @@ def _render_storyboard_plan_preview():
             with st.container(border=True):
                 col_info, col_kb = st.columns([5, 1])
                 with col_info:
-                    st.markdown(f"**Sahne {idx}** | 🏷️ *Ekran Başlığı:* **{screen_txt}**")
+                    if screen_txt:
+                        st.markdown(f"**Sahne {idx}** | 🏷️ *Ekran Başlığı:* **{screen_txt}**")
+                    else:
+                        st.markdown(f"**Sahne {idx}**")
                     st.markdown(f"🗣️ **Metin:** {sent}")
                     if stock_terms:
                         st.markdown(f"🔍 **Stok Video Arama (Pexels / Pixabay):** `{stock_terms}`")
                     if prompt:
                         st.markdown(f"🎨 **Görsel İstemi (Fooocus):** `{prompt}`")
+                    mg = s.get("motion_graphic")
+                    if mg and isinstance(mg, dict):
+                        mg_type = mg.get("type", "")
+                        mg_mode = "Ekran Üstü" if mg.get("mode") == "overlay" else "Tam Ekran"
+                        pos_badge = f" | Konum: {str(mg.get('position', 'top')).upper()}" if mg.get("position") else ""
+                        if mg_type == "stat":
+                            st.markdown(f"📊 **Hareketli Grafik (Sayaç):** `{mg.get('stat_value', '')}` — *{mg.get('stat_label', '')}* `[{mg_mode}{pos_badge}]`")
+                        elif mg_type == "comparison":
+                            st.markdown(f"⚖️ **Hareketli Grafik (Kıyaslama):** `{mg.get('comparison_left_label')}: {mg.get('comparison_left_val')}` **VS** `{mg.get('comparison_right_label')}: {mg.get('comparison_right_val')}` `[{mg_mode}{pos_badge}]`")
+                        elif mg_type == "progress":
+                            st.markdown(f"📈 **Hareketli Grafik (İlerleme):** `%{mg.get('progress_value')}` — *{mg.get('progress_label')}* `[{mg_mode}{pos_badge}]`")
                 with col_kb:
                     st.caption(f"🎥 {kb}")
 
@@ -4736,86 +4792,127 @@ def _render_script_settings(panel, params):
 
             # 使用带 key 的局部容器限定折叠入口样式，保持 expander 的原生交互，
             # 同时避免样式误伤页面顶部的“基础设置”等其他折叠区域。
+            is_om = _is_openmontage_compositor()
             with st.container(key="advanced_settings_script"):
-                with st.expander(tr("Advanced Script Settings"), expanded=False):
-                    script_backend_options = ["local", "loomloom"]
-                    script_backend_labels = {
-                        "local": tr("Local LLM Script Generation"),
-                        "loomloom": tr("Shengsuan Cloud Batch Script Generation"),
-                    }
-                    script_generation_backend = stable_selectbox(
-                        tr("Script Generation Method"),
-                        options=script_backend_options,
-                        default_value=_effective_script_generation_backend(),
-                        key="script_generation_backend_select",
-                        format_func=lambda value: script_backend_labels[value],
-                        help=tr("Script Generation Method Help"),
-                    )
-                    _set_runtime_config(
-                        "app", "script_generation_backend", script_generation_backend
-                    )
-
-                    params.paragraph_number = st.slider(
-                        tr("Script Paragraph Number"),
-                        min_value=llm.MIN_SCRIPT_PARAGRAPH_NUMBER,
-                        max_value=llm.MAX_SCRIPT_PARAGRAPH_NUMBER,
-                        key="paragraph_number_input",
-                    )
-                    _set_runtime_config(
-                        "ui", "paragraph_number", params.paragraph_number
-                    )
-                    params.video_script_prompt = st.text_area(
-                        tr("Custom Script Requirements"),
-                        height=100,
-                        max_chars=llm.MAX_SCRIPT_PROMPT_LENGTH,
-                        placeholder=tr("Custom Script Requirements Placeholder"),
-                        key="video_script_prompt",
-                    ).strip()
-                    _set_runtime_config(
-                        "ui", "video_script_prompt", params.video_script_prompt
-                    )
-
-                    system_prompt = st.text_area(
-                        tr("Custom System Prompt"),
-                        height=240,
-                        max_chars=llm.MAX_SCRIPT_SYSTEM_PROMPT_LENGTH,
-                        key="custom_system_prompt",
-                    ).strip()
-                    # 默认内容由服务层统一维护。界面虽然直接展示默认提示词，但只有
-                    # 用户实际修改后才随任务传递，避免历史任务固化旧版本默认规则。
-                    params.custom_system_prompt = (
-                        ""
-                        if system_prompt == llm.DEFAULT_SCRIPT_SYSTEM_PROMPT.strip()
-                        else system_prompt
-                    )
-                    _set_runtime_config(
-                        "ui", "custom_system_prompt", params.custom_system_prompt
-                    )
-
-                    restore_prompt_col, preview_prompt_col = st.columns(2)
-                    if restore_prompt_col.button(
-                        tr("Restore Default System Prompt"),
-                        key="restore_default_system_prompt",
-                        icon=":material/restart_alt:",
-                        on_click=reset_script_system_prompt,
-                        use_container_width=True,
-                    ):
-                        st.toast(tr("Default System Prompt Restored"))
-                    if preview_prompt_col.button(
-                        tr("Preview Final Prompt"),
-                        key="preview_final_script_prompt",
-                        icon=":material/preview:",
-                        use_container_width=True,
-                    ):
-                        render_script_prompt_preview(
-                            llm.build_script_prompt(
-                                video_subject=params.video_subject,
-                                language=params.video_language,
-                                paragraph_number=params.paragraph_number,
-                                video_script_prompt=params.video_script_prompt,
-                                custom_system_prompt=params.custom_system_prompt,
-                            )
+                expander_title = (
+                    "🎬 **Gelişmiş Senaryo & Sahne Ayarları (OpenMontage)**"
+                    if is_om
+                    else tr("Advanced Script Settings")
+                )
+                with st.expander(expander_title, expanded=False):
+                    if is_om:
+                        st.markdown(
+                            """
+                            <div style="background: rgba(16, 185, 129, 0.08); border-left: 4px solid #10B981; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px;">
+                                <span style="font-size: 13px; color: #10B981; font-weight: 600;">⚡ OpenMontage Akıllı Kurgu Modu Aktif</span>
+                                <p style="font-size: 12px; color: #94A3B8; margin: 4px 0 0 0;">Storyboard planlayıcı sahne sayısını, stok arama terimlerini ve animasyonlu grafikleri otomatik koordine eder.</p>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
                         )
+
+                        params.paragraph_number = st.slider(
+                            "🎬 Storyboard Sahne Sayısı",
+                            min_value=llm.MIN_SCRIPT_PARAGRAPH_NUMBER,
+                            max_value=llm.MAX_SCRIPT_PARAGRAPH_NUMBER,
+                            key="paragraph_number_input",
+                            help="Videonun kaç farklı sahneye bölüneceğini ve kurgulanacağını belirler (Shorts/Reels için 4-6 sahne önerilir).",
+                        )
+                        _set_runtime_config(
+                            "ui", "paragraph_number", params.paragraph_number
+                        )
+
+                        params.video_script_prompt = st.text_area(
+                            "✨ Kurgu ve Senaryo Direktifleri",
+                            height=110,
+                            max_chars=llm.MAX_SCRIPT_PROMPT_LENGTH,
+                            placeholder="Örn: Sade ve akıcı Türkçe kullan. İşlemleri sırayla anlat, her sahnede tek aşamaya odaklan. Toplam 30–40 saniye hedefle.",
+                            key="video_script_prompt",
+                            help="Storyboard kurgu direktörüne aktarılacak özel üslup, süre ve sahne talimatları.",
+                        ).strip()
+                        _set_runtime_config(
+                            "ui", "video_script_prompt", params.video_script_prompt
+                        )
+                        params.custom_system_prompt = ""
+                    else:
+                        script_backend_options = ["local", "loomloom"]
+                        script_backend_labels = {
+                            "local": tr("Local LLM Script Generation"),
+                            "loomloom": tr("Shengsuan Cloud Batch Script Generation"),
+                        }
+                        script_generation_backend = stable_selectbox(
+                            tr("Script Generation Method"),
+                            options=script_backend_options,
+                            default_value=_effective_script_generation_backend(),
+                            key="script_generation_backend_select",
+                            format_func=lambda value: script_backend_labels[value],
+                            help=tr("Script Generation Method Help"),
+                        )
+                        _set_runtime_config(
+                            "app", "script_generation_backend", script_generation_backend
+                        )
+
+                        params.paragraph_number = st.slider(
+                            tr("Script Paragraph Number"),
+                            min_value=llm.MIN_SCRIPT_PARAGRAPH_NUMBER,
+                            max_value=llm.MAX_SCRIPT_PARAGRAPH_NUMBER,
+                            key="paragraph_number_input",
+                        )
+                        _set_runtime_config(
+                            "ui", "paragraph_number", params.paragraph_number
+                        )
+                        params.video_script_prompt = st.text_area(
+                            tr("Custom Script Requirements"),
+                            height=100,
+                            max_chars=llm.MAX_SCRIPT_PROMPT_LENGTH,
+                            placeholder=tr("Custom Script Requirements Placeholder"),
+                            key="video_script_prompt",
+                        ).strip()
+                        _set_runtime_config(
+                            "ui", "video_script_prompt", params.video_script_prompt
+                        )
+
+                        system_prompt = st.text_area(
+                            tr("Custom System Prompt"),
+                            height=240,
+                            max_chars=llm.MAX_SCRIPT_SYSTEM_PROMPT_LENGTH,
+                            key="custom_system_prompt",
+                        ).strip()
+                        # 默认内容由服务层统一维护。界面虽然直接展示默认提示词，但只有
+                        # 用户实际修改后才随任务传递，避免历史任务固化旧版本默认规则。
+                        params.custom_system_prompt = (
+                            ""
+                            if system_prompt == llm.DEFAULT_SCRIPT_SYSTEM_PROMPT.strip()
+                            else system_prompt
+                        )
+                        _set_runtime_config(
+                            "ui", "custom_system_prompt", params.custom_system_prompt
+                        )
+
+                        restore_prompt_col, preview_prompt_col = st.columns(2)
+                        if restore_prompt_col.button(
+                            tr("Restore Default System Prompt"),
+                            key="restore_default_system_prompt",
+                            icon=":material/restart_alt:",
+                            on_click=reset_script_system_prompt,
+                            use_container_width=True,
+                        ):
+                            st.toast(tr("Default System Prompt Restored"))
+                        if preview_prompt_col.button(
+                            tr("Preview Final Prompt"),
+                            key="preview_final_script_prompt",
+                            icon=":material/preview:",
+                            use_container_width=True,
+                        ):
+                            render_script_prompt_preview(
+                                llm.build_script_prompt(
+                                    video_subject=params.video_subject,
+                                    language=params.video_language,
+                                    paragraph_number=params.paragraph_number,
+                                    video_script_prompt=params.video_script_prompt,
+                                    custom_system_prompt=params.custom_system_prompt,
+                                )
+                            )
 
             if _effective_script_generation_backend() == "loomloom":
                 _render_loomloom_script_generation(params)
@@ -4831,9 +4928,10 @@ def _render_script_settings(panel, params):
             using_loomloom_scripts = (
                 _effective_script_generation_backend() == "loomloom"
             )
+            is_om = _is_openmontage_compositor()
             if using_loomloom_scripts:
                 st.caption(tr("LoomLoom Video Terms Reuse Help"))
-            elif st.button(
+            elif not is_om and st.button(
                 tr("Generate Video Keywords"),
                 key="auto_generate_terms",
                 use_container_width=True,
@@ -5010,74 +5108,192 @@ def _render_video_settings(panel, params):
             params.video_compositor = selected_compositor
             _set_runtime_config("ui", "video_compositor", params.video_compositor)
 
-            # 文案顺序匹配会从关键词生成到最终合成全程保持叙事顺序，因此开启时
-            # 顺序拼接是唯一符合实际执行逻辑的选项。同步控件值可避免界面仍显示
-            # “随机拼接”，同时保留用户原选择，关闭后自动恢复。
-            sync_script_order_concat_mode()
-            selected_concat_mode = stable_selectbox(
-                tr("Video Concat Mode"),
-                options=[value for _, value in video_concat_modes],
-                default_value=_saved_ui_choice(
-                    "video_concat_mode",
-                    [value for _, value in video_concat_modes],
-                    VideoConcatMode.random.value,
-                ),
-                key="video_concat_mode_select",
-                format_func=lambda value: dict(
-                    (v, label) for label, v in video_concat_modes
-                )[value],
-                disabled=bool(st.session_state.get("match_materials_to_script", False)),
-            )
-            params.video_concat_mode = VideoConcatMode(selected_concat_mode)
+            is_openmontage = (selected_compositor == "openmontage")
 
-            params.match_materials_to_script = st.checkbox(
-                tr("Match Materials to Script Order"),
-                help=tr("Match Materials to Script Order Help"),
-                key="match_materials_to_script",
-                on_change=sync_script_order_concat_mode,
-            )
-            _set_runtime_config(
-                "app",
-                "match_materials_to_script",
-                params.match_materials_to_script,
-            )
-            # 顺序匹配开启时，sequential 是派生出的强制值，不应覆盖用户在关闭
-            # 该功能时选择的拼接偏好；关闭后仍能恢复此前的 random/sequential。
-            if not params.match_materials_to_script:
-                _set_runtime_config(
-                    "ui", "video_concat_mode", params.video_concat_mode.value
+            if is_openmontage:
+                # OpenMontage'de kurgu, sıralama, geçişler ve klip süreleri Storyboard ve Remotion tarafından dinamik yönetilir
+                params.video_concat_mode = VideoConcatMode.sequential
+                params.match_materials_to_script = True
+                params.video_transition_mode = VideoTransitionMode.none
+                params.video_fit_mode = VideoFitMode.cover
+                params.video_clip_duration = 5
+                params.video_clip_speed = 1.0
+                _set_runtime_config("app", "match_materials_to_script", True)
+                _delete_runtime_config("app", "video_codec")
+
+                st.info(
+                    "✨ **OpenMontage Kurgu Modu Aktif:**\n\n"
+                    "Sahneler, geçişler, görsel efektler ve süreler Storyboard planı ve ses dalgasına göre otomatik kurgulanır."
                 )
 
-            # 视频转场模式
-            video_transition_modes = [
-                (tr("None"), VideoTransitionMode.none.value),
-                (tr("Shuffle"), VideoTransitionMode.shuffle.value),
-                (tr("FadeIn"), VideoTransitionMode.fade_in.value),
-                (tr("FadeOut"), VideoTransitionMode.fade_out.value),
-                (tr("SlideIn"), VideoTransitionMode.slide_in.value),
-                (tr("SlideOut"), VideoTransitionMode.slide_out.value),
-                (tr("ZoomIn"), VideoTransitionMode.zoom_in.value),
-                (tr("ZoomOut"), VideoTransitionMode.zoom_out.value),
-            ]
-            selected_transition_mode = stable_selectbox(
-                tr("Video Transition Mode"),
-                options=[value for _, value in video_transition_modes],
-                default_value=_saved_ui_choice(
+                with st.expander("🎨 **Hareketli Grafik & Başlık Ayarları (Aç / Kapa)**", expanded=True):
+                    st.caption(
+                        "Storyboard oluşturulurken hangi grafik öğelerinin üretileceğini ve sahnedeki konumunu tek tek belirleyin:"
+                    )
+
+                    c_g1, c_g2 = st.columns(2)
+                    with c_g1:
+                        st.session_state.setdefault(
+                            "om_enable_screen_text",
+                            _saved_ui_bool("om_enable_screen_text", True),
+                        )
+                        params.openmontage_screen_text_enabled = st.checkbox(
+                            "🏷️ Üst Ekran Başlığı (Rozet)",
+                            key="om_enable_screen_text",
+                            help="Sahnelerin başında çıkan oval hap şeklindeki vurgulu ekran başlığı.",
+                        )
+                        _set_runtime_config(
+                            "ui",
+                            "om_enable_screen_text",
+                            params.openmontage_screen_text_enabled,
+                        )
+
+                        st.session_state.setdefault(
+                            "om_enable_stat",
+                            _saved_ui_bool("om_enable_stat", True),
+                        )
+                        params.openmontage_stat_card_enabled = st.checkbox(
+                            "🔢 Sayaç / İstatistik Kartı",
+                            key="om_enable_stat",
+                            help="Tarih, yıl, adım sayısı veya metrik içeren animasyonlu sayaç kartı.",
+                        )
+                        _set_runtime_config(
+                            "ui",
+                            "om_enable_stat",
+                            params.openmontage_stat_card_enabled,
+                        )
+
+                    with c_g2:
+                        st.session_state.setdefault(
+                            "om_enable_progress",
+                            _saved_ui_bool("om_enable_progress", True),
+                        )
+                        params.openmontage_progress_bar_enabled = st.checkbox(
+                            "📊 İlerleme Çubuğu (% Bar)",
+                            key="om_enable_progress",
+                            help="Adım veya tamamlanma aşamasını gösteren dinamik ilerleme çubuğu.",
+                        )
+                        _set_runtime_config(
+                            "ui",
+                            "om_enable_progress",
+                            params.openmontage_progress_bar_enabled,
+                        )
+
+                        st.session_state.setdefault(
+                            "om_enable_comparison",
+                            _saved_ui_bool("om_enable_comparison", True),
+                        )
+                        params.openmontage_comparison_card_enabled = st.checkbox(
+                            "⚖️ Karşılaştırma Kartı (Önce/Sonra)",
+                            key="om_enable_comparison",
+                            help="ÖNCESİ vs SONRASI kontrast kutuları içeren karşılaştırma kartı.",
+                        )
+                        _set_runtime_config(
+                            "ui",
+                            "om_enable_comparison",
+                            params.openmontage_comparison_card_enabled,
+                        )
+
+                    pos_options = [
+                        ("Otomatik (Akıllı - Ana Nesneyi Kapatmaz)", "auto"),
+                        ("Üst Kısım (Merkezi Boş Bırak)", "top"),
+                        ("Alt Kısım (Altyazı Üstü)", "bottom"),
+                        ("Merkez (Klasik)", "center"),
+                    ]
+                    saved_pos = config.ui.get("om_graphic_position", "auto")
+                    pos_idx = 0
+                    for idx, (_, val) in enumerate(pos_options):
+                        if val == saved_pos:
+                            pos_idx = idx
+                            break
+                    selected_pos = stable_selectbox(
+                        "📍 Grafik Yerleşim Konumu (Nesne Koruması)",
+                        options=[val for _, val in pos_options],
+                        default_value=pos_options[pos_idx][1],
+                        key="om_graphic_position_select",
+                        format_func=lambda val: dict((v, lbl) for lbl, v in pos_options)[val],
+                        help="Sahnede el, tohum, çiçek veya yüz gibi önemli bir nesne olduğunda grafiğin nereye yerleşeceğini belirler.",
+                    )
+                    params.openmontage_graphic_position = selected_pos
+                    _set_runtime_config(
+                        "ui",
+                        "om_graphic_position",
+                        params.openmontage_graphic_position,
+                    )
+            else:
+                params.openmontage_screen_text_enabled = True
+                params.openmontage_stat_card_enabled = True
+                params.openmontage_progress_bar_enabled = True
+                params.openmontage_comparison_card_enabled = True
+                params.openmontage_graphic_position = "auto"
+                # 文案顺序匹配会从关键词生成到最终合成全程保持叙事顺序，因此开启时
+                # 顺序拼接是唯一符合实际执行逻辑的选项。同步控件值可避免界面仍显示
+                # “随机拼接”，同时保留用户原选择，关闭后自动恢复。
+                sync_script_order_concat_mode()
+                selected_concat_mode = stable_selectbox(
+                    tr("Video Concat Mode"),
+                    options=[value for _, value in video_concat_modes],
+                    default_value=_saved_ui_choice(
+                        "video_concat_mode",
+                        [value for _, value in video_concat_modes],
+                        VideoConcatMode.random.value,
+                    ),
+                    key="video_concat_mode_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in video_concat_modes
+                    )[value],
+                    disabled=bool(st.session_state.get("match_materials_to_script", False)),
+                )
+                params.video_concat_mode = VideoConcatMode(selected_concat_mode)
+
+                params.match_materials_to_script = st.checkbox(
+                    tr("Match Materials to Script Order"),
+                    help=tr("Match Materials to Script Order Help"),
+                    key="match_materials_to_script",
+                    on_change=sync_script_order_concat_mode,
+                )
+                _set_runtime_config(
+                    "app",
+                    "match_materials_to_script",
+                    params.match_materials_to_script,
+                )
+                # 顺序匹配开启时，sequential 是派生出的强制值，不应覆盖用户在关闭
+                # 该功能时选择的拼接偏好；关闭后仍能恢复此前的 random/sequential。
+                if not params.match_materials_to_script:
+                    _set_runtime_config(
+                        "ui", "video_concat_mode", params.video_concat_mode.value
+                    )
+
+                # 视频转场模式
+                video_transition_modes = [
+                    (tr("None"), VideoTransitionMode.none.value),
+                    (tr("Shuffle"), VideoTransitionMode.shuffle.value),
+                    (tr("FadeIn"), VideoTransitionMode.fade_in.value),
+                    (tr("FadeOut"), VideoTransitionMode.fade_out.value),
+                    (tr("SlideIn"), VideoTransitionMode.slide_in.value),
+                    (tr("SlideOut"), VideoTransitionMode.slide_out.value),
+                    (tr("ZoomIn"), VideoTransitionMode.zoom_in.value),
+                    (tr("ZoomOut"), VideoTransitionMode.zoom_out.value),
+                ]
+                selected_transition_mode = stable_selectbox(
+                    tr("Video Transition Mode"),
+                    options=[value for _, value in video_transition_modes],
+                    default_value=_saved_ui_choice(
+                        "video_transition_mode",
+                        [value for _, value in video_transition_modes],
+                        VideoTransitionMode.none.value,
+                    ),
+                    key="video_transition_mode_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in video_transition_modes
+                    )[value],
+                )
+                params.video_transition_mode = VideoTransitionMode(selected_transition_mode)
+                _set_runtime_config(
+                    "ui",
                     "video_transition_mode",
-                    [value for _, value in video_transition_modes],
-                    VideoTransitionMode.none.value,
-                ),
-                key="video_transition_mode_select",
-                format_func=lambda value: dict(
-                    (v, label) for label, v in video_transition_modes
-                )[value],
-            )
-            params.video_transition_mode = VideoTransitionMode(selected_transition_mode)
-            _set_runtime_config(
-                "ui",
-                "video_transition_mode",
-                params.video_transition_mode.value,
-            )
+                    params.video_transition_mode.value,
+                )
 
             video_aspect_ratios = [
                 (tr("Portrait"), VideoAspect.portrait.value),
@@ -5110,75 +5326,77 @@ def _render_video_settings(panel, params):
                 "ui", video_aspect_config_key, params.video_aspect.value
             )
 
-            video_fit_modes = [
-                (tr("Fill and Crop"), VideoFitMode.cover.value),
-                (tr("Fit with Black Bars"), VideoFitMode.contain.value),
-            ]
-            selected_fit_mode = stable_selectbox(
-                tr("Video Fit Mode"),
-                options=[value for _, value in video_fit_modes],
-                default_value=_saved_ui_choice(
-                    "video_fit_mode",
-                    [value for _, value in video_fit_modes],
-                    VideoFitMode.cover.value,
-                ),
-                key="video_fit_mode_select",
-                format_func=lambda value: dict(
-                    (v, label) for label, v in video_fit_modes
-                )[value],
-                help=tr("Video Fit Mode Help"),
-            )
-            params.video_fit_mode = VideoFitMode(selected_fit_mode)
-            _set_runtime_config(
-                "ui", "video_fit_mode", params.video_fit_mode.value
-            )
+            if not is_openmontage:
+                video_fit_modes = [
+                    (tr("Fill and Crop"), VideoFitMode.cover.value),
+                    (tr("Fit with Black Bars"), VideoFitMode.contain.value),
+                ]
+                selected_fit_mode = stable_selectbox(
+                    tr("Video Fit Mode"),
+                    options=[value for _, value in video_fit_modes],
+                    default_value=_saved_ui_choice(
+                        "video_fit_mode",
+                        [value for _, value in video_fit_modes],
+                        VideoFitMode.cover.value,
+                    ),
+                    key="video_fit_mode_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in video_fit_modes
+                    )[value],
+                    help=tr("Video Fit Mode Help"),
+                )
+                params.video_fit_mode = VideoFitMode(selected_fit_mode)
+                _set_runtime_config(
+                    "ui", "video_fit_mode", params.video_fit_mode.value
+                )
 
-            # MiniMax H3 的远端时长范围是 4～15 秒。选择秘塔时使用完整能力
-            # 范围，既避免 2/3 秒被按 4 秒计费，也让 WebUI 与 CLI、服务层一致。
-            video_clip_durations = (
-                list(
-                    range(
-                        metaso_minimax.DEFAULT_MIN_DURATION_SECONDS,
-                        metaso_minimax.DEFAULT_MAX_DURATION_SECONDS + 1,
+                # MiniMax H3 的远端时长范围是 4～15 秒。选择秘塔时使用完整能力
+                # 范围，既避免 2/3 秒被按 4 秒计费，也让 WebUI 与 CLI、服务层一致。
+                video_clip_durations = (
+                    list(
+                        range(
+                            metaso_minimax.DEFAULT_MIN_DURATION_SECONDS,
+                            metaso_minimax.DEFAULT_MAX_DURATION_SECONDS + 1,
+                        )
+                    )
+                    if params.video_source == "metaso_minimax"
+                    else [2, 3, 4, 5, 6, 7, 8, 9, 10]
+                )
+                params.video_clip_duration = stable_selectbox(
+                    tr("Clip Duration"),
+                    options=video_clip_durations,
+                    default_value=_saved_ui_choice(
+                        "video_clip_duration",
+                        video_clip_durations,
+                        5 if params.video_source == "metaso_minimax" else 3,
+                    ),
+                    key="video_clip_duration_select",
+                    help=tr("Clip Duration Help"),
+                )
+                _set_runtime_config(
+                    "ui", "video_clip_duration", params.video_clip_duration
+                )
+                clip_speed_key = localized_widget_key("video_clip_speed_slider")
+                # session_state 可能来自旧任务、API 参数或旧版页面状态。控件创建前
+                # 统一归一化，既保留合法选择，也确保 slider 始终收到 0.5～2.0
+                # 范围内的有限浮点数。
+                st.session_state[clip_speed_key] = utils.normalize_clip_speed(
+                    st.session_state.get(
+                        clip_speed_key,
+                        _saved_ui_number("video_clip_speed", 1.0, 0.5, 2.0),
                     )
                 )
-                if params.video_source == "metaso_minimax"
-                else [2, 3, 4, 5, 6, 7, 8, 9, 10]
-            )
-            params.video_clip_duration = stable_selectbox(
-                tr("Clip Duration"),
-                options=video_clip_durations,
-                default_value=_saved_ui_choice(
-                    "video_clip_duration",
-                    video_clip_durations,
-                    5 if params.video_source == "metaso_minimax" else 3,
-                ),
-                key="video_clip_duration_select",
-                help=tr("Clip Duration Help"),
-            )
-            _set_runtime_config(
-                "ui", "video_clip_duration", params.video_clip_duration
-            )
-            clip_speed_key = localized_widget_key("video_clip_speed_slider")
-            # session_state 可能来自旧任务、API 参数或旧版页面状态。控件创建前
-            # 统一归一化，既保留合法选择，也确保 slider 始终收到 0.5～2.0
-            # 范围内的有限浮点数。
-            st.session_state[clip_speed_key] = utils.normalize_clip_speed(
-                st.session_state.get(
-                    clip_speed_key,
-                    _saved_ui_number("video_clip_speed", 1.0, 0.5, 2.0),
+                params.video_clip_speed = st.slider(
+                    tr("Clip Speed"),
+                    min_value=0.5,
+                    max_value=2.0,
+                    step=0.05,
+                    format="%.2fx",
+                    key=clip_speed_key,
+                    help=tr("Clip Speed Help"),
                 )
-            )
-            params.video_clip_speed = st.slider(
-                tr("Clip Speed"),
-                min_value=0.5,
-                max_value=2.0,
-                step=0.05,
-                format="%.2fx",
-                key=clip_speed_key,
-                help=tr("Clip Speed Help"),
-            )
-            _set_runtime_config("ui", "video_clip_speed", params.video_clip_speed)
+                _set_runtime_config("ui", "video_clip_speed", params.video_clip_speed)
+
             video_count_options = [1, 2, 3, 4, 5]
             params.video_count = stable_selectbox(
                 tr("Number of Videos Generated Simultaneously"),
@@ -5190,38 +5408,39 @@ def _render_video_settings(panel, params):
             )
             _set_runtime_config("ui", "video_count", params.video_count)
 
-            video_codec_options = [
-                (tr("Default Video Encoder"), DEFAULT_VIDEO_CODEC_OPTION),
-                ("libx264 (CPU)", "libx264"),
-                ("NVIDIA NVENC (h264_nvenc)", "h264_nvenc"),
-                ("AMD AMF (h264_amf)", "h264_amf"),
-                ("Intel QSV (h264_qsv)", "h264_qsv"),
-                ("Windows MediaFoundation (h264_mf)", "h264_mf"),
-                ("macOS VideoToolbox (h264_videotoolbox)", "h264_videotoolbox"),
-            ]
-            saved_video_codec = config.app.get(
-                "video_codec", DEFAULT_VIDEO_CODEC_OPTION
-            )
-            saved_video_codec_values = [item[1] for item in video_codec_options]
-            if saved_video_codec not in saved_video_codec_values:
-                # 旧版本或手工配置可能留下无效值。UI 回到“默认”而不是替用户
-                # 固定某个编码器，后端仍会按稳定策略解析为 libx264。
-                saved_video_codec = DEFAULT_VIDEO_CODEC_OPTION
-            selected_video_codec = stable_selectbox(
-                tr("Video Encoder"),
-                options=saved_video_codec_values,
-                default_value=saved_video_codec,
-                key="video_encoder_select",
-                format_func=lambda value: dict(
-                    (v, label) for label, v in video_codec_options
-                )[value],
-                help=tr("Video Encoder Help"),
-            )
-            if selected_video_codec == DEFAULT_VIDEO_CODEC_OPTION:
-                # 默认模式不持久化具体编码器，让配置表达“跟随项目默认值”。
-                _delete_runtime_config("app", "video_codec")
-            else:
-                _set_runtime_config("app", "video_codec", selected_video_codec)
+            if not is_openmontage:
+                video_codec_options = [
+                    (tr("Default Video Encoder"), DEFAULT_VIDEO_CODEC_OPTION),
+                    ("libx264 (CPU)", "libx264"),
+                    ("NVIDIA NVENC (h264_nvenc)", "h264_nvenc"),
+                    ("AMD AMF (h264_amf)", "h264_amf"),
+                    ("Intel QSV (h264_qsv)", "h264_qsv"),
+                    ("Windows MediaFoundation (h264_mf)", "h264_mf"),
+                    ("macOS VideoToolbox (h264_videotoolbox)", "h264_videotoolbox"),
+                ]
+                saved_video_codec = config.app.get(
+                    "video_codec", DEFAULT_VIDEO_CODEC_OPTION
+                )
+                saved_video_codec_values = [item[1] for item in video_codec_options]
+                if saved_video_codec not in saved_video_codec_values:
+                    # 旧版本或手工配置可能留下无效值。UI 回到“默认”而不是替用户
+                    # 固定某个编码器，后端仍会按稳定策略解析为 libx264。
+                    saved_video_codec = DEFAULT_VIDEO_CODEC_OPTION
+                selected_video_codec = stable_selectbox(
+                    tr("Video Encoder"),
+                    options=saved_video_codec_values,
+                    default_value=saved_video_codec,
+                    key="video_encoder_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in video_codec_options
+                    )[value],
+                    help=tr("Video Encoder Help"),
+                )
+                if selected_video_codec == DEFAULT_VIDEO_CODEC_OPTION:
+                    # 默认模式不持久化具体编码器，让配置表达“跟随项目默认值”。
+                    _delete_runtime_config("app", "video_codec")
+                else:
+                    _set_runtime_config("app", "video_codec", selected_video_codec)
 
             # Watermark / Filigran Settings
             watermark_expander = st.expander("🔒 Filigran / Watermark Desteği", expanded=False)
@@ -6789,160 +7008,74 @@ def _render_subtitle_settings(panel, params):
             )
             _set_runtime_config("ui", "subtitle_enabled", params.subtitle_enabled)
             subtitle_settings_disabled = not params.subtitle_enabled
-            font_names = get_all_fonts()
-            saved_font_name = config.ui.get(
-                "font_name", DEFAULT_SUBTITLE_SETTINGS["font_name"]
-            )
-            saved_font_name_index = 0
-            if saved_font_name in font_names:
-                saved_font_name_index = font_names.index(saved_font_name)
-            params.font_name = stable_selectbox(
-                tr("Font"),
-                options=font_names,
-                default_value=font_names[saved_font_name_index] if font_names else "",
-                key="font_name_select",
-                disabled=subtitle_settings_disabled,
-            )
-            _set_runtime_config("ui", "font_name", params.font_name)
+            is_openmontage = _is_openmontage_compositor()
 
-            subtitle_styles = [
-                (tr("Standard"), "standard"),
-                (tr("Karaoke / Word Highlight"), "karaoke"),
-            ]
-            saved_subtitle_style = config.ui.get(
-                "subtitle_style", DEFAULT_SUBTITLE_SETTINGS["subtitle_style"]
-            )
-            saved_style_index = 0
-            for i, (_, s_value) in enumerate(subtitle_styles):
-                if s_value == saved_subtitle_style:
-                    saved_style_index = i
-                    break
-            selected_subtitle_style = stable_selectbox(
-                tr("Subtitle Style"),
-                options=[value for _, value in subtitle_styles],
-                default_value=subtitle_styles[saved_style_index][1],
-                key="subtitle_style_select",
-                format_func=lambda value: dict(
-                    (v, label) for label, v in subtitle_styles
-                )[value],
-                disabled=subtitle_settings_disabled,
-            )
-            params.subtitle_style = selected_subtitle_style
-            _set_runtime_config("ui", "subtitle_style", params.subtitle_style)
-
-            subtitle_positions = [
-                (tr("Top"), "top"),
-                (tr("Center"), "center"),
-                (tr("Bottom"), "bottom"),
-                (tr("Custom"), "custom"),
-            ]
-            saved_subtitle_position = config.ui.get(
-                "subtitle_position", DEFAULT_SUBTITLE_SETTINGS["subtitle_position"]
-            )
-            saved_position_index = 2
-            for i, (_, pos_value) in enumerate(subtitle_positions):
-                if pos_value == saved_subtitle_position:
-                    saved_position_index = i
-                    break
-            selected_subtitle_position = stable_selectbox(
-                tr("Position"),
-                options=[value for _, value in subtitle_positions],
-                default_value=subtitle_positions[saved_position_index][1],
-                key="subtitle_position_select",
-                format_func=lambda value: dict(
-                    (v, label) for label, v in subtitle_positions
-                )[value],
-                disabled=subtitle_settings_disabled,
-            )
-            params.subtitle_position = selected_subtitle_position
-            _set_runtime_config("ui", "subtitle_position", params.subtitle_position)
-
-            if params.subtitle_position == "custom":
-                saved_custom_position = config.ui.get(
-                    "custom_position", DEFAULT_SUBTITLE_SETTINGS["custom_position"]
+            if is_openmontage:
+                saved_font_name = config.ui.get(
+                    "font_name", DEFAULT_SUBTITLE_SETTINGS["font_name"]
                 )
-                st.session_state.setdefault(
-                    "custom_position_input", str(saved_custom_position)
+                params.font_name = saved_font_name or "MicrosoftYaHeiBold.ttc"
+                params.subtitle_style = "karaoke"
+                params.stroke_width = 1.5
+                params.stroke_color = "#000000"
+                params.text_background_color = False
+                params.rounded_subtitle_background = False
+
+                subtitle_positions = [
+                    (tr("Top"), "top"),
+                    (tr("Center"), "center"),
+                    (tr("Bottom"), "bottom"),
+                ]
+                saved_subtitle_position = config.ui.get(
+                    "subtitle_position", DEFAULT_SUBTITLE_SETTINGS["subtitle_position"]
                 )
-                custom_position = st.text_input(
-                    tr("Custom Position (% from top)"),
-                    key="custom_position_input",
+                if saved_subtitle_position == "custom":
+                    saved_subtitle_position = "bottom"
+                saved_position_index = 2
+                for i, (_, pos_value) in enumerate(subtitle_positions):
+                    if pos_value == saved_subtitle_position:
+                        saved_position_index = i
+                        break
+                selected_subtitle_position = stable_selectbox(
+                    tr("Position"),
+                    options=[value for _, value in subtitle_positions],
+                    default_value=subtitle_positions[saved_position_index][1],
+                    key="subtitle_position_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in subtitle_positions
+                    )[value],
                     disabled=subtitle_settings_disabled,
                 )
-                try:
-                    params.custom_position = float(custom_position)
-                    if params.custom_position < 0 or params.custom_position > 100:
-                        st.error(tr("Please enter a value between 0 and 100"))
-                    else:
-                        _set_runtime_config(
-                            "ui", "custom_position", params.custom_position
-                        )
-                except ValueError:
-                    st.error(tr("Please enter a valid number"))
+                params.subtitle_position = selected_subtitle_position
+                _set_runtime_config("ui", "subtitle_position", params.subtitle_position)
 
-            # 非中文语言的颜色标签通常比中文更长。为颜色选择器保留适当宽度，
-            # 避免标签换行，同时仍给字号滑块保留足够的可操作空间。
-            font_cols = st.columns([0.42, 0.58])
-            with font_cols[0]:
-                saved_text_fore_color = config.ui.get(
-                    "text_fore_color", DEFAULT_SUBTITLE_SETTINGS["text_fore_color"]
-                )
-                st.session_state.setdefault("font_color_picker", saved_text_fore_color)
-                params.text_fore_color = st.color_picker(
-                    tr("Font Color"),
-                    key="font_color_picker",
-                    disabled=subtitle_settings_disabled,
-                )
-                _set_runtime_config("ui", "text_fore_color", params.text_fore_color)
+                font_cols = st.columns([0.42, 0.58])
+                with font_cols[0]:
+                    saved_text_fore_color = config.ui.get(
+                        "text_fore_color", DEFAULT_SUBTITLE_SETTINGS["text_fore_color"]
+                    )
+                    st.session_state.setdefault("font_color_picker", saved_text_fore_color)
+                    params.text_fore_color = st.color_picker(
+                        tr("Font Color"),
+                        key="font_color_picker",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config("ui", "text_fore_color", params.text_fore_color)
 
-            with font_cols[1]:
-                saved_font_size = config.ui.get(
-                    "font_size", DEFAULT_SUBTITLE_SETTINGS["font_size"]
-                )
-                st.session_state.setdefault("font_size_slider", saved_font_size)
-                params.font_size = st.slider(
-                    tr("Font Size"),
-                    30,
-                    100,
-                    key="font_size_slider",
-                    disabled=subtitle_settings_disabled,
-                )
-                _set_runtime_config("ui", "font_size", params.font_size)
+                with font_cols[1]:
+                    saved_font_size = config.ui.get(
+                        "font_size", DEFAULT_SUBTITLE_SETTINGS["font_size"]
+                    )
+                    st.session_state.setdefault("font_size_slider", saved_font_size)
+                    params.font_size = st.slider(
+                        tr("Font Size"),
+                        30,
+                        100,
+                        key="font_size_slider",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config("ui", "font_size", params.font_size)
 
-            stroke_cols = st.columns([0.42, 0.58])
-            with stroke_cols[0]:
-                st.session_state.setdefault(
-                    "stroke_color_picker",
-                    _saved_ui_color(
-                        "stroke_color", DEFAULT_SUBTITLE_SETTINGS["stroke_color"]
-                    ),
-                )
-                params.stroke_color = st.color_picker(
-                    tr("Stroke Color"),
-                    key="stroke_color_picker",
-                    disabled=subtitle_settings_disabled,
-                )
-                _set_runtime_config("ui", "stroke_color", params.stroke_color)
-            with stroke_cols[1]:
-                st.session_state.setdefault(
-                    "stroke_width_slider",
-                    _saved_ui_number(
-                        "stroke_width",
-                        DEFAULT_SUBTITLE_SETTINGS["stroke_width"],
-                        0.0,
-                        10.0,
-                    ),
-                )
-                params.stroke_width = st.slider(
-                    tr("Stroke Width"),
-                    0.0,
-                    10.0,
-                    key="stroke_width_slider",
-                    disabled=subtitle_settings_disabled,
-                )
-                _set_runtime_config("ui", "stroke_width", params.stroke_width)
-
-            if params.subtitle_style == "karaoke":
                 highlight_cols = st.columns([0.42, 0.58])
                 with highlight_cols[0]:
                     saved_highlight_color = config.ui.get(
@@ -6963,113 +7096,301 @@ def _render_subtitle_settings(panel, params):
                 with highlight_cols[1]:
                     st.caption(tr("Highlight Color Help"))
 
-            # 背景开关的本地化名称普遍比颜色标签更长，因此让开关占据略多空间。
-            subtitle_bg_cols = st.columns([0.55, 0.45])
-            saved_subtitle_background_enabled = config.ui.get(
-                "subtitle_background_enabled",
-                DEFAULT_SUBTITLE_SETTINGS["subtitle_background_enabled"],
-            )
-            st.session_state.setdefault(
-                "subtitle_background_enabled_checkbox",
-                saved_subtitle_background_enabled,
-            )
-            with subtitle_bg_cols[0]:
-                subtitle_background_enabled = st.checkbox(
-                    tr("Enable Subtitle Background"),
-                    key="subtitle_background_enabled_checkbox",
+                st.info(
+                    "✨ **OpenMontage Remotion Altyazı:**\n\n"
+                    "Shorts tarzı dinamik kelime vurgusu (karaoke), yumuşak gölgelendirme ve modern tipografi otomatik uygulanır."
+                )
+
+                if st.button(
+                    tr("Restore Default Subtitle Settings"),
+                    key="restore_default_subtitle_settings",
+                    icon=":material/restart_alt:",
+                    on_click=reset_subtitle_settings,
+                    use_container_width=True,
+                ):
+                    st.toast(tr("Default Subtitle Settings Restored"))
+            else:
+                font_names = get_all_fonts()
+                saved_font_name = config.ui.get(
+                    "font_name", DEFAULT_SUBTITLE_SETTINGS["font_name"]
+                )
+                saved_font_name_index = 0
+                if saved_font_name in font_names:
+                    saved_font_name_index = font_names.index(saved_font_name)
+                params.font_name = stable_selectbox(
+                    tr("Font"),
+                    options=font_names,
+                    default_value=font_names[saved_font_name_index] if font_names else "",
+                    key="font_name_select",
                     disabled=subtitle_settings_disabled,
                 )
-            _set_runtime_config(
-                "ui",
-                "subtitle_background_enabled",
-                subtitle_background_enabled,
-            )
+                _set_runtime_config("ui", "font_name", params.font_name)
 
-            # 背景颜色和圆角样式都从属于字幕背景开关。子控件始终保留在页面中，
-            # 父开关关闭时统一禁用，避免一个控件消失而另一个控件禁用造成布局跳动。
-            # 颜色值仍保存在 UI 配置中，重新启用背景后可以恢复用户之前的选择；
-            # 传给生成服务的参数则设为 False，确保关闭状态不会实际渲染背景。
-            saved_subtitle_background_color = config.ui.get(
-                "subtitle_background_color",
-                DEFAULT_SUBTITLE_SETTINGS["subtitle_background_color"],
-            )
-            st.session_state.setdefault(
-                "subtitle_background_color_picker",
-                saved_subtitle_background_color,
-            )
-            with subtitle_bg_cols[1]:
-                selected_subtitle_background_color = st.color_picker(
-                    tr("Subtitle Background Color"),
-                    key="subtitle_background_color_picker",
-                    disabled=subtitle_settings_disabled
-                    or not subtitle_background_enabled,
+                subtitle_styles = [
+                    (tr("Standard"), "standard"),
+                    (tr("Karaoke / Word Highlight"), "karaoke"),
+                ]
+                saved_subtitle_style = config.ui.get(
+                    "subtitle_style", DEFAULT_SUBTITLE_SETTINGS["subtitle_style"]
                 )
-            _set_runtime_config(
-                "ui",
-                "subtitle_background_color",
-                selected_subtitle_background_color,
-            )
-            params.text_background_color = (
-                selected_subtitle_background_color
-                if subtitle_background_enabled
-                else False
-            )
+                saved_style_index = 0
+                for i, (_, s_value) in enumerate(subtitle_styles):
+                    if s_value == saved_subtitle_style:
+                        saved_style_index = i
+                        break
+                selected_subtitle_style = stable_selectbox(
+                    tr("Subtitle Style"),
+                    options=[value for _, value in subtitle_styles],
+                    default_value=subtitle_styles[saved_style_index][1],
+                    key="subtitle_style_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in subtitle_styles
+                    )[value],
+                    disabled=subtitle_settings_disabled,
+                )
+                params.subtitle_style = selected_subtitle_style
+                _set_runtime_config("ui", "subtitle_style", params.subtitle_style)
 
-            saved_rounded_subtitle_background = config.ui.get(
-                "rounded_subtitle_background",
-                DEFAULT_SUBTITLE_SETTINGS["rounded_subtitle_background"],
-            )
-            # 背景关闭时，圆角背景没有可渲染的底色。这里禁用控件但保留原配置，
-            # 用户下次重新开启字幕背景后，可以继续使用之前保存的圆角偏好。
-            rounded_background_disabled = (
-                subtitle_settings_disabled or not subtitle_background_enabled
-            )
-            st.session_state.setdefault(
-                "rounded_subtitle_background_checkbox",
-                saved_rounded_subtitle_background,
-            )
-            selected_rounded_subtitle_background = st.checkbox(
-                tr("Rounded Subtitle Background"),
-                help=tr("Rounded Subtitle Background Help"),
-                disabled=rounded_background_disabled,
-                key="rounded_subtitle_background_checkbox",
-            )
-            params.rounded_subtitle_background = (
-                selected_rounded_subtitle_background
-                if subtitle_background_enabled
-                else False
-            )
-            if not subtitle_settings_disabled and subtitle_background_enabled:
+                subtitle_positions = [
+                    (tr("Top"), "top"),
+                    (tr("Center"), "center"),
+                    (tr("Bottom"), "bottom"),
+                    (tr("Custom"), "custom"),
+                ]
+                saved_subtitle_position = config.ui.get(
+                    "subtitle_position", DEFAULT_SUBTITLE_SETTINGS["subtitle_position"]
+                )
+                saved_position_index = 2
+                for i, (_, pos_value) in enumerate(subtitle_positions):
+                    if pos_value == saved_subtitle_position:
+                        saved_position_index = i
+                        break
+                selected_subtitle_position = stable_selectbox(
+                    tr("Position"),
+                    options=[value for _, value in subtitle_positions],
+                    default_value=subtitle_positions[saved_position_index][1],
+                    key="subtitle_position_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in subtitle_positions
+                    )[value],
+                    disabled=subtitle_settings_disabled,
+                )
+                params.subtitle_position = selected_subtitle_position
+                _set_runtime_config("ui", "subtitle_position", params.subtitle_position)
+
+                if params.subtitle_position == "custom":
+                    saved_custom_position = config.ui.get(
+                        "custom_position", DEFAULT_SUBTITLE_SETTINGS["custom_position"]
+                    )
+                    st.session_state.setdefault(
+                        "custom_position_input", str(saved_custom_position)
+                    )
+                    custom_position = st.text_input(
+                        tr("Custom Position (% from top)"),
+                        key="custom_position_input",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    try:
+                        params.custom_position = float(custom_position)
+                        if params.custom_position < 0 or params.custom_position > 100:
+                            st.error(tr("Please enter a value between 0 and 100"))
+                        else:
+                            _set_runtime_config(
+                                "ui", "custom_position", params.custom_position
+                            )
+                    except ValueError:
+                        st.error(tr("Please enter a valid number"))
+
+                # 非中文语言的颜色标签通常比中文更长。为颜色选择器保留适当宽度，
+                # 避免标签换行，同时仍给字号滑块保留足够的可操作空间。
+                font_cols = st.columns([0.42, 0.58])
+                with font_cols[0]:
+                    saved_text_fore_color = config.ui.get(
+                        "text_fore_color", DEFAULT_SUBTITLE_SETTINGS["text_fore_color"]
+                    )
+                    st.session_state.setdefault("font_color_picker", saved_text_fore_color)
+                    params.text_fore_color = st.color_picker(
+                        tr("Font Color"),
+                        key="font_color_picker",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config("ui", "text_fore_color", params.text_fore_color)
+
+                with font_cols[1]:
+                    saved_font_size = config.ui.get(
+                        "font_size", DEFAULT_SUBTITLE_SETTINGS["font_size"]
+                    )
+                    st.session_state.setdefault("font_size_slider", saved_font_size)
+                    params.font_size = st.slider(
+                        tr("Font Size"),
+                        30,
+                        100,
+                        key="font_size_slider",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config("ui", "font_size", params.font_size)
+
+                stroke_cols = st.columns([0.42, 0.58])
+                with stroke_cols[0]:
+                    st.session_state.setdefault(
+                        "stroke_color_picker",
+                        _saved_ui_color(
+                            "stroke_color", DEFAULT_SUBTITLE_SETTINGS["stroke_color"]
+                        ),
+                    )
+                    params.stroke_color = st.color_picker(
+                        tr("Stroke Color"),
+                        key="stroke_color_picker",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config("ui", "stroke_color", params.stroke_color)
+                with stroke_cols[1]:
+                    st.session_state.setdefault(
+                        "stroke_width_slider",
+                        _saved_ui_number(
+                            "stroke_width",
+                            DEFAULT_SUBTITLE_SETTINGS["stroke_width"],
+                            0.0,
+                            10.0,
+                        ),
+                    )
+                    params.stroke_width = st.slider(
+                        tr("Stroke Width"),
+                        0.0,
+                        10.0,
+                        key="stroke_width_slider",
+                        disabled=subtitle_settings_disabled,
+                    )
+                    _set_runtime_config("ui", "stroke_width", params.stroke_width)
+
+                if params.subtitle_style == "karaoke":
+                    highlight_cols = st.columns([0.42, 0.58])
+                    with highlight_cols[0]:
+                        saved_highlight_color = config.ui.get(
+                            "highlight_color",
+                            DEFAULT_SUBTITLE_SETTINGS["highlight_color"],
+                        )
+                        st.session_state.setdefault(
+                            "highlight_color_picker", saved_highlight_color
+                        )
+                        params.highlight_color = st.color_picker(
+                            tr("Highlight Color"),
+                            key="highlight_color_picker",
+                            disabled=subtitle_settings_disabled,
+                        )
+                        _set_runtime_config(
+                            "ui", "highlight_color", params.highlight_color
+                        )
+                    with highlight_cols[1]:
+                        st.caption(tr("Highlight Color Help"))
+
+                # 背景开关的本地化名称普遍比颜色标签更长，因此让开关占据略多空间。
+                subtitle_bg_cols = st.columns([0.55, 0.45])
+                saved_subtitle_background_enabled = config.ui.get(
+                    "subtitle_background_enabled",
+                    DEFAULT_SUBTITLE_SETTINGS["subtitle_background_enabled"],
+                )
+                st.session_state.setdefault(
+                    "subtitle_background_enabled_checkbox",
+                    saved_subtitle_background_enabled,
+                )
+                with subtitle_bg_cols[0]:
+                    subtitle_background_enabled = st.checkbox(
+                        tr("Enable Subtitle Background"),
+                        key="subtitle_background_enabled_checkbox",
+                        disabled=subtitle_settings_disabled,
+                    )
                 _set_runtime_config(
                     "ui",
+                    "subtitle_background_enabled",
+                    subtitle_background_enabled,
+                )
+
+                # 背景颜色和圆角样式都从属于字幕背景开关。子控件始终保留在页面中，
+                # 父开关关闭时统一禁用，避免一个控件消失而另一个控件禁用造成布局跳动。
+                # 颜色值仍保存在 UI 配置中，重新启用背景后可以恢复用户之前的选择；
+                # 传给生成服务的参数则设为 False，确保关闭状态不会实际渲染背景。
+                saved_subtitle_background_color = config.ui.get(
+                    "subtitle_background_color",
+                    DEFAULT_SUBTITLE_SETTINGS["subtitle_background_color"],
+                )
+                st.session_state.setdefault(
+                    "subtitle_background_color_picker",
+                    saved_subtitle_background_color,
+                )
+                with subtitle_bg_cols[1]:
+                    selected_subtitle_background_color = st.color_picker(
+                        tr("Subtitle Background Color"),
+                        key="subtitle_background_color_picker",
+                        disabled=subtitle_settings_disabled
+                        or not subtitle_background_enabled,
+                    )
+                _set_runtime_config(
+                    "ui",
+                    "subtitle_background_color",
+                    selected_subtitle_background_color,
+                )
+                params.text_background_color = (
+                    selected_subtitle_background_color
+                    if subtitle_background_enabled
+                    else False
+                )
+
+                saved_rounded_subtitle_background = config.ui.get(
                     "rounded_subtitle_background",
-                    selected_rounded_subtitle_background,
+                    DEFAULT_SUBTITLE_SETTINGS["rounded_subtitle_background"],
                 )
-
-            if video.subtitle_colors_are_indistinguishable(params):
-                # 同色配置仍然是合法的用户选择，因此只在字幕设置区域就近提示，
-                # 不阻止生成。用户可以根据实际视觉需求决定是否继续。
-                st.warning(tr("Subtitle Colors Are Indistinguishable"))
-
-            subtitle_preview_text = params.video_script or params.video_subject
-            selected_font_path = os.path.join(font_dir, params.font_name)
-            if (
-                params.subtitle_enabled
-                and subtitle_preview_text
-                and not video.subtitle_font_supports_text(
-                    selected_font_path, subtitle_preview_text
+                # 背景关闭时，圆角背景没有可渲染的底色。这里禁用控件但保留原配置，
+                # 用户下次重新开启字幕背景后，可以继续使用之前保存的圆角偏好。
+                rounded_background_disabled = (
+                    subtitle_settings_disabled or not subtitle_background_enabled
                 )
-            ):
-                st.warning(tr("Subtitle Font Does Not Support Text"))
+                st.session_state.setdefault(
+                    "rounded_subtitle_background_checkbox",
+                    saved_rounded_subtitle_background,
+                )
+                selected_rounded_subtitle_background = st.checkbox(
+                    tr("Rounded Subtitle Background"),
+                    help=tr("Rounded Subtitle Background Help"),
+                    disabled=rounded_background_disabled,
+                    key="rounded_subtitle_background_checkbox",
+                )
+                params.rounded_subtitle_background = (
+                    selected_rounded_subtitle_background
+                    if subtitle_background_enabled
+                    else False
+                )
+                if not subtitle_settings_disabled and subtitle_background_enabled:
+                    _set_runtime_config(
+                        "ui",
+                        "rounded_subtitle_background",
+                        selected_rounded_subtitle_background,
+                    )
 
-            if st.button(
-                tr("Restore Default Subtitle Settings"),
-                key="restore_default_subtitle_settings",
-                icon=":material/restart_alt:",
-                on_click=reset_subtitle_settings,
-                use_container_width=True,
-            ):
-                st.toast(tr("Default Subtitle Settings Restored"))
+                if video.subtitle_colors_are_indistinguishable(params):
+                    # 同色配置仍然是合法的用户选择，因此只在字幕设置区域就近提示，
+                    # 不阻止生成。用户可以根据实际视觉需求决定是否继续。
+                    st.warning(tr("Subtitle Colors Are Indistinguishable"))
+
+                subtitle_preview_text = params.video_script or params.video_subject
+                selected_font_path = os.path.join(font_dir, params.font_name)
+                if (
+                    params.subtitle_enabled
+                    and subtitle_preview_text
+                    and not video.subtitle_font_supports_text(
+                        selected_font_path, subtitle_preview_text
+                    )
+                ):
+                    st.warning(tr("Subtitle Font Does Not Support Text"))
+
+                if st.button(
+                    tr("Restore Default Subtitle Settings"),
+                    key="restore_default_subtitle_settings",
+                    icon=":material/restart_alt:",
+                    on_click=reset_subtitle_settings,
+                    use_container_width=True,
+                ):
+                    st.toast(tr("Default Subtitle Settings Restored"))
 
 
 def _render_generation_controls(

@@ -227,15 +227,33 @@ def ingest_task_video(
     return metadata
 
 
-def cleanup_task_cache(task_id: str, keep_final_video: bool = False) -> None:
-    """Safely cleans up stock cache videos and task intermediate temp files.
+def cleanup_task_cache(task_id: str = "", keep_final_video: bool = False) -> None:
+    """Safely cleans up the 3 temporary storage folders after video is safe in Backlot:
+    1. storage/cache_material_search (all query search cache JSON files)
+    2. storage/cache_videos (all downloaded stock video clip files)
+    3. storage/tasks (removes completed task directories)
 
     Permanent Backlot videos are NEVER touched by this.
     """
     cleaned_count = 0
     cleaned_bytes = 0
 
-    # 1. Clean downloaded stock cache videos
+    # 1. Clean material search cache JSON files
+    search_cache_dir = os.path.join(utils.storage_dir(), "cache_material_search")
+    if os.path.isdir(search_cache_dir):
+        try:
+            for fname in os.listdir(search_cache_dir):
+                fpath = os.path.join(search_cache_dir, fname)
+                if os.path.isfile(fpath):
+                    try:
+                        os.remove(fpath)
+                    except OSError:
+                        pass
+            logger.info("cleaned storage/cache_material_search cache files")
+        except Exception as e:
+            logger.warning(f"error while cleaning cache_material_search: {e}")
+
+    # 2. Clean downloaded stock cache videos
     cache_dir = os.path.join(utils.storage_dir(), "cache_videos")
     if os.path.isdir(cache_dir):
         try:
@@ -249,37 +267,28 @@ def cleanup_task_cache(task_id: str, keep_final_video: bool = False) -> None:
                         cleaned_bytes += sz
                     except OSError as e:
                         logger.debug(f"could not remove cache video {fpath}: {e}")
-            logger.info(f"cleaned stock cache videos: {cleaned_count} files ({round(cleaned_bytes / (1024 * 1024), 2)} MB)")
+            logger.info(
+                f"cleaned stock cache videos: {cleaned_count} files ({round(cleaned_bytes / (1024 * 1024), 2)} MB)"
+            )
         except Exception as e:
             logger.warning(f"error while cleaning cache_videos: {e}")
 
-    # 2. Clean temporary files in task directory (keep final video if requested)
-    task_path = os.path.join(utils.task_dir(), task_id)
-    if os.path.isdir(task_path):
+    # 3. Clean temporary task directories in storage/tasks
+    tasks_root = utils.task_dir()
+    if os.path.isdir(tasks_root):
         try:
-            for item in os.listdir(task_path):
-                if item.startswith("final-") and keep_final_video:
-                    continue
-                if item in ("script.json", "metadata.json"):
-                    continue
-                # Remove audio chunks, intermediate combined clips, words.json, srt
-                item_path = os.path.join(task_path, item)
-                if os.path.isfile(item_path):
-                    try:
-                        os.remove(item_path)
-                    except OSError:
-                        pass
-                elif os.path.isdir(item_path) and item.startswith("temp"):
-                    try:
-                        shutil.rmtree(item_path, ignore_errors=True)
-                    except OSError:
-                        pass
+            for entry in os.listdir(tasks_root):
+                epath = os.path.join(tasks_root, entry)
+                if os.path.isdir(epath):
+                    shutil.rmtree(epath, ignore_errors=True)
+            logger.info("cleaned temporary task folders in storage/tasks")
         except Exception as e:
-            logger.warning(f"error while cleaning task directory {task_id}: {e}")
+            logger.warning(f"error while cleaning storage/tasks: {e}")
 
     # Ensure storage dirs are ready for subsequent generation
+    os.makedirs(search_cache_dir, exist_ok=True)
     os.makedirs(cache_dir, exist_ok=True)
-    os.makedirs(utils.task_dir(), exist_ok=True)
+    os.makedirs(tasks_root, exist_ok=True)
 
 
 def list_videos(query: str = "") -> List[Dict[str, Any]]:
