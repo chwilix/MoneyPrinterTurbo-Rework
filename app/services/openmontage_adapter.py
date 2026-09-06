@@ -125,6 +125,7 @@ def parse_subtitle_segments(subtitle_path: Optional[str]) -> List[Dict[str, Any]
 def parse_subtitles_to_words(
     subtitle_path: Optional[str],
     storyboard_plan: Optional[List[dict]] = None,
+    audio_path: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Extracts word-level timestamps from Whisper .words.json or parses .srt.
@@ -150,6 +151,15 @@ def parse_subtitles_to_words(
         try:
             with open(words_json_path, "r", encoding="utf-8") as f:
                 raw_words = json.load(f)
+
+            # Extra safety: If audio_path is provided, clamp timestamps to speech energy onset
+            if audio_path and os.path.isfile(audio_path) and raw_words:
+                try:
+                    from app.services.subtitle import clamp_word_timestamps_to_audio_energy
+                    raw_words = clamp_word_timestamps_to_audio_energy(audio_path, raw_words)
+                except Exception as ce:
+                    logger.debug(f"[Subtitle Sync] Audio energy clamping skipped: {ce}")
+
             captions = []
             num_raw = len(raw_words)
             cur_sb_idx = 0
@@ -364,21 +374,34 @@ def build_scenes(
             dur_frames_list = [base_f + (1 if i < rem_f else 0) for i in range(plan_count)]
 
         # Partition materials sequentially across storyboard scenes
-        # Allocate extra clips to the longest scenes first (in frames)
+        # 1. First check if scene_materials.json exists for this task (100% deterministic scene-clip locking)
+        scene_mats_file = os.path.join(utils.task_dir(task_id), "scene_materials.json")
+        scene_mats_map = {}
+        if os.path.isfile(scene_mats_file):
+            try:
+                with open(scene_mats_file, "r", encoding="utf-8") as smf:
+                    scene_mats_map = json.load(smf)
+                logger.info(f"[OpenMontage] Loaded scene_materials mapping: {len(scene_mats_map)} scenes locked")
+            except Exception as e:
+                logger.warning(f"[OpenMontage] Failed reading scene_materials.json: {e}")
+
         mats_per_scene: List[List[str]] = []
-        if num_materials > plan_count:
-            allocations = [1] * plan_count
-            extra = num_materials - plan_count
-            dur_rank = sorted(range(plan_count), key=lambda idx: dur_frames_list[idx], reverse=True)
-            for idx in dur_rank[:extra]:
-                allocations[idx] += 1
+        if scene_mats_map:
+            for i in range(plan_count):
+                if str(i) in scene_mats_map and scene_mats_map[str(i)]:
+                    mats_per_scene.append(scene_mats_map[str(i)])
+                elif i < num_materials:
+                    mats_per_scene.append([materials[i]])
+                else:
+                    mats_per_scene.append([materials[i % num_materials]])
+        elif num_materials >= plan_count:
             cur = 0
-            for count in allocations:
-                mats_per_scene.append(materials[cur:cur + count])
-                cur += count
-        elif num_materials == plan_count:
-            for m in materials:
-                mats_per_scene.append([m])
+            base = num_materials // plan_count
+            rem = num_materials % plan_count
+            for i in range(plan_count):
+                cnt = base + (1 if i < rem else 0)
+                mats_per_scene.append(materials[cur:cur + cnt])
+                cur += cnt
         else:
             for i in range(plan_count):
                 mats_per_scene.append([materials[i % num_materials]])
@@ -408,16 +431,26 @@ def build_scenes(
                     or (mg_type == "comparison" and allow_comparison)
                 ):
                     motion_graphic = dict(raw_mg)
-                    # Position preference from user or scene
                     pos_pref = getattr(params, "openmontage_graphic_position", "auto") if params else "auto"
                     if pos_pref and pos_pref != "auto":
                         motion_graphic["position"] = pos_pref
                     elif "position" not in motion_graphic or not motion_graphic["position"]:
                         motion_graphic["position"] = "top"
 
-            trans = str(sb_item.get("transition", "")).lower()
-            fade_in = 6 if trans in ("fade", "fade_in", "crossfade") else 0
-            fade_out = 6 if trans in ("fade", "fade_out", "crossfade") else 0
+            trans_raw = str(sb_item.get("transition", "")).lower().strip()
+            if trans_raw in ("slide-left", "slide-right", "wipe", "flip", "crossfade", "fade"):
+                trans_type = trans_raw
+                trans_dur = 12
+            elif trans_raw in ("cut", "none"):
+                trans_type = "none"
+                trans_dur = 0
+            else:
+                trans_type = "fade"
+                trans_dur = 12
+
+            is_last_scene = (i == plan_count - 1)
+            trans_to_next = "none" if is_last_scene else trans_type
+            trans_dur_to_next = 0 if is_last_scene else trans_dur
 
             # Long Scene Diversification: If scene is long (> 4.5s) and we have a complementary clip,
             # split into two distinct sub-shots (Shot A: Establishing -> Shot B: Detail/Close-up)
@@ -432,30 +465,35 @@ def build_scenes(
                 res_b = _resolve_asset_to_remotion_src(mat_b, task_public_dir, task_id)
 
                 kb_b = "pan-left" if "zoom" in str(ken_burns).lower() else "zoom-in"
+                internal_trans_dur = 8
 
                 # Sub-shot A: Establishing angle with on-screen text & graphic
                 scenes.append({
                     "src": res_a,
-                    "durationInFrames": dur_a,
+                    "durationInFrames": dur_a + internal_trans_dur,
                     "type": "video" if is_video_a else "image",
                     "kenBurns": ken_burns,
-                    "fadeInFrames": fade_in,
+                    "fadeInFrames": 0,
                     "fadeOutFrames": 0,
                     "screenText": screen_text,
                     "motionGraphic": motion_graphic,
+                    "transition": "fade",
+                    "transitionDurationFrames": internal_trans_dur,
                 })
                 accumulated_frames += dur_a
 
                 # Sub-shot B: Close-up / detail angle (seamless narration continuation)
                 scenes.append({
                     "src": res_b,
-                    "durationInFrames": dur_b,
+                    "durationInFrames": dur_b + trans_dur_to_next,
                     "type": "video" if is_video_b else "image",
                     "kenBurns": kb_b,
                     "fadeInFrames": 0,
-                    "fadeOutFrames": fade_out,
+                    "fadeOutFrames": 0,
                     "screenText": "",
                     "motionGraphic": None,
+                    "transition": trans_to_next,
+                    "transitionDurationFrames": trans_dur_to_next,
                 })
                 accumulated_frames += dur_b
             else:
@@ -465,17 +503,19 @@ def build_scenes(
 
                 scenes.append({
                     "src": resolved_src,
-                    "durationInFrames": dur_frames,
+                    "durationInFrames": dur_frames + trans_dur_to_next,
                     "type": "video" if is_video else "image",
                     "kenBurns": ken_burns,
-                    "fadeInFrames": fade_in,
-                    "fadeOutFrames": fade_out,
+                    "fadeInFrames": 0,
+                    "fadeOutFrames": 0,
                     "screenText": screen_text,
                     "motionGraphic": motion_graphic,
+                    "transition": trans_to_next,
+                    "transitionDurationFrames": trans_dur_to_next,
                 })
                 accumulated_frames += dur_frames
 
-        # Adjust last scene to perfectly match target frames
+        # Adjust last scene so net non-overlapped duration perfectly matches target frames
         diff = target_frames - accumulated_frames
         if scenes and diff != 0:
             scenes[-1]["durationInFrames"] = max(30, scenes[-1]["durationInFrames"] + diff)
@@ -503,17 +543,23 @@ def build_scenes(
                 dur_frames = max(30, target_frames // num_materials)
                 screen_text = ""
 
+            is_last = (i == num_materials - 1)
+            trans_to_next = "none" if is_last else "fade"
+            trans_dur = 0 if is_last else 12
+
             resolved_src = _resolve_asset_to_remotion_src(src, task_public_dir, task_id)
             effect = KEN_BURNS_PRESETS[i % len(KEN_BURNS_PRESETS)]
 
             scenes.append({
                 "src": resolved_src,
-                "durationInFrames": dur_frames,
+                "durationInFrames": dur_frames + trans_dur,
                 "type": "video" if is_video else "image",
                 "kenBurns": effect,
                 "fadeInFrames": 0,
                 "fadeOutFrames": 0,
                 "screenText": screen_text,
+                "transition": trans_to_next,
+                "transitionDurationFrames": trans_dur,
             })
             accumulated_frames += dur_frames
 
@@ -543,13 +589,19 @@ def build_scenes(
         effect = KEN_BURNS_PRESETS[len(scenes) % len(KEN_BURNS_PRESETS)]
         resolved_src = _resolve_asset_to_remotion_src(raw_src, task_public_dir, task_id)
 
+        is_last = (accumulated_frames + dur >= target_frames)
+        trans_to_next = "none" if is_last else "fade"
+        trans_dur = 0 if is_last else 12
+
         scenes.append({
             "src": resolved_src,
-            "durationInFrames": dur,
+            "durationInFrames": dur + trans_dur,
             "type": "video" if is_video else "image",
             "kenBurns": effect,
             "fadeInFrames": 0,
             "fadeOutFrames": 0,
+            "transition": trans_to_next,
+            "transitionDurationFrames": trans_dur,
         })
         accumulated_frames += dur
         mat_idx += 1
@@ -586,7 +638,11 @@ def build_remotion_props(
 
     captions = []
     if getattr(params, "subtitle_enabled", True):
-        captions = parse_subtitles_to_words(subtitle_path, storyboard_plan=storyboard_plan)
+        captions = parse_subtitles_to_words(
+            subtitle_path,
+            storyboard_plan=storyboard_plan,
+            audio_path=audio_path,
+        )
 
     # 3. Build scenes with sentence timing and on-screen text
     clip_dur = getattr(params, "video_clip_duration", 5)

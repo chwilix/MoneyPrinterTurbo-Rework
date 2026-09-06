@@ -1862,6 +1862,8 @@ For each sequential scene (1 to {effective_scene_count}), create:
      For a progress / milestone:
      {{"type": "progress", "mode": "overlay", "position": "top", "title": "AŞAMA İLERLEMESİ", "progress_value": 80, "progress_label": "Vernikleme & Koruma"}}
 
+8. `transition`: Cinematic transition to the NEXT scene ("fade", "slide-left", "slide-right", "wipe", "flip", or "cut"). Default to "fade" for smooth cinematic flow, "slide-left" or "wipe" for fast-paced modern pacing.
+
 ## Output Format:
 Return ONLY a valid JSON array of objects. Do not include markdown formatting or commentary.
 Example:
@@ -1873,6 +1875,7 @@ Example:
     "visual_prompt": "Cinematic underground bunker laboratory in 1945, glowing vacuum tubes, amber lights, vintage computers, dramatic shadows, 8k photorealistic",
     "screen_text": "GİZLİ 1945 DENEYİ",
     "ken_burns": "zoom-in",
+    "transition": "fade",
     "motion_graphic": {{
       "type": "stat",
       "mode": "overlay",
@@ -1889,6 +1892,7 @@ Example:
     "visual_prompt": "Futuristic glowing neural brain network transferring digital light pulses into retro computer terminal, moody volumetric lighting, photorealistic",
     "screen_text": "DİJİTAL BİLİNÇ",
     "ken_burns": "pan-left",
+    "transition": "slide-left",
     "motion_graphic": null
   }}
 ]
@@ -1968,6 +1972,10 @@ def _parse_storyboard_plan(
                     "progress_label": str(raw_mg.get("progress_label", "")),
                 }
 
+        trans = str(s.get("transition", "fade")).strip().lower() or "fade"
+        if trans not in ("fade", "slide-left", "slide-right", "wipe", "flip", "cut", "none"):
+            trans = "fade"
+
         normalized.append({
             "scene_index": idx,
             "sentence": sentence,
@@ -1975,6 +1983,7 @@ def _parse_storyboard_plan(
             "visual_prompt": visual_prompt,
             "screen_text": screen_text,
             "ken_burns": ken_burns,
+            "transition": trans,
             "motion_graphic": motion_graphic,
         })
     return normalized
@@ -1998,6 +2007,7 @@ def _fallback_storyboard_plan(
             "visual_prompt": f"Cinematic scene representing {video_subject}, high detail, 8k photorealistic, dramatic lighting, shot {i}",
             "screen_text": f"BÖLÜM {i}" if allow_screen_text else "",
             "ken_burns": kb_cycle[(i - 1) % len(kb_cycle)],
+            "transition": "fade",
             "motion_graphic": None,
         })
     return scenes

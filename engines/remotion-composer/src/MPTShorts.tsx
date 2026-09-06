@@ -11,6 +11,11 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { TransitionSeries, linearTiming } from "@remotion/transitions";
+import { fade } from "@remotion/transitions/fade";
+import { slide } from "@remotion/transitions/slide";
+import { wipe } from "@remotion/transitions/wipe";
+import { flip } from "@remotion/transitions/flip";
 import { loadFont } from "@remotion/google-fonts/Montserrat";
 import { resolveAsset } from "./lib/resolveAsset";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
@@ -31,6 +36,16 @@ export type KenBurnsEffect =
   | "pan-right"
   | "static";
 
+export type TransitionEffect =
+  | "fade"
+  | "crossfade"
+  | "slide-left"
+  | "slide-right"
+  | "wipe"
+  | "flip"
+  | "none"
+  | "cut";
+
 export interface MPTSceneItem {
   src: string;
   durationInFrames: number;
@@ -41,6 +56,8 @@ export interface MPTSceneItem {
   fadeOutFrames?: number;
   screenText?: string;
   motionGraphic?: MotionGraphicData | null;
+  transition?: TransitionEffect;
+  transitionDurationFrames?: number;
 }
 
 export interface MPTShortsProps extends Record<string, unknown> {
@@ -85,6 +102,23 @@ const isVideoSource = (src: string, type?: string): boolean => {
   );
 };
 
+const getTransitionPresentation = (type?: TransitionEffect): any => {
+  switch (type) {
+    case "slide-left":
+      return slide({ direction: "from-right" });
+    case "slide-right":
+      return slide({ direction: "from-left" });
+    case "wipe":
+      return wipe();
+    case "flip":
+      return flip();
+    case "fade":
+    case "crossfade":
+    default:
+      return fade();
+  }
+};
+
 const SceneImage: React.FC<{
   scene: MPTSceneItem;
   index: number;
@@ -105,8 +139,13 @@ const SceneImage: React.FC<{
   const effect =
     scene.kenBurns || KEN_BURNS_CYCLE[index % KEN_BURNS_CYCLE.length];
 
-  const fadeIn = scene.fadeInFrames ?? 0;
-  const fadeOut = scene.fadeOutFrames ?? 0;
+  const hasSeriesTransition =
+    scene.transition &&
+    scene.transition !== "none" &&
+    scene.transition !== "cut";
+
+  const fadeIn = hasSeriesTransition ? 0 : (scene.fadeInFrames ?? 0);
+  const fadeOut = hasSeriesTransition ? 0 : (scene.fadeOutFrames ?? 0);
   const fadeOutStart = Math.max(0, duration - fadeOut);
 
   const opacityIn =
@@ -223,8 +262,13 @@ const SceneVideo: React.FC<{
   const effect =
     scene.kenBurns || KEN_BURNS_CYCLE[index % KEN_BURNS_CYCLE.length];
 
-  const fadeIn = scene.fadeInFrames ?? 0;
-  const fadeOut = scene.fadeOutFrames ?? 0;
+  const hasSeriesTransition =
+    scene.transition &&
+    scene.transition !== "none" &&
+    scene.transition !== "cut";
+
+  const fadeIn = hasSeriesTransition ? 0 : (scene.fadeInFrames ?? 0);
+  const fadeOut = hasSeriesTransition ? 0 : (scene.fadeOutFrames ?? 0);
   const fadeOutStart = Math.max(0, duration - fadeOut);
 
   const opacityIn =
@@ -508,53 +552,64 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
-      {/* 1. Visual Track: Image & Video Scenes with Ken Burns & Animated On-Screen Text */}
-      {scenes.map((scene, idx) => {
-        const from = currentFrameOffset;
-        const duration = Math.max(1, scene.durationInFrames);
-        currentFrameOffset += duration;
+      {/* 1. Visual Track: Image & Video Scenes with Ken Burns, Transitions & Overlays */}
+      {scenes.length > 0 && (
+        <TransitionSeries>
+          {scenes.map((scene, idx) => {
+            const duration = Math.max(1, scene.durationInFrames);
+            const isVideo = isVideoSource(scene.src, scene.type);
+            const isStandalone = Boolean(
+              scene.motionGraphic && scene.motionGraphic.mode === "standalone"
+            );
+            const transitionType = scene.transition || "fade";
+            const transFrames = scene.transitionDurationFrames ?? 12;
 
-        const isVideo = isVideoSource(scene.src, scene.type);
-        const isStandalone = Boolean(
-          scene.motionGraphic && scene.motionGraphic.mode === "standalone"
-        );
+            return (
+              <React.Fragment key={`frag-${idx}-${scene.src}`}>
+                <TransitionSeries.Sequence durationInFrames={duration}>
+                  {/* Background Media (Image or Video) when not in standalone mode */}
+                  {!isStandalone &&
+                    (isVideo ? (
+                      <SceneVideo scene={scene} index={idx} />
+                    ) : (
+                      <SceneImage scene={scene} index={idx} />
+                    ))}
 
-        return (
-          <Sequence
-            key={`scene-${idx}-${scene.src}`}
-            from={from}
-            durationInFrames={duration}
-          >
-            {/* Background Media (Image or Video) when not in standalone mode */}
-            {!isStandalone &&
-              (isVideo ? (
-                <SceneVideo scene={scene} index={idx} />
-              ) : (
-                <SceneImage scene={scene} index={idx} />
-              ))}
+                  {/* Motion Graphic Component (Stat Counter, Comparison Card, Progress Bar) */}
+                  {enableMotionGraphics && scene.motionGraphic && (
+                    <MotionGraphicOverlay
+                      graphic={scene.motionGraphic}
+                      durationInFrames={duration}
+                      highlightColor={highlightColor}
+                      captionPosition={captionPosition}
+                      captionBottomPadding={computedBottomPadding}
+                    />
+                  )}
 
-            {/* Motion Graphic Component (Stat Counter, Comparison Card, Progress Bar) */}
-            {enableMotionGraphics && scene.motionGraphic && (
-              <MotionGraphicOverlay
-                graphic={scene.motionGraphic}
-                durationInFrames={duration}
-                highlightColor={highlightColor}
-                captionPosition={captionPosition}
-                captionBottomPadding={computedBottomPadding}
-              />
-            )}
+                  {/* Top Screen Text / Punchline */}
+                  {enableScreenText && scene.screenText && (
+                    <SceneTextOverlay
+                      text={scene.screenText}
+                      durationInFrames={duration}
+                      highlightColor={highlightColor}
+                    />
+                  )}
+                </TransitionSeries.Sequence>
 
-            {/* Top Screen Text / Punchline */}
-            {enableScreenText && scene.screenText && (
-              <SceneTextOverlay
-                text={scene.screenText}
-                durationInFrames={duration}
-                highlightColor={highlightColor}
-              />
-            )}
-          </Sequence>
-        );
-      })}
+                {idx < scenes.length - 1 &&
+                  transitionType !== "none" &&
+                  transitionType !== "cut" &&
+                  transFrames > 0 && (
+                    <TransitionSeries.Transition
+                      presentation={getTransitionPresentation(transitionType)}
+                      timing={linearTiming({ durationInFrames: transFrames })}
+                    />
+                  )}
+              </React.Fragment>
+            );
+          })}
+        </TransitionSeries>
+      )}
 
       {/* 2. Audio Track: Voiceover */}
       {audioSrc && (

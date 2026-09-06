@@ -460,6 +460,15 @@ SYNONYM_EXPANSIONS = {
     "wire": ("cable", "cord"),
     "cable": ("wire", "cord"),
     "plant": ("flora", "flower", "vegetation", "garden"),
+    "anvil": ("blacksmith", "forge", "smithy", "metalwork", "ironwork", "anvil", "steel"),
+    "hammering": ("hammer", "blacksmith", "forging", "smithing", "striking", "beating", "metalwork"),
+    "steel": ("metal", "iron", "blade", "billet", "ingot", "alloy", "blacksmith", "steel"),
+    "furnace": ("forge", "oven", "kiln", "fire", "hearth", "blast", "smelter", "foundry", "furnace"),
+    "quenching": ("quench", "cooling", "dip", "dunk", "submerge", "water", "hot metal"),
+    "blade": ("knife", "steel", "edge", "metal", "cutter", "dagger", "blade"),
+    "knife": ("blade", "cutter", "chef knife", "kitchen knife", "cutlery", "knife"),
+    "sharpening": ("whetstone", "sharpener", "grindstone", "stone", "honing", "sharpen"),
+    "whetstone": ("sharpening", "sharpener", "grindstone", "stone", "honing", "whetstone"),
 }
 
 
@@ -514,10 +523,23 @@ def score_candidate_clip(
         return -50.0, "no core keywords matched"
 
     if num_core >= 2 and num_matched < 2:
-        # Partial match (e.g. only matched 'sun' in 'sun shining house')
-        return 10.0, f"insufficient core keyword coverage ({num_matched}/{num_core})"
-
-    score = 20.0
+        # Check if the single matched token represents a strong domain action/subject from targeted query
+        strong_action_keywords = (
+            "hammer", "anvil", "blacksmith", "forge", "forging", "steel", "metal",
+            "quench", "quenching", "sharpen", "whetstone", "slice", "slicing", "cut",
+            "furnace", "pour", "grind", "roast", "brew", "drill", "weld"
+        )
+        has_strong_term = any(
+            any(k in s for k in strong_action_keywords)
+            for ct in matched_core
+            for s in ((ct,) + SYNONYM_EXPANSIONS.get(ct, ()))
+        )
+        if has_strong_term:
+            score = 25.0
+        else:
+            return 10.0, f"insufficient core keyword coverage ({num_matched}/{num_core})"
+    else:
+        score = 20.0
 
     # 3. Framing & Aspect Ratio Preservation
     rendition = source_info.get("rendition") or {}
@@ -581,7 +603,46 @@ def generate_fallback_search_terms(search_term: str) -> List[str]:
             fallbacks.append(f"{core_tokens[0]} video")
 
     # Domain-specific smart expansions with concrete action verbs and physical framing
-    if any(k in term_lower for k in ("water", "watering", "sulama", "can suyu")):
+    # 1. Metallurgy / Blacksmithing / Forging / Knife Making
+    if any(k in term_lower for k in ("quench", "quenching", "blade water", "su verme")):
+        fallbacks.extend([
+            "blacksmith quenching steel",
+            "cooling hot steel water",
+            "quench knife blade water",
+            "hot metal water steam",
+        ])
+    if any(k in term_lower for k in ("hammer", "anvil", "blacksmith", "forge", "dövme", "demirci")):
+        fallbacks.extend([
+            "blacksmith hammering hot metal",
+            "hammer anvil blacksmith",
+            "forging steel anvil",
+            "blacksmith forging blade",
+        ])
+    if any(k in term_lower for k in ("whetstone", "sharpen", "sharpening", "bileme", "bileyici")):
+        fallbacks.extend([
+            "sharpening knife stone",
+            "knife sharpening close up",
+            "whetstone blade honing",
+            "artisan sharpening knife",
+        ])
+    if any(k in term_lower for k in ("furnace", "hearth", "ocak", "kızgın çelik", "glowing steel")):
+        fallbacks.extend([
+            "glowing metal furnace",
+            "blacksmith forge fire",
+            "hot steel forge",
+        ])
+    if any(k in term_lower for k in ("slice", "slicing", "tomato", "cutting", "dilimleme")):
+        fallbacks.extend([
+            "knife slicing food close up",
+            "chef slicing with sharp knife",
+            "slicing tomato cutting board",
+        ])
+
+    # 2. Gardening / Plant watering (STRICT: only when plant/soil/garden context is present)
+    if any(k in term_lower for k in ("can suyu", "sulama")) or (
+        any(k in term_lower for k in ("water", "watering"))
+        and any(k in term_lower for k in ("plant", "flower", "soil", "garden", "seed", "sprout", "pot", "bitki", "toprak", "tohum"))
+    ):
         fallbacks.extend([
             "watering can pouring water soil",
             "gardener watering potted plant",
@@ -632,8 +693,8 @@ def generate_fallback_search_terms(search_term: str) -> List[str]:
         fallbacks.append(f"{words[-2]} {words[-1]}")
         fallbacks.append(f"{words[0]} {words[1]}")
     elif len(words) == 2:
-        fallbacks.append(f"{words[0]} office")
-        fallbacks.append(f"{words[1]} setup")
+        fallbacks.append(f"{words[0]} {words[1]} close up")
+        fallbacks.append(f"{words[0]} action")
 
     # Deduplicate while preserving order and excluding original term
     unique_fallbacks = []
@@ -2775,7 +2836,7 @@ def _download_videos_by_script_order(
     found_duration = 0.0
     task_warnings: List[dict[str, Any]] = []
 
-    for search_term in search_terms:
+    for stage_idx, search_term in enumerate(search_terms):
         raw_items = search_videos(
             search_term=search_term,
             minimum_duration=max_clip_duration,
@@ -2849,7 +2910,7 @@ def _download_videos_by_script_order(
             found_duration += item.duration
 
         if term_items:
-            candidate_groups.append((search_term, term_items))
+            candidate_groups.append((stage_idx, search_term, term_items))
 
     if not candidate_groups:
         logger.warning("no video candidates found for any search terms")
@@ -2862,8 +2923,6 @@ def _download_videos_by_script_order(
     base_clips_needed = max(1, math.ceil(audio_duration / clip_dur))
 
     # 4. Long Scene Diversification:
-    # If narrative stages average >= 4.5s, plan at least 2 clips per stage (Shot A: establishing, Shot B: detail)
-    # so build_scenes can switch angles instead of looping the exact same clip.
     if avg_stage_dur >= 4.5:
         total_clips_needed = max(base_clips_needed, num_groups * 2)
     else:
@@ -2881,17 +2940,17 @@ def _download_videos_by_script_order(
         f"clip_dur={clip_dur}s, total_clips_planned={total_clips_needed}"
     )
 
-    planned_candidates: List[tuple[str, MaterialInfo]] = []
-    overflow_candidates: List[tuple[str, MaterialInfo]] = []
+    planned_candidates: List[tuple[int, str, MaterialInfo]] = []
+    overflow_candidates: List[tuple[int, str, MaterialInfo]] = []
 
-    for idx, (search_term, term_items) in enumerate(candidate_groups):
-        quota = clips_per_group[idx]
+    for idx, (stage_idx, search_term, term_items) in enumerate(candidate_groups):
+        quota = clips_per_group[idx] if idx < len(clips_per_group) else 1
         taken = term_items[:quota]
         leftover = term_items[quota:]
         for it in taken:
-            planned_candidates.append((search_term, it))
+            planned_candidates.append((stage_idx, search_term, it))
         for it in leftover:
-            overflow_candidates.append((search_term, it))
+            overflow_candidates.append((stage_idx, search_term, it))
 
     # Supplemental fill if needed
     shortfall = total_clips_needed - len(planned_candidates)
@@ -2902,37 +2961,41 @@ def _download_videos_by_script_order(
 
     video_paths = []
     material_sources: list[dict[str, Any]] = []
+    scene_materials_map: dict[int, list[str]] = {}
     total_duration = 0.0
 
     from concurrent.futures import ThreadPoolExecutor
 
     def _download_single(candidate_tuple):
-        idx, search_term, item = candidate_tuple
+        order_idx, stage_idx, search_term, item = candidate_tuple
         source_info = item.source_info if isinstance(item.source_info, dict) else {}
         try:
             logger.info(
-                f"downloading ordered {item.provider} video for {search_term!r}: "
+                f"downloading ordered {item.provider} video for stage {stage_idx} ({search_term!r}): "
                 f"asset_id={source_info.get('asset_id') or 'unknown'}"
             )
             saved_video_path = save_video(
                 video_url=item.url, save_dir=material_directory
             )
-            return idx, search_term, item, saved_video_path, None
+            return order_idx, stage_idx, search_term, item, saved_video_path, None
         except Exception as e:
-            return idx, search_term, item, None, e
+            return order_idx, stage_idx, search_term, item, None, e
 
-    indexed_candidates = [(i, term, it) for i, (term, it) in enumerate(planned_candidates)]
+    indexed_candidates = [(i, stage_idx, term, it) for i, (stage_idx, term, it) in enumerate(planned_candidates)]
     max_workers = min(6, max(1, len(indexed_candidates)))
     download_results = {}
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        for idx, term, item, path, err in executor.map(_download_single, indexed_candidates):
-            download_results[idx] = (term, item, path, err)
+        for order_idx, stage_idx, term, item, path, err in executor.map(_download_single, indexed_candidates):
+            download_results[order_idx] = (stage_idx, term, item, path, err)
 
-    for idx, search_term, item in indexed_candidates:
+    for order_idx, stage_idx, search_term, item in indexed_candidates:
         if total_duration >= audio_duration and len(video_paths) >= total_clips_needed:
             break
-        term, it, saved_video_path, err = download_results.get(idx, (search_term, item, None, None))
+        res = download_results.get(order_idx)
+        if not res:
+            continue
+        _, term, it, saved_video_path, err = res
         if err:
             logger.error(
                 "failed to download ordered material video: "
@@ -2943,6 +3006,10 @@ def _download_videos_by_script_order(
         if saved_video_path:
             logger.info(f"video saved: {saved_video_path}")
             video_paths.append(saved_video_path)
+            if stage_idx not in scene_materials_map:
+                scene_materials_map[stage_idx] = []
+            scene_materials_map[stage_idx].append(saved_video_path)
+
             try:
                 material_sources.append(
                     _material_source_record(it, saved_video_path)
@@ -2957,6 +3024,18 @@ def _download_videos_by_script_order(
 
     logger.success(f"downloaded {len(video_paths)} ordered videos (total duration: {total_duration:.1f}s)")
     _persist_material_sources(task_id, material_sources)
+
+    # Persist scene_materials mapping for 100% deterministic scene locking in composers
+    if scene_materials_map:
+        try:
+            task_dir = utils.task_dir(task_id)
+            if os.path.isdir(task_dir):
+                scene_mats_file = os.path.join(task_dir, "scene_materials.json")
+                with open(scene_mats_file, "w", encoding="utf-8") as f:
+                    json.dump({str(k): v for k, v in scene_materials_map.items()}, f, ensure_ascii=False, indent=2)
+                logger.info(f"saved scene_materials.json with {len(scene_materials_map)} scene mappings")
+        except Exception as sm_err:
+            logger.warning(f"failed saving scene_materials.json: {sm_err}")
 
     # Persist any suitability warnings for task status reporting
     if task_warnings:

@@ -19,6 +19,99 @@ initial_prompt = config.whisper.get("initial_prompt", "") or None
 model = None
 
 
+
+def clamp_word_timestamps_to_audio_energy(audio_file: str, word_timings: list) -> list:
+    """
+    Prevents Whisper's word timestamps from bleeding backwards into preceding silence pauses.
+    If a word's start timestamp falls inside a silence/pause (e.g. between sentences),
+    scans forward to clamp 'start' to the actual voice onset.
+    """
+    if not word_timings or not audio_file or not os.path.isfile(audio_file):
+        return word_timings
+
+    try:
+        import subprocess
+        import numpy as np
+        import imageio_ffmpeg
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        cmd = [
+            ffmpeg_exe,
+            "-i", audio_file,
+            "-f", "s16le",
+            "-ac", "1",
+            "-ar", "16000",
+            "-v", "quiet",
+            "-"
+        ]
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+        pcm = np.frombuffer(proc.stdout, dtype=np.int16)
+        sr = 16000
+    except Exception as e:
+        logger.warning(f"could not load audio for onset clamping: {e}")
+        return word_timings
+
+    if len(pcm) == 0:
+        return word_timings
+
+    # Compute global energy statistics across 50ms windows
+    chunk_size = int(sr * 0.05)
+    energies = []
+    for i in range(0, len(pcm) - chunk_size + 1, chunk_size):
+        chunk = pcm[i:i + chunk_size]
+        rms = np.sqrt(np.mean(chunk.astype(np.float64)**2))
+        energies.append(rms)
+
+    if not energies:
+        return word_timings
+
+    max_energy = max(energies)
+    voice_thresh = max(500.0, max_energy * 0.16)
+    win_samples = int(sr * 0.04)
+    step_samples = int(sr * 0.02)
+
+    clamped_timings = []
+    for idx, w in enumerate(word_timings):
+        start_sec = float(w.get("start", 0.0))
+        end_sec = float(w.get("end", 0.0))
+        word_text = w.get("word", "")
+
+        prev_word = str(word_timings[idx - 1].get("word", "")) if idx > 0 else ""
+        is_sentence_start = (idx == 0) or bool(re.search(r"[.!?…:;]$", prev_word))
+        is_long_word = (end_sec - start_sec) >= 0.55
+
+        should_check = is_sentence_start or (gap_before >= 0.15) or is_long_word
+        if should_check:
+            start_idx = int(start_sec * sr)
+            max_scan_sec = min(end_sec - 0.08, start_sec + 1.2)
+            max_scan_idx = int(max_scan_sec * sr)
+
+            curr = start_idx
+            new_start_sec = start_sec
+            while curr < max_scan_idx:
+                chunk = pcm[curr:curr + win_samples]
+                if len(chunk) < win_samples:
+                    break
+                rms = np.sqrt(np.mean(chunk.astype(np.float64)**2))
+                if rms >= voice_thresh:
+                    new_start_sec = round(curr / sr, 3)
+                    break
+                curr += step_samples
+
+            if new_start_sec > start_sec + 0.08:
+                logger.debug(
+                    f"[Subtitle Sync] Clamped '{word_text}' onset: {start_sec:.2f}s -> {new_start_sec:.2f}s (delayed {new_start_sec - start_sec:.2f}s of silence)"
+                )
+                start_sec = new_start_sec
+
+        clamped_timings.append({
+            "word": word_text,
+            "start": round(start_sec, 3),
+            "end": round(max(start_sec + 0.12, end_sec), 3),
+        })
+
+    return clamped_timings
+
+
 def create(audio_file, subtitle_file: str = ""):
     global model
     if WhisperModel is None:
@@ -152,6 +245,8 @@ def create(audio_file, subtitle_file: str = ""):
     logger.info(f"subtitle file created: {subtitle_file}")
 
     if all_word_timings:
+        # Clamp timestamps to true speech energy onset so words don't bleed into silence
+        all_word_timings = clamp_word_timestamps_to_audio_energy(audio_file, all_word_timings)
         words_file = f"{subtitle_file}.words.json"
         try:
             with open(words_file, "w", encoding="utf-8") as wf:
