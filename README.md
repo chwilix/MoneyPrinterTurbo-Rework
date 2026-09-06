@@ -2,62 +2,100 @@
 
 # MoneyPrinterTurboMax (v2.0.0) 🚀💸
 
-### ChatGPT Plus (Codex), Remotion & Açık Arşiv Destekli Otomatik AI Video Fabrikası
+### Çok Kaynaklı Açık Arşiv, Remotion Kurgu & Sıfır Maliyetli AI Video Otomasyonu
 
-Sadece bir video **konusu** veya **anahtar kelimesi** girin; gerisini yapay zeka halletsin:  
-**Senaryo yazımı, görsel/video seçimi, yapay zeka seslendirmesi, ritmik altyazı ve arka plan müziği sentezi tek tıkla hazır!**
+Sadece bir video **konusu** veya **anahtar kelimesi** girin; gerisini yapay zekâ halletsin:  
+**Senaryo yazımı, akıllı arşiv video/görsel seçimi, yapay zekâ seslendirmesi, kelime vurgulu dinamik altyazı, sahne geçişleri ve arka plan müziği sentezi tek tıkla hazır!**
 
 [![Version](https://img.shields.io/badge/Version-v2.0.0-success.svg)](https://github.com/chwilix/MoneyPrinterTurbo-Rework)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)](https://github.com/chwilix/MoneyPrinterTurbo-Rework)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Remotion](https://img.shields.io/badge/OpenMontage-Remotion_React-0B84F3?logo=react&logoColor=white)](https://www.remotion.dev/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![ChatGPT Plus](https://img.shields.io/badge/ChatGPT_Plus-Codex_OAuth-10A37F?logo=openai&logoColor=white)](https://chatgpt.com/)
-[![Remotion](https://img.shields.io/badge/OpenMontage-Remotion_React-0B84F3?logo=react&logoColor=white)](https://www.remotion.dev/)
 [![Fooocus](https://img.shields.io/badge/Fooocus-NVIDIA_RTX-76B900?logo=nvidia&logoColor=white)](https://github.com/lllyasviel/Fooocus)
-
-**Türkçe** | [English](README-en.md) | [简体中文](README-zh.md)
 
 <br/>
 
 <p align="center">
-  <img src="docs/webui.jpg" width="92%" alt="MoneyPrinterTurbo WebUI" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.15);" />
+  <img src="docs/images/webui_main.png" width="98%" alt="MoneyPrinterTurboMax v2.0.0 WebUI" style="border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.35);" />
 </p>
 
 </div>
 
 ---
 
-## 🌟 Neler Yeni? (Rework Sürümü)
+## 🌟 Neler Yeni? (MoneyPrinterTurboMax v2.0.0)
 
-Bu sürüm, **MoneyPrinterTurbo** projesini API maliyetlerinden tamamen arındırarak hem metin hem görsel hem de kurgu aşamasında **sıfır maliyetli ve stüdyo kalitesinde** profesyonel bir içerik fabrikasına dönüştürmüştür:
+Bu sürüm, standart stok video üreteçlerinin ötesine geçerek projeyi **API maliyetsiz, çok kaynaklı açık arşiv destekli ve stüdyo düzeyinde montaj yeteneklerine sahip** tam teşekküllü bir sosyal medya video fabrikasına dönüştürmüştür:
 
-1. **🧠 ChatGPT Plus (Codex CLI):** API kredisi ödemeden, kendi Plus/Pro aboneliğiniz üzerinden en gelişmiş modellerle senaryo üretimi.
-2. **🎨 Yerel Fooocus (SDXL & RTX GPU):** Dış bulut servislerine bağımlı olmadan kendi ekran kartınızla 8K fotogerçekçi 9:16 görseller.
-3. **🎬 İki Farklı Kurgu Motoru:** İhtiyaca göre ister **ultra hızlı MoviePy**, ister **profesyonel Remotion (OpenMontage)**.
-4. **🏛️ Backlot Studio:** Üretilen videoları, kapakları ve viral sosyal medya etiketlerini kalıcı arşivleyen bağımsız stüdyo.
-5. **🇹🇷 %100 Türkçe & Latin-Ext:** Arayüz, hata mesajları, seslendiriciler ve Montserrat fontlu altyazılarda eksiksiz Türkçe desteği.
+1. **🌐 Akıllı Birleşik Arama Motoru (Unified Multi-Source Engine):**
+   * Pexels ve Pixabay sınırlarını ortadan kaldırır.
+   * **NASA Video Arşivi**, **Wikimedia Commons**, **Archive.org (Public Domain)** ve **Coverr** kaynaklarını tek potada eritir.
+   * Konu bazlı akıllı niyet tespiti (Intent Routing) ile uzay, tarih, savaş ve gizem konularında gerçek tarihi belgesel arşivlerini otomatik çeker.
+2. **🎬 Çift Kurgu Motoru (Remotion & MoviePy):**
+   * İhtiyacınıza göre ister ultra hızlı **MoviePy**, ister React tabanlı yeni nesil **OpenMontage (Remotion)** kurgusu.
+   * Sinematik **Ken Burns** (yumuşak kamera zum/kaydırma), **Dinamik Sahne Geçişleri** (Fade, Slide, Wipe, Flip) ve tam ses-altyazı RMS enerji senkronizasyonu.
+3. **🎭 Kanal Stüdyosu PRO:**
+   * Karanlık Tarih, Korku & Paranormal, CarTok, Zanaat & Restorasyon gibi viral nişlerde tek tıkla kanca (hook), senaryo ve 5 aşamalı storyboard planları üretimi.
+4. **🏛️ Backlot Studio PRO:**
+   * Üretilen videoları, kapak görsellerini (thumbnail), alternatif sahneleri ve viral sosyal medya etiketlerini yönetebileceğiniz entegre medya merkezi.
+5. **🧠 Sıfır Maliyetli AI Desteği:**
+   * **ChatGPT Plus (Codex CLI Köprüsü):** API ücreti ödemeden kendi Plus oturumunuzla `gpt-4o` kalitesinde senaryolar.
+   * **Yerel Fooocus AI:** NVIDIA RTX ekran kartınızla SDXL üzerinden 8K fotogerçekçi 9:16 görseller.
+6. **🇹🇷 %100 Türkçe & Kusursuz Altyazı:**
+   * Tüm arayüz, hata mesajları, seslendiriciler ve Montserrat fontlu kelime vurgulu altyazılarda eksiksiz Türkçe desteği.
 
 ---
 
-## 🎬 Video Kurgu Motorları: MoviePy vs OpenMontage
+## 🌐 1. Akıllı Çoklu Arama Motoru (Açık Arşivler)
 
-MoneyPrinterTurbo iki farklı kurgu motorunu destekler. Arayüzden tek tıkla dilediğinizi seçebilirsiniz:
+Klasik video üreticileri genellikle genel stok sitelerindeki mutlu modern ofis videolarına takılıp kalır. **MoneyPrinterTurboMax**, video konusuna göre en doğru materyali seçen akıllı bir arama mimarisine sahiptir:
+
+<p align="center">
+  <img src="docs/images/video_sources.png" width="48%" alt="Video Kaynağı Seçenekleri" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
+  &nbsp;&nbsp;
+  <img src="docs/images/engine_switch.png" width="48%" alt="Kurgu Motoru Seçimi" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
+</p>
+
+* **Entegre Edilen Kaynaklar:**
+  * **🌐 Akıllı Birleşik Arama (Tavsiye Edilen):** Konu analizi yaparak tüm kaynakları eşzamanlı tarar ve en alakalı arşiv görüntüsünü getirir.
+  * **🚀 NASA Video Library:** Uzay, roket fırlatmaları, Ay/Mars görevleri ve astronomi konularında orijinal NASA video arşivleri.
+  * **🏛️ Archive.org (Prelinger & Public Domain):** 20. yüzyıl tarihi olayları, savaş görüntüleri, retro arşivler ve belgesel kurguları.
+  * **🌍 Wikimedia Commons:** Tarihi kişilikler, coğrafi yapılar, antika eşyalar ve bilimsel kayıtlar.
+  * **🎥 Pexels & Pixabay & Coverr:** Yüksek çözünürlüklü modern stok videolar ve doğa manzaraları.
+
+---
+
+## 🎬 2. Video Kurgu Motorları: MoviePy vs OpenMontage (Remotion)
+
+İhtiyacınıza en uygun motoru arayüzden tek tıkla seçebilirsiniz:
 
 | Özellik | ⚡ MoviePy (Klasik Motor) | 💎 OpenMontage (Remotion Motoru) |
 | :--- | :--- | :--- |
 | **Mimari** | Python tabanlı MoviePy & FFmpeg | React + Remotion tabanlı WebGL Render |
-| **Kamera Hareketi** | Statik düz kesmeler (Cut) | Sinematik **Ken Burns** (Zoom-In, Pan-Left/Right) |
-| **Altyazı Tipi** | Klasik satır bazlı altyazı | **Ritmik Kelime Vurgulu (Karaoke)** + Dengeli Satırlar |
-| **Tipografi** | Sistem fontları | **Montserrat (Latin-Ext)** Türkçe glif korumalı font |
-| **Hareketli Grafikler** | Desteklenmez | **Sayaç Kartları (Stat)** & **1/4–4/4 İlerleme Çubukları** |
-| **Render Süresi** | ~30 – 45 saniye (Çok Hızlı) | ~1.5 – 3 dakika (Yüksek Kalite) |
-| **İdeal Kullanım** | Hızlı denemeler, düşük donanımlı sistemler | YouTube Shorts, TikTok ve Reels için viral prodüksiyon |
+| **Kamera Hareketi** | Statik kesmeler | Sinematik **Ken Burns** (Dinamik Zoom & Pan) |
+| **Sahne Geçişleri** | Basit geçişler | **Fade, Slide, Wipe, Flip** dinamik efektler |
+| **Altyazı Tipi** | Klasik satır bazlı altyazı | **Ritmik Kelime Vurgulu (Karaoke)** + Dengeli Çift Satır |
+| **Tipografi** | Sistem fontları | **Montserrat (Latin-Ext)** Türkçe karakter korumalı font |
+| **Hareketli Grafikler** | Desteklenmez | **Dinamik Sayaç Kartları (Stat)** & **Adım İlerleme Çubukları** |
+| **Ses-Altyazı Senkronu** | Standart zamanlama | **RMS Enerji Tabanlı Sessizlik Budama (Sıfır Taşma)** |
+| **Render Süresi** | ~30 – 45 saniye (Çok Hızlı) | ~1.5 – 3 dakika (Stüdyo Kalitesi) |
+| **Hedef Platform** | Hızlı testler ve düşük donanımlı sistemler | YouTube Shorts, TikTok ve Instagram Reels |
 
 ---
 
-### 💎 1. OpenMontage (Remotion) — Yeni Nesil Profesyonel Kurgu
+### 💎 OpenMontage ile Üretilmiş Video Detayı ve Oynatıcı
 
-Sosyal medya algoritmalarının istediği yüksek tutma oranlı (high retention) video formatı için geliştirilmiştir:
+Üretilen videolar doğrudan WebUI üzerindeki gelişmiş oynatıcıda önizlenebilir; yapay zekâ kanca skoru, viral sosyal medya kiti ve video etiketleri anında sunulur:
+
+<p align="center">
+  <img src="docs/images/video_player_details.png" width="85%" alt="OpenMontage Video Oynatıcı ve Viral Kit" style="border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);" />
+</p>
+
+* **Hareketli Grafik Kartları:**
+  * **Sayaç Kartı (Stat Card):** *"9 BAR BASINÇ"*, *"800°C ISI"* gibi dinamik metrik kartları.
+  * **İlerleme Çubuğu (Progress Bar):** Sahne adımlarını gösteren dolan ilerleme göstergeleri (*1/4 · Hazırlık, 2/4 · Uygulama*).
 
 <p align="center">
   <img src="docs/images/openmontage_stat_card.jpg" width="46%" alt="OpenMontage Sayaç Kartı" style="border-radius: 8px;" />
@@ -65,96 +103,107 @@ Sosyal medya algoritmalarının istediği yüksek tutma oranlı (high retention)
   <img src="docs/images/openmontage_progress_card.jpg" width="46%" alt="OpenMontage İlerleme ve Altyazı" style="border-radius: 8px;" />
 </p>
 
-* **Hareketli Grafik Öğeleri (Motion Graphics):**
-  * **Sayaç Kartı (Stat Card):** Videonun kancasında *"9 BAR BASINÇ"*, *"800°C ISI"* gibi dikkat çekici dinamik metrik kartları.
-  * **İlerleme Çubuğu (Progress Bar):** Sahne geçişlerinde anlatılan adımı gösteren dolan ilerleme göstergeleri (*1/4 · Öğütme, 2/4 · Tamping* vb.).
-* **Dinamik Ken Burns Hareketi:** Hem fotoğraflar hem de indirilen stok videolara yumuşak kamera yakınlaşması ve kaydırması uygulanır.
-* **Akıllı Altyazı Dengeleme:** Yetim kelimeleri önleyen iki satırlı, sarı aktif kelime vurgulu ve kontrast kutulu modern Shorts tipografisi.
-* **Nasıl Kullanılır:** WebUI'da Video Ayarları bölümünden **Kurgu Motoru: "💎 OpenMontage (Remotion)"** seçeneğini işaretleyin.
+---
+
+## 🎭 3. Kanal Stüdyosu PRO (Viral Niş & Kanca Fabrikası)
+
+Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler için özel olarak eğitilmiş konsept ve kanca üretecidir:
+
+<p align="center">
+  <img src="docs/images/channel_studio_hook.png" width="98%" alt="Kanal Stüdyosu Kanca Fabrikası" style="border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.3);" />
+</p>
+
+<p align="center">
+  <img src="docs/images/channel_studio_storyboard.png" width="98%" alt="Kanal Stüdyosu Storyboard Fabrikası" style="border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.3);" />
+</p>
+
+* **Desteklenen Nişler:**
+  * 🩸 **Karanlık Tarih & Gizem:** Çözülememiş olaylar, tuhaf savaşlar ve deli hükümdarlar.
+  * 👻 **Korku & Paranormal:** Terk edilmiş yerler, esrarengiz kayıplar.
+  * 🔨 **Zanaat & Restorasyon:** Ahşap masa yenileme, antika saat onarımı, deri cüzdan yapımı gibi adım adım 5 aşamalı görsel şölenler.
+  * 🏎️ **CarTok:** Lüks araçlar, modifiye ve motor incelemeleri.
 
 ---
 
-### ⚡ 2. MoviePy — Klasik & Ultra Hızlı Kurgu
+## 🏛️ 4. Backlot Studio PRO (Video & Medya Yönetim Merkezi)
 
-Temel montaj ihtiyaçları ve hızlı render için optimize edilmiş hafif motor:
+Üretilen tüm videolarınız Backlot Studio kütüphanesinde saklanır ve dilediğiniz an tekrar düzenlenebilir:
 
-* **Sıfır Ek Yük:** Node.js veya React bağımlılığı gerektirmez, doğrudan Python ve FFmpeg ile saniyeler içinde çıktıyı verir.
-* **Düşük Donanım Tüketimi:** Laptop veya düşük RAM'li ortamlarda kasmadan hızlıca video üretir.
-* **Nasıl Kullanılır:** WebUI'da Video Ayarları bölümünden **Kurgu Motoru: "⚡ MoviePy (Klasik)"** seçeneğini işaretleyin.
+<p align="center">
+  <img src="docs/images/backlot_studio_dashboard.png" width="98%" alt="Backlot Studio Dashboard" style="border-radius: 10px; box-shadow: 0 6px 22px rgba(0,0,0,0.3);" />
+</p>
 
----
-
-## 🧠 Yapay Zeka Entegrasyonları (Sıfır Maliyet)
-
-### 1. ChatGPT Plus (OpenAI Codex CLI Köprüsü)
-* API kredisi satın almaya gerek yoktur. Bilgisayarınızda açık olan ChatGPT Plus/Pro oturumunu kullanır.
-* Senaryo, sahne promptları ve viral kancaları doğrudan `gpt-4o` kalitesinde üretir.
-* **Başlatma:** Tek tıkla `codex_bridge.bat` çalıştırılır (`http://127.0.0.1:8765`).
-
-### 2. Yerel Fooocus AI (NVIDIA RTX Ekran Kartı)
-* Bulut servislerine bağımlılığı kaldırır; kendi **NVIDIA GeForce RTX** ekran kartınızla **Juggernaut XL v8 (SDXL)** modelini çalıştırır.
-* 9:16 dikey formatta, sıfır bozulmalı, 8K fotogerçekçi görsel üretimi sağlar.
-* **Başlatma:** Tek tıkla `fooocus_ai.bat` çalıştırılır (`http://127.0.0.1:7865`).
+* **Özellikler:**
+  * **Tek Tıkla Klip Değiştir:** Beğenmediğiniz sahneyi tüm videoyu baştan oluşturmadan yenisiyle değiştirin.
+  * **Kapak (Thumbnail) Üretici:** Video karelerinden dikkat çekici sosyal medya kapakları oluşturun.
+  * **Viral Sosyal Medya Kiti:** YouTube, TikTok ve Instagram için yüksek tıklama oranlı başlıklar, açıklamalar ve etiketler.
 
 ---
 
-## 📦 Kurulum Rehberi
+## 🧠 5. Sıfır Maliyetli AI Entegrasyonları
 
-Sistemi ihtiyacınıza göre **Docker ile** veya **Manuel (Yerel Python)** olarak kurabilirsiniz:
+* **ChatGPT Plus (Codex OAuth Köprüsü):**  
+  `codex_bridge.bat` ile çalışan köprü sayesinde ChatGPT Plus/Pro aboneliğiniz doğrudan kullanılır; harici OpenAI API bakiyesi satın almanız gerekmez.
+* **Yerel Fooocus AI (NVIDIA RTX):**  
+  `fooocus_ai.bat` ile kendi bilgisayarınızdaki RTX ekran kartı üzerinden SDXL tabanlı Juggernaut XL motoruyla dikey 9:16 fotogerçekçi kareler oluşturulur.
+* **Google Gemini & EdgeTTS:**  
+  Yüksek kaliteli, akıcı ve doğal Türkçe seslendirmeler tamamen ücretsiz sağlanır.
 
-### Yöntem 1: Docker ile Kurulum (Önerilen)
-1. **Docker Desktop** uygulamasını başlatın.
-2. Projeyi klonlayın ve klasöre girin:
+---
+
+## 📦 Kurulum ve Başlatma
+
+### Gereksinimler
+* **İşletim Sistemi:** Windows 10/11 veya Linux
+* **Python:** 3.10 veya 3.11
+* **Node.js:** v18+ (Remotion kurgu motoru için)
+* **FFmpeg:** Sistem yoluna (PATH) eklenmiş olmalıdır
+
+### Adım Adım Kurulum
+
+1. **Projeyi Klonlayın:**
    ```bash
    git clone https://github.com/chwilix/MoneyPrinterTurbo-Rework.git
    cd MoneyPrinterTurbo-Rework
    ```
-3. Konteynerleri başlatın:
-   ```bash
-   docker-compose up -d
-   ```
-4. Tarayıcınızdan açın:
-   * **Web Arayüzü:** `http://localhost:8501`
-   * **Backlot Studio:** `http://localhost:8080/backlot/`
 
----
-
-### Yöntem 2: Manuel Yerel Kurulum (Python)
-1. Python 3.10 veya 3.11 sanal ortamı oluşturun:
+2. **Python Sanal Ortamını Hazırlayın:**
    ```bash
    python -m venv .venv
-   .\.venv\Scripts\activate   # Windows
+   .\.venv\Scripts\activate   # Windows için
    pip install -r requirements.txt
    ```
-2. OpenMontage (Remotion) paketlerini tek seferlik yükleyin:
+
+3. **Remotion Kurgu Motorunu Kurun:**
    ```bash
    cd engines/remotion-composer
    npm install
    cd ../..
    ```
-3. Servisleri başlatın:
+
+4. **Uygulamayı Başlatın:**
    ```bash
-   # Terminal 1 (API Motoru)
+   # 1. Terminal (Arka Plan API Motoru)
    python main.py
 
-   # Terminal 2 (Web Arayüzü)
+   # 2. Terminal (Web Arayüzü)
    streamlit run ./webui/Main.py --server.port=8501
    ```
 
 ---
 
-## 📋 Başlatıcılar ve Servis Portları
+## 📋 Servis Portları ve Hızlı Başlatıcılar
 
-| Dosya / Servis | Port | Açıklama |
-| :--- | :--- | :--- |
-| **`Main.py (WebUI)`** | `8501` | Ana video üretim stüdyosu arayüzü |
-| **`Backlot Studio`** | `8080/backlot/` | Arşivlenen videolar, thumbnail stüdyosu ve viral SEO kiti |
-| **`codex_bridge.bat`** | `8765` | ChatGPT Plus OAuth metin köprüsü |
-| **`fooocus_ai.bat`** | `7865` | Yerel NVIDIA RTX görsel üretim motoru |
-| **`studio_ai.bat`** | `8505` | Karanlık Tarih, Korku & CarTok Viral Niş Stüdyosu |
+| Servis / Araç | Port | Başlatıcı / URL | Açıklama |
+| :--- | :--- | :--- | :--- |
+| **Ana Web Arayüzü** | `8501` | `http://localhost:8501` | Ana video üretim stüdyosu |
+| **Backlot Studio** | `8080` | `http://localhost:8080/backlot/` | Arşiv, kapak stüdyosu ve klip düzenleyici |
+| **Kanal Stüdyosu** | `8505` | `studio_ai.bat` | Viral Shorts niş ve storyboard fabrikası |
+| **ChatGPT Codex Köprüsü** | `8765` | `codex_bridge.bat` | Sıfır maliyetli senaryo köprüsü |
+| **Fooocus AI (RTX)** | `7865` | `fooocus_ai.bat` | Yerel ekran kartıyla görsel üretim motoru |
 
 ---
 
 ## 👏 Teşekkür & Atıf
 
-Bu proje, açık kaynak topluluğuna harika bir temel sunan orijinal [harry0703/MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) projesinin geliştirilmiş ve zenginleştirilmiş sürümüdür.
+Bu proje, açık kaynak topluluğuna harika bir temel sunan orijinal [harry0703/MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) projesinin geliştirilmiş, çok kaynaklı arşiv motoru, Remotion montaj altyapısı ve gelişmiş Türkçe kurgu yetenekleriyle zenginleştirilmiş sürümüdür.
