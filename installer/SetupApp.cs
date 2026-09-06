@@ -19,10 +19,11 @@ namespace MoneyPrinterTurboMaxInstaller
                 string tempPs1 = Path.Combine(Path.GetTempPath(), "mpt_setup_bootstrap.ps1");
                 File.WriteAllText(tempPs1, scriptContent, new UTF8Encoding(false));
 
+                string passArgs = args.Length > 0 ? " " + string.Join(" ", args) : "";
                 ProcessStartInfo psi = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + tempPs1 + "\"",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + tempPs1 + "\"" + passArgs,
                     UseShellExecute = false,
                     CreateNoWindow = false
                 };

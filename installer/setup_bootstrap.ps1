@@ -5,7 +5,8 @@
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 param(
-    [string]$InstallDir = ""
+    [string]$InstallDir = "",
+    [switch]$NoShortcuts
 )
 
 function Write-Title {
@@ -206,26 +207,44 @@ if (-not (Test-Path $configTarget) -and (Test-Path $configExample)) {
 }
 
 # Masaustu Kısayollari
-$desktopDir = [Environment]::GetFolderPath('Desktop')
-$wsh = New-Object -ComObject WScript.Shell
-
-$shortcuts = @(
-    @{ Name = "Kanal Studyosu.lnk"; Target = "studio_ai.bat"; Desc = "Kanal Studyosu - Senaryo & Video Fabrikasi" },
-    @{ Name = "MoneyPrinter WebUI.lnk"; Target = "webui.bat"; Desc = "MoneyPrinterTurboMax Web Arayuzu" },
-    @{ Name = "Backlot Studio.lnk"; Target = "backlot.bat"; Desc = "Backlot Video Kutuphanesi" },
-    @{ Name = "Codex Bridge.lnk"; Target = "codex_bridge.bat"; Desc = "Codex Yapay Zeka Koprusu" },
-    @{ Name = "Programi Guncelle.lnk"; Target = "update.bat"; Desc = "MoneyPrinterTurboMax Otomatik Guncelleyici" }
-)
-
-foreach ($sc in $shortcuts) {
-    $scPath = Join-Path $desktopDir $sc.Name
-    $shortcut = $wsh.CreateShortcut($scPath)
-    $shortcut.TargetPath = Join-Path $InstallDir $sc.Target
-    $shortcut.WorkingDirectory = $InstallDir
-    $shortcut.Description = $sc.Desc
-    $shortcut.Save()
+Write-Host ""
+$doCreateShortcuts = $true
+if ($NoShortcuts) {
+    $doCreateShortcuts = $false
+    Write-Info "Masaustu kisayollari parametre ile atlandi (-NoShortcuts)."
+} else {
+    Write-Host "Masaustune baslatma kisayollari eklensin mi? (E/H - Varsayilan: E):" -ForegroundColor Cyan
+    Write-Host "  (Test yapiyorsaniz 'H' yazarak mevcut masaustu simgelerinizi tamamen koruyabilirsiniz)" -ForegroundColor DarkGray
+    $scAns = Read-Host "Seciminiz"
+    if (-not [string]::IsNullOrWhiteSpace($scAns) -and $scAns.Trim().ToUpper() -eq "H") {
+        $doCreateShortcuts = $false
+    }
 }
-Write-Success "5 adet masaustu kisayolu basariyla olusturuldu."
+
+if ($doCreateShortcuts) {
+    $desktopDir = [Environment]::GetFolderPath('Desktop')
+    $wsh = New-Object -ComObject WScript.Shell
+
+    $shortcuts = @(
+        @{ Name = "Kanal Studyosu.lnk"; Target = "studio_ai.bat"; Desc = "Kanal Studyosu - Senaryo & Video Fabrikasi" },
+        @{ Name = "MoneyPrinter WebUI.lnk"; Target = "webui.bat"; Desc = "MoneyPrinterTurboMax Web Arayuzu" },
+        @{ Name = "Backlot Studio.lnk"; Target = "backlot.bat"; Desc = "Backlot Video Kutuphanesi" },
+        @{ Name = "Codex Bridge.lnk"; Target = "codex_bridge.bat"; Desc = "Codex Yapay Zeka Koprusu" },
+        @{ Name = "Programi Guncelle.lnk"; Target = "update.bat"; Desc = "MoneyPrinterTurboMax Otomatik Guncelleyici" }
+    )
+
+    foreach ($sc in $shortcuts) {
+        $scPath = Join-Path $desktopDir $sc.Name
+        $shortcut = $wsh.CreateShortcut($scPath)
+        $shortcut.TargetPath = Join-Path $InstallDir $sc.Target
+        $shortcut.WorkingDirectory = $InstallDir
+        $shortcut.Description = $sc.Desc
+        $shortcut.Save()
+    }
+    Write-Success "5 adet masaustu kisayolu basariyla olusturuldu."
+} else {
+    Write-Info "Masaustu kisayollari atlandi. Mevcut tum masaustu simgeleriniz KORUNDU."
+}
 
 # Kurulum Bitti
 Write-Host ""
@@ -233,12 +252,17 @@ Write-Host "====================================================================
 Write-Host "             [TEBRIKLER] Kurulum Basariyla Tamamlandi!                " -ForegroundColor Yellow
 Write-Host "======================================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "Masaustunuze su kisayollar eklendi:" -ForegroundColor White
-Write-Host "  1. Kanal Studyosu (Port 8505)" -ForegroundColor Cyan
-Write-Host "  2. MoneyPrinter WebUI (Port 8501)" -ForegroundColor Cyan
-Write-Host "  3. Backlot Studio (Port 8090)" -ForegroundColor Cyan
-Write-Host "  4. Codex Bridge (Port 8765)" -ForegroundColor Cyan
-Write-Host "  5. Programi Guncelle (Tek tikla en son GitHub surumune gecis)" -ForegroundColor Cyan
+if ($doCreateShortcuts) {
+    Write-Host "Masaustunuze su kisayollar eklendi:" -ForegroundColor White
+    Write-Host "  1. Kanal Studyosu (Port 8505)" -ForegroundColor Cyan
+    Write-Host "  2. MoneyPrinter WebUI (Port 8501)" -ForegroundColor Cyan
+    Write-Host "  3. Backlot Studio (Port 8090)" -ForegroundColor Cyan
+    Write-Host "  4. Codex Bridge (Port 8765)" -ForegroundColor Cyan
+    Write-Host "  5. Programi Guncelle (Tek tikla en son GitHub surumune gecis)" -ForegroundColor Cyan
+} else {
+    Write-Host "Kurulum tamamlandi. Programi calistirmak icin:" -ForegroundColor White
+    Write-Host "  Hedef klasor icindeki 'studio_ai.bat' veya 'webui.bat' dosyalarini kullanabilirsiniz." -ForegroundColor Cyan
+}
 Write-Host ""
 
 $launch = Read-Host "Kanal Studyosu simdi baslatilsin mi? (E/H - Enter: Evet)"
