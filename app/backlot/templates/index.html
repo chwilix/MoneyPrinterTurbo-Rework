@@ -2265,6 +2265,7 @@
             try {
                 const res = await fetch(`${API_PREFIX}/api/videos/${videoId}`);
                 if (!res.ok) throw new Error('Video bulunamadı');
+                const v = await res.json();
                 currentVideo = v;
                 const modalTitle = v.clean_title || (v.social_pack && v.social_pack.titles && v.social_pack.titles.length > 0 ? v.social_pack.titles[0] : (v.title || v.id));
                 document.getElementById('modalVideoTitle').innerText = modalTitle;
@@ -2341,6 +2342,7 @@
                 player.load();
                 player.play().catch(() => {});
             } catch (e) {
+                console.error('openVideoModal error:', e);
                 showToast('Video yüklenirken hata oluştu');
             }
         }
