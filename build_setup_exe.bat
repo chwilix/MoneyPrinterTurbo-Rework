@@ -26,7 +26,7 @@ echo [OK] Derleyici bulundu: %CSC%
 echo.
 
 set "OUTPUT_EXE=%~dp0MoneyPrinterTurboMax_Setup.exe"
-set "SOURCE_CS=%~dp0installer\SetupApp.cs"
+set "SOURCE_CS=%~dp0installer\SetupWizard.cs"
 set "ICON_PARAM="
 
 if exist "%~dp0installer\app.ico" (
@@ -36,12 +36,13 @@ if exist "%~dp0installer\app.ico" (
 echo Derleme baslatiliyor...
 echo Kaynak : %SOURCE_CS%
 echo Hedef  : %OUTPUT_EXE%
+echo Tip    : Windows GUI Uygulamasi (Pencereli Sihirbaz)
 echo.
 
 if defined ICON_PARAM (
-    "%CSC%" /target:exe /optimize+ /platform:anycpu %ICON_PARAM% /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
+    "%CSC%" /target:winexe /optimize+ /platform:anycpu /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %ICON_PARAM% /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
 ) else (
-    "%CSC%" /target:exe /optimize+ /platform:anycpu /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
+    "%CSC%" /target:winexe /optimize+ /platform:anycpu /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:"%OUTPUT_EXE%" "%SOURCE_CS%"
 )
 
 if errorlevel 1 (
