@@ -108,7 +108,16 @@ LOOMLOOM_MAX_POLL_FAILURES = 5
 # 火山引擎排列；其余服务随后展示。这样用户在两个入口看到的顺序一致，同时
 # 不改变 config.toml、历史任务和 API 请求中的字段语义，旧用户无需迁移配置。
 VIDEO_SOURCE_GROUPS = {
-    "stock_video": ("pexels", "pixabay", "pexels+pixabay", "coverr"),
+    "stock_video": (
+        "unified",
+        "pexels",
+        "pixabay",
+        "pexels+pixabay",
+        "coverr",
+        "archive_org",
+        "wikimedia",
+        "nasa",
+    ),
     "ai_video": (
         "metaso_minimax",
         "loomloom",
@@ -5122,10 +5131,14 @@ def _render_video_settings(panel, params):
                 (tr("Random"), "random"),
             ]
             video_source_labels = {
+                "unified": tr("Akıllı Birleşik Arama (Pexels + Pixabay + Açık Arşivler)"),
                 "pexels": tr("Pexels"),
                 "pixabay": tr("Pixabay"),
                 "pexels+pixabay": tr("Pexels + Pixabay"),
                 "coverr": tr("Coverr"),
+                "archive_org": tr("Archive.org (Public Domain Arşiv)"),
+                "wikimedia": tr("Wikimedia Commons (Açık Medya)"),
+                "nasa": tr("NASA Video Library (Uzay & Bilim)"),
                 "wavespeed": tr("WaveSpeed AI Video"),
                 "volcengine_seedance": tr("Volcano Engine Seedance"),
                 "ofox": tr("OFox AI Video"),
@@ -7537,10 +7550,14 @@ def _render_generation_controls(
             st.stop()
 
         if params.video_source not in [
+            "unified",
             "pexels",
             "pixabay",
             "pexels+pixabay",
             "coverr",
+            "archive_org",
+            "wikimedia",
+            "nasa",
             "wavespeed",
             "volcengine_seedance",
             "ofox",

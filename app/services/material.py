@@ -1,4 +1,5 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import io
 import math
 import os
@@ -1113,6 +1114,461 @@ def search_videos_coverr(
     return []
 
 
+def search_videos_nasa(
+    search_term: str,
+    minimum_duration: int,
+    video_aspect: VideoAspect = VideoAspect.portrait,
+) -> List[MaterialInfo]:
+    """
+    NASA Image and Video Library (https://images-api.nasa.gov)
+    Free public domain space, planetary, rocket, and astronaut footage.
+    Requires no API key.
+    """
+    search_term = llm.sanitize_search_term(search_term)
+    clean_term = re.sub(r'\b(cinematic|8k|4k|hd|background)\b', '', search_term, flags=re.IGNORECASE).strip() or search_term
+    aspect = VideoAspect(video_aspect)
+    video_width, video_height = aspect.to_resolution()
+    params = {"q": clean_term, "media_type": "video"}
+    query_url = f"https://images-api.nasa.gov/search?{urlencode(params)}"
+    logger.info(f"searching videos on nasa: term={clean_term!r}")
+
+    try:
+        r = requests.get(
+            query_url,
+            proxies=config.proxy,
+            verify=_get_tls_verify(),
+            timeout=(15, 30),
+        )
+        if r.status_code != 200:
+            logger.warning(f"nasa api returned status {r.status_code}")
+            return []
+        data = r.json()
+        items = data.get("collection", {}).get("items", [])
+        if not items:
+            return []
+
+        video_items = []
+        for it in items[:8]:
+            href = it.get("href")
+            data_list = it.get("data", [{}])
+            meta = data_list[0] if data_list else {}
+            title = meta.get("title", "")
+            nasa_id = meta.get("nasa_id", "")
+            if not href or not nasa_id:
+                continue
+
+            try:
+                manifest_resp = requests.get(
+                    href,
+                    proxies=config.proxy,
+                    verify=_get_tls_verify(),
+                    timeout=(5, 10),
+                )
+                if manifest_resp.status_code == 200:
+                    assets = manifest_resp.json()
+                    mp4s = [u for u in assets if isinstance(u, str) and u.endswith(".mp4")]
+                    chosen_mp4 = None
+                    for u in mp4s:
+                        if "~medium.mp4" in u or "~orig.mp4" in u:
+                            chosen_mp4 = u
+                            break
+                    if not chosen_mp4 and mp4s:
+                        chosen_mp4 = mp4s[0]
+
+                    if chosen_mp4:
+                        m_item = MaterialInfo()
+                        m_item.provider = "nasa"
+                        m_item.url = chosen_mp4
+                        m_item.duration = max(minimum_duration, 15)
+                        m_item.source_info = {
+                            "provider": "nasa",
+                            "search_term": search_term,
+                            "asset_id": str(nasa_id),
+                            "title": title,
+                            "source_page": f"https://images.nasa.gov/details-{nasa_id}",
+                            "rendition": {
+                                "id": "nasa_mp4",
+                                "width": video_width,
+                                "height": video_height,
+                            },
+                        }
+                        video_items.append(m_item)
+                        if len(video_items) >= 5:
+                            break
+            except Exception as asset_err:
+                logger.debug(f"failed resolving nasa asset: {asset_err}")
+                continue
+
+        return video_items
+    except Exception as e:
+        logger.error(f"nasa video search failed: error={type(e).__name__}, detail={e}")
+        return []
+
+
+def search_videos_wikimedia(
+    search_term: str,
+    minimum_duration: int,
+    video_aspect: VideoAspect = VideoAspect.portrait,
+) -> List[MaterialInfo]:
+    """
+    Wikimedia Commons (https://commons.wikimedia.org)
+    Public domain and Creative Commons encyclopedic video library.
+    Requires no API key.
+    """
+    search_term = llm.sanitize_search_term(search_term)
+    clean_term = re.sub(r'\b(cinematic|8k|4k|hd|background)\b', '', search_term, flags=re.IGNORECASE).strip() or search_term
+    aspect = VideoAspect(video_aspect)
+    video_width, video_height = aspect.to_resolution()
+    api_url = "https://commons.wikimedia.org/w/api.php"
+    params = {
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": f"{clean_term} filetype:video",
+        "gsrnamespace": "6",
+        "gsrlimit": "15",
+        "prop": "imageinfo",
+        "iiprop": "url|mime|size|dimensions",
+        "format": "json",
+    }
+    headers = {
+        "User-Agent": "MoneyPrinterTurboBot/1.3.6 (https://github.com/chwilix/MoneyPrinterTurbo-Rework; info@moneyprinterturbo.com)"
+    }
+    logger.info(f"searching videos on wikimedia: term={clean_term!r}")
+
+    try:
+        r = requests.get(
+            api_url,
+            params=params,
+            headers=headers,
+            proxies=config.proxy,
+            verify=_get_tls_verify(),
+            timeout=(15, 30),
+        )
+        if r.status_code != 200:
+            logger.warning(f"wikimedia api returned status {r.status_code}")
+            return []
+        pages = r.json().get("query", {}).get("pages", {})
+        if not pages:
+            return []
+
+        video_items = []
+        for pid, pinfo in pages.items():
+            ii_list = pinfo.get("imageinfo", [])
+            if not ii_list:
+                continue
+            ii = ii_list[0]
+            v_url = ii.get("url")
+            mime = str(ii.get("mime", "")).lower()
+            title = pinfo.get("title", "")
+            if not v_url:
+                continue
+            if not (v_url.endswith((".webm", ".mp4", ".ogv")) or "video" in mime):
+                continue
+
+            item = MaterialInfo()
+            item.provider = "wikimedia"
+            item.url = v_url
+            item.duration = max(minimum_duration, 15)
+            item.source_info = {
+                "provider": "wikimedia",
+                "search_term": search_term,
+                "asset_id": str(pid),
+                "title": title,
+                "source_page": pinfo.get("descriptionshorturl") or v_url,
+                "rendition": {
+                    "id": "wikimedia_video",
+                    "width": ii.get("width") or video_width,
+                    "height": ii.get("height") or video_height,
+                },
+            }
+            video_items.append(item)
+            if len(video_items) >= 5:
+                break
+
+        return video_items
+    except Exception as e:
+        logger.error(f"wikimedia video search failed: error={type(e).__name__}, detail={e}")
+        return []
+
+
+def search_videos_archive_org(
+    search_term: str,
+    minimum_duration: int,
+    video_aspect: VideoAspect = VideoAspect.portrait,
+) -> List[MaterialInfo]:
+    """
+    Internet Archive (https://archive.org)
+    Massive public domain archive covering historical films, documentaries,
+    newsreels, NARA, Prelinger, and military archives.
+    Requires no API key.
+    """
+    search_term = llm.sanitize_search_term(search_term)
+    clean_term = re.sub(r'\b(cinematic|8k|4k|hd|background)\b', '', search_term, flags=re.IGNORECASE).strip() or search_term
+    aspect = VideoAspect(video_aspect)
+    video_width, video_height = aspect.to_resolution()
+    search_url = "https://archive.org/advancedsearch.php"
+    params = {
+        "q": f"{clean_term} AND mediatype:movies",
+        "fl[]": "identifier,title,description,downloads",
+        "sort[]": "downloads desc",
+        "rows": "8",
+        "page": "1",
+        "output": "json",
+    }
+    logger.info(f"searching videos on archive.org: term={clean_term!r}")
+
+    try:
+        r = requests.get(
+            search_url,
+            params=params,
+            proxies=config.proxy,
+            verify=_get_tls_verify(),
+            timeout=(15, 30),
+        )
+        if r.status_code != 200:
+            logger.warning(f"archive.org api returned status {r.status_code}")
+            return []
+        docs = r.json().get("response", {}).get("docs", [])
+        if not docs:
+            return []
+
+        video_items = []
+        for doc in docs[:6]:
+            ident = doc.get("identifier")
+            title = doc.get("title", "")
+            if not ident:
+                continue
+
+            try:
+                meta_url = f"https://archive.org/metadata/{ident}/files"
+                m_r = requests.get(
+                    meta_url,
+                    proxies=config.proxy,
+                    verify=_get_tls_verify(),
+                    timeout=(5, 10),
+                )
+                if m_r.status_code == 200:
+                    files = m_r.json().get("result", [])
+                    mp4s = [
+                        f["name"]
+                        for f in files
+                        if isinstance(f, dict)
+                        and f.get("name", "").endswith(".mp4")
+                        and not f.get("name", "").startswith("_")
+                    ]
+                    if mp4s:
+                        chosen_file = mp4s[0]
+                        for f_name in mp4s:
+                            if "512kb" not in f_name and "ia.mp4" not in f_name:
+                                chosen_file = f_name
+                                break
+
+                        dl_url = f"https://archive.org/download/{ident}/{chosen_file}"
+                        item = MaterialInfo()
+                        item.provider = "archive_org"
+                        item.url = dl_url
+                        item.duration = max(minimum_duration, 15)
+                        item.source_info = {
+                            "provider": "archive_org",
+                            "search_term": search_term,
+                            "asset_id": str(ident),
+                            "title": title,
+                            "source_page": f"https://archive.org/details/{ident}",
+                            "rendition": {
+                                "id": "archive_mp4",
+                                "width": video_width,
+                                "height": video_height,
+                            },
+                        }
+                        video_items.append(item)
+                        if len(video_items) >= 5:
+                            break
+            except Exception as meta_err:
+                logger.debug(f"failed resolving archive.org files for {ident}: {meta_err}")
+                continue
+
+        return video_items
+    except Exception as e:
+        logger.error(f"archive.org video search failed: error={type(e).__name__}, detail={e}")
+        return []
+
+
+SPACE_INTENT_KEYWORDS = {
+    "space", "nasa", "mars", "moon", "rocket", "astronaut", "galaxy",
+    "cosmos", "star", "nebula", "orbit", "satellite", "astronomy",
+    "planet", "solar", "jupiter", "saturn", "iss", "spaceship", "launch",
+    "earth from space", "telescope", "hubble", "james webb"
+}
+
+HISTORICAL_INTENT_KEYWORDS = {
+    "history", "historical", "soviet", "ural", "1950", "1960", "1970", "1980", "1940",
+    "1930", "1920", "1910", "1900", "vintage", "archive", "investigation",
+    "expedition", "cold war", "military", "ancient", "ruins", "war", "antique",
+    "documentary", "dyatlov", "disaster", "tragedy", "archival", "century",
+    "monument", "soldier", "battle", "ww2", "wwii", "army", "navy", "churchill",
+    "stalin", "roosevelt", "hitler", "ussr", "russia", "archeology", "excavation",
+    "pyramid", "pharaoh", "gladiator", "rome", "viking", "titanic"
+}
+
+SERIOUS_THEME_KEYWORDS = {
+    "horror", "creepy", "dark", "death", "dead", "kill", "blizzard", "avalanche",
+    "disaster", "tragedy", "soviet", "investigation", "abandoned", "ruins", "crime",
+    "bloody", "cold", "frozen", "funeral", "grave", "cemetery", "mystery", "accident",
+    "crash", "war", "storm", "dyatlov", "victim", "emergency", "snow storm"
+}
+
+ANTI_HAPPY_DISCARD_TOKENS = {
+    "smiling", "smile", "happy", "cheerful", "party", "dance", "dancing", "fun",
+    "laugh", "laughing", "bikini", "cocktail", "summer-vacation", "resort",
+    "celebration", "beach-party", "sunbathing", "joy", "playful", "vacation"
+}
+
+
+def classify_search_intent(search_term: str) -> List[str]:
+    """
+    Analyzes search query semantics and returns prioritized provider names.
+    """
+    term_lower = search_term.lower()
+    tokens = set(re.findall(r"\b\w+\b", term_lower))
+
+    if tokens & SPACE_INTENT_KEYWORDS or any(k in term_lower for k in ("space", "nasa", "planet", "galaxy", "rocket")):
+        return ["nasa", "wikimedia", "pexels", "pixabay"]
+
+    if tokens & HISTORICAL_INTENT_KEYWORDS or any(k in term_lower for k in ("soviet", "archive", "history", "ancient", "195", "196", "197")):
+        return ["archive_org", "wikimedia", "pexels", "pixabay"]
+
+    return ["pexels", "pixabay", "coverr", "wikimedia", "archive_org"]
+
+
+def apply_negative_sentiment_filter(
+    search_term: str,
+    candidates: List[MaterialInfo],
+) -> List[MaterialInfo]:
+    """
+    Filters out cheerful, casual, or party clips from serious/horror/disaster/historical themes.
+    """
+    if not candidates:
+        return candidates
+
+    term_lower = search_term.lower()
+    is_serious = any(k in term_lower for k in SERIOUS_THEME_KEYWORDS)
+    if not is_serious:
+        return candidates
+
+    filtered = []
+    for c in candidates:
+        url_lower = str(c.url or "").lower()
+        title_lower = ""
+        if isinstance(c.source_info, dict):
+            title_lower = (
+                str(c.source_info.get("title", "")).lower()
+                + " "
+                + str(c.source_info.get("search_term", "")).lower()
+            )
+
+        combined_text = f"{url_lower} {title_lower}"
+        has_happy = any(tok in combined_text for tok in ANTI_HAPPY_DISCARD_TOKENS)
+        if has_happy:
+            logger.info(f"[Negative Filter] Discarded cheerful clip for serious theme {search_term!r}: {c.url}")
+            continue
+        filtered.append(c)
+
+    if filtered:
+        return filtered
+    logger.warning(f"[Negative Filter] All candidates were discarded for {search_term!r}, falling back to unfiltered")
+    return candidates
+
+
+def search_videos_unified(
+    search_term: str,
+    minimum_duration: int,
+    video_aspect: VideoAspect = VideoAspect.portrait,
+) -> List[MaterialInfo]:
+    """
+    Unified Multi-Source Search Engine:
+    - Analyzes query intent (Space, History/Archive, Modern/Craft).
+    - Concurrently searches priority providers using ThreadPoolExecutor.
+    - Cascades to fallback providers if needed.
+    - Applies anti-happy negative filtering for dark/historical/disaster themes.
+    - Deduplicates candidates.
+    """
+    providers_order = classify_search_intent(search_term)
+    logger.info(f"[Unified Search] Query: {search_term!r} -> Intent Priority: {providers_order}")
+
+    provider_map = {
+        "nasa": search_videos_nasa,
+        "archive_org": search_videos_archive_org,
+        "wikimedia": search_videos_wikimedia,
+        "pexels": search_videos_pexels,
+        "pixabay": search_videos_pixabay,
+        "coverr": search_videos_coverr,
+    }
+
+    active_providers = []
+    for p in providers_order:
+        if p == "pexels" and not config.app.get("pexels_api_keys"):
+            continue
+        if p == "pixabay" and not config.app.get("pixabay_api_keys"):
+            continue
+        if p == "coverr" and not config.app.get("coverr_api_keys"):
+            continue
+        active_providers.append(p)
+
+    for open_p in ["archive_org", "wikimedia", "nasa"]:
+        if open_p not in active_providers:
+            active_providers.append(open_p)
+
+    def _query_provider(p_name: str) -> List[MaterialInfo]:
+        func = provider_map.get(p_name)
+        if not func:
+            return []
+        try:
+            return _search_videos_with_cache(
+                provider=p_name,
+                search_videos=func,
+                search_term=search_term,
+                minimum_duration=minimum_duration,
+                video_aspect=video_aspect,
+            )
+        except Exception as q_err:
+            logger.warning(f"[Unified Search] Provider '{p_name}' failed: {q_err}")
+            return []
+
+    top_providers = active_providers[:3]
+    all_candidates: List[MaterialInfo] = []
+    seen_urls = set()
+
+    with ThreadPoolExecutor(max_workers=max(1, len(top_providers))) as executor:
+        future_to_p = {executor.submit(_query_provider, p): p for p in top_providers}
+        for future in future_to_p:
+            try:
+                items = future.result(timeout=12)
+                for it in items:
+                    if it.url and it.url not in seen_urls:
+                        all_candidates.append(it)
+                        seen_urls.add(it.url)
+            except Exception as f_err:
+                logger.warning(f"[Unified Search] Worker error: {f_err}")
+
+    if len(all_candidates) < 3 and len(active_providers) > 3:
+        fallback_providers = active_providers[3:5]
+        with ThreadPoolExecutor(max_workers=max(1, len(fallback_providers))) as executor:
+            future_to_p = {executor.submit(_query_provider, p): p for p in fallback_providers}
+            for future in future_to_p:
+                try:
+                    items = future.result(timeout=10)
+                    for it in items:
+                        if it.url and it.url not in seen_urls:
+                            all_candidates.append(it)
+                            seen_urls.add(it.url)
+                except Exception:
+                    pass
+
+    final_candidates = apply_negative_sentiment_filter(search_term, all_candidates)
+    logger.info(f"[Unified Search] Found {len(final_candidates)} candidates for {search_term!r}")
+    return final_candidates
+
+
 # WaveSpeed AI (https://wavespeed.ai) 通过文生视频模型按脚本关键词直接生成素材，
 # 与三个库存素材源共用 MaterialInfo 结果结构和后续下载、剪辑流程。
 WAVESPEED_API_BASE_URL = "https://api.wavespeed.ai/api/v3"
@@ -2166,7 +2622,18 @@ def download_videos(
     max_clip_duration: int = 5,
     match_script_order: bool = False,
 ) -> List[str]:
-    if source in ("pexels+pixabay", "pexels,pixabay"):
+    if source == "unified":
+        def search_videos(
+            search_term: str,
+            minimum_duration: int,
+            video_aspect: VideoAspect,
+        ) -> List[MaterialInfo]:
+            return search_videos_unified(
+                search_term=search_term,
+                minimum_duration=minimum_duration,
+                video_aspect=video_aspect,
+            )
+    elif source in ("pexels+pixabay", "pexels,pixabay"):
         def search_videos(
             search_term: str,
             minimum_duration: int,
@@ -2216,6 +2683,15 @@ def download_videos(
         elif source == "coverr":
             provider = "coverr"
             remote_search_videos = search_videos_coverr
+        elif source == "nasa":
+            provider = "nasa"
+            remote_search_videos = search_videos_nasa
+        elif source == "wikimedia":
+            provider = "wikimedia"
+            remote_search_videos = search_videos_wikimedia
+        elif source == "archive_org":
+            provider = "archive_org"
+            remote_search_videos = search_videos_archive_org
 
         def search_videos(
             search_term: str,
