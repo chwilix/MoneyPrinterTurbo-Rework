@@ -321,6 +321,7 @@ def check_material_suitability(
     search_term: str,
     raw_tags: str = "",
     page_url: str = "",
+    extra_meta: str = "",
 ) -> tuple[bool, str]:
     """
     Evaluates whether a stock video candidate is semantically suitable for the search term,
@@ -328,12 +329,14 @@ def check_material_suitability(
     - Ski lift / cable car / teleferik for tech/desk cable queries
     - Outdoor nature / rivers / waterfalls for indoor / desk / office queries
     - Automotive repairs for general non-car queries
+    - Animals/pets for non-animal topics
     - Promotional spam, illustrations, or off-topic abstract designs
     """
     term_lower = (search_term or "").lower()
     tags_lower = (raw_tags or "").lower()
     url_lower = (page_url or "").lower()
-    combined_meta = f"{tags_lower} {url_lower}"
+    extra_lower = (extra_meta or "").lower()
+    combined_meta = f"{tags_lower} {url_lower} {extra_lower}".strip()
 
     # 1. False polyseme: "cable" -> ski lift / cable car / teleferik / funicular / gondola
     wire_keywords = ("cable", "wire", "cord", "charger", "plug", "cables", "wires")
@@ -348,42 +351,55 @@ def check_material_suitability(
         if any(k in combined_meta for k in cable_car_terms):
             return False, "cable car / ski lift conflict for wire query"
 
-    # 2. False polyseme: "clean" / "tidy" / "organized" -> outdoor nature for indoor queries
-    indoor_anchors = (
-        "desk", "office", "workspace", "computer", "laptop", "keyboard",
-        "table", "room", "clutter", "study", "workplace", "interior", "indoor"
+    # 2. Universal Topic Conflict: Tech/Hardware/Domestic vs Wild Nature
+    tech_indoor_indicators = (
+        "inverter", "solar", "panel", "electric", "electricity", "circuit",
+        "hardware", "computer", "laptop", "pc", "device", "appliance",
+        "kitchen", "microwave", "refrigerator", "oven", "tv", "machine",
+        "engine", "motor", "robot", "battery", "wire", "cable", "plug",
+        "desk", "office", "workspace", "laboratory", "microscope", "factory"
     )
-    nature_conflicts = (
-        "river", "forest", "stream", "waterfall", "mountain", "lake",
-        "ocean", "sea", "beach", "underwater", "aerial view", "landscape",
-        "woods", "rapids", "waves", "jungle", "autumn leaves", "outdoor", "outdoors"
+    wild_nature_conflicts = (
+        "waterfall", "rapids", "jungle", "rainforest", "wild river", "stream",
+        "mountain peak", "wild animals", "autumn leaves", "savannah"
     )
-    is_indoor_query = any(k in term_lower for k in indoor_anchors)
-    is_nature_query = any(k in term_lower for k in ("nature", "river", "forest", "mountain", "beach", "ocean", "landscape", "lake"))
-    if is_indoor_query and not is_nature_query:
-        has_nature = any(k in combined_meta for k in nature_conflicts)
-        has_indoor = any(k in combined_meta for k in indoor_anchors)
-        if has_nature and not has_indoor:
-            return False, "outdoor nature conflict for indoor workspace query"
+    is_tech_query = any(k in term_lower for k in tech_indoor_indicators)
+    is_wild_nature_query = any(k in term_lower for k in ("waterfall", "jungle", "river", "mountain", "forest", "nature", "wild"))
+    if is_tech_query and not is_wild_nature_query:
+        if any(k in combined_meta for k in wild_nature_conflicts):
+            has_any_tech = any(k in combined_meta for k in tech_indoor_indicators)
+            if not has_any_tech:
+                return False, "wild nature conflict for tech/hardware query"
 
-    # 3. Automotive / mechanic false matches (avoid false positive on 'engineer' or 'engineering')
+    # 3. Universal Lighting Conflict: Daylight / Sun / Solar vs Night / Moon / Darkness
+    daylight_indicators = ("sun", "sunlight", "sunny", "solar", "daylight", "bright day", "sunrise", "noon")
+    night_conflicts = ("night", "moon", "midnight", "darkness", "night sky", "starry sky", "aurora", "snow night", "winter night")
+    is_daylight_query = any(k in term_lower for k in daylight_indicators)
+    is_night_query = any(k in term_lower for k in ("night", "moon", "dark", "evening"))
+    if is_daylight_query and not is_night_query:
+        if any(k in combined_meta for k in night_conflicts):
+            return False, "night/moon conflict for daylight/sun query"
+
+    # 4. Universal Format Conflict: Live-action real footage vs 3D / CGI / Cartoon
+    is_animation_query = any(k in term_lower for k in ("animation", "cartoon", "anime", "drawing", "illustration", "3d render", "cgi"))
+    if not is_animation_query:
+        unwanted_patterns = (
+            "illustration", "animation", "cartoon", "drawing", "3d render", "cgi",
+            "click here", "sitting model", "shop now", "shopping", "discount",
+            "holding sign", "placard", "abstract", "abstract design", "clay",
+            "bubbles", "air bubbles", "motion background", "loop background"
+        )
+        if any(k in combined_meta for k in unwanted_patterns):
+            return False, "unwanted 3d/animation/spam format for real video query"
+
+    # 5. Automotive / mechanic false matches
     is_car_query = any(k in term_lower for k in ("car", "auto", "mechanic", "repair", "vehicle", "engine", "motor", "drive"))
     if not is_car_query:
         car_patterns = (r"\bmechanic\b", r"\bcar repair\b", r"\bgarage\b", r"\bauto repair\b", r"\bautomotive\b", r"\bcar engine\b", r"\bmotor engine\b")
         if any(re.search(pat, combined_meta) for pat in car_patterns):
             return False, "automotive conflict for non-vehicle query"
 
-    # 4. Unwanted spam / 3D / abstract / retail placard models
-    unwanted_patterns = (
-        "illustration", "animation", "cartoon", "drawing", "3d render", "cgi",
-        "click here", "sitting model", "shop now", "shopping", "discount",
-        "holding sign", "placard", "abstract", "abstract design", "clay",
-        "bubbles", "air bubbles"
-    )
-    if any(k in combined_meta for k in unwanted_patterns):
-        return False, "unwanted format/spam pattern"
-
-    # 5. Plant & Soil Watering vs Natural Rain / Weather / Non-watering Gardening Actions
+    # 6. Plant & Soil Watering vs Natural Rain / Weather
     watering_anchors = (
         "watering", "water plant", "water seed", "water soil", "watering can",
         "pour water", "pouring water", "irrigation", "sprinkle water", "sprinkling water",
@@ -391,7 +407,6 @@ def check_material_suitability(
     )
     is_watering_query = any(k in term_lower for k in watering_anchors)
     if is_watering_query:
-        # Rainstorms, rainfall, showers, wild weather, rivers, dandelion in rain, ocean are NOT intentional watering!
         rain_conflicts = (
             "rainfall", "in-rain", "in rain", "rain storm", "rain-storm", "heavy rain",
             "downpour", "storm", "thunderstorm", "puddle", "ocean", "sea waves",
@@ -402,7 +417,6 @@ def check_material_suitability(
             if not any(k in term_lower for k in ("rain", "rainfall", "storm", "dandelion")):
                 return False, "natural rain/storm/wild weather conflict for plant watering query"
 
-        # A video for an intentional watering query MUST actually involve water/watering action
         water_action_indicators = (
             "water", "watering", "pour", "pouring", "spray", "spraying", "hose",
             "irrigate", "irrigation", "droplet", "moist", "hydrat", "can-suyu", "can"
@@ -411,33 +425,177 @@ def check_material_suitability(
         if not has_water_action:
             return False, "missing water or watering action in candidate for watering query"
 
+    # 7. Universal Animal / Pet Conflict: Animals & Pets vs General Non-Animal Topics
+    animal_query_indicators = (
+        "dog", "cat", "puppy", "kitten", "pet", "animal", "wildlife", "canine", "feline",
+        "bird", "horse", "cow", "sheep", "pig", "fish", "zoo", "vet", "veterinary",
+        "köpek", "kedi", "evcil", "hayvan"
+    )
+    is_animal_query = any(k in term_lower for k in animal_query_indicators)
+    if not is_animal_query:
+        pet_conflict_patterns = (
+            r"\bdog\b", r"\bpuppy\b", r"\bcanine\b", r"\bcat\b", r"\bkitten\b",
+            r"\bfeline\b", r"\bpet costume\b", r"\bpets\b", r"\bdogs\b", r"\bcats\b"
+        )
+        if any(re.search(pat, combined_meta) for pat in pet_conflict_patterns):
+            return False, "animal/pet conflict for non-animal query"
+
     return True, "ok"
+
+
+GENERIC_QUERY_FILLERS = {
+    "the", "a", "an", "and", "or", "of", "in", "on", "at", "to", "for", "with", "by", "from",
+    "video", "stock", "footage", "clip", "scene", "view", "shot", "shots",
+    "extreme", "closeup", "close-up", "close", "macro", "wide", "detail", "tight",
+    "wall", "room", "background", "texture", "surface", "clean", "modern", "real",
+    "using", "hands", "hand", "person", "man", "woman", "indoor", "outdoor", "inside", "outside",
+    "powered", "shining", "glowing", "flowing", "moving", "looking", "standing", "walking", "running", "showing",
+}
+
+SYNONYM_EXPANSIONS = {
+    "home": ("house", "building", "residential", "residence"),
+    "house": ("home", "building", "residential", "residence"),
+    "car": ("automobile", "vehicle", "auto"),
+    "auto": ("car", "automobile", "vehicle"),
+    "wire": ("cable", "cord"),
+    "cable": ("wire", "cord"),
+    "plant": ("flora", "flower", "vegetation", "garden"),
+}
+
+
+def score_candidate_clip(
+    search_term: str,
+    item: MaterialInfo,
+    target_aspect: VideoAspect,
+) -> tuple[float, str]:
+    """
+    Ranks and verifies candidate stock clips based on:
+    1. Semantic relevance & core subject coverage (topic-agnostic).
+    2. Framing and preservation in 9:16 vertical crop (native portrait priority, center-focus).
+    3. Universal domain conflict filtering (no off-topic wild nature, 3D animations, or day/night inversions).
+    """
+    term_lower = (search_term or "").strip().lower()
+    source_info = item.source_info if isinstance(item.source_info, dict) else {}
+    tags = str(source_info.get("tags", "")).lower().strip()
+    page_url = str(source_info.get("source_page", "")).lower().strip()
+    title_meta = str(source_info.get("title", "")).lower().strip()
+    desc_meta = str(source_info.get("description", "")).lower().strip()
+    extra_meta = f"{title_meta} {desc_meta}".strip()
+    # Candidate metadata MUST reflect actual video content (tags, page slug, title, description).
+    # Only fall back to source search_term if the item has no metadata at all (e.g. synthetic test mocks).
+    if tags or page_url or extra_meta:
+        combined_meta = f"{tags} {page_url} {extra_meta}".strip()
+    else:
+        combined_meta = str(source_info.get("search_term", "")).lower().strip()
+
+    # 1. Run domain suitability check
+    suitable, reason = check_material_suitability(search_term, tags, page_url, extra_meta)
+    if not suitable:
+        return -100.0, f"unsuitable: {reason}"
+
+    # 2. Extract core query tokens vs generic fillers
+    all_tokens = [w for w in re.findall(r"\b\w+\b", term_lower) if len(w) >= 3]
+    core_tokens = [w for w in all_tokens if w not in GENERIC_QUERY_FILLERS]
+    if not core_tokens:
+        core_tokens = all_tokens
+
+    matched_core = set()
+    for ct in core_tokens:
+        syns = (ct,) + SYNONYM_EXPANSIONS.get(ct, ())
+        if any(s in combined_meta for s in syns):
+            matched_core.add(ct)
+        elif len(ct) >= 5 and ct[:4] in combined_meta:
+            matched_core.add(ct)
+
+    num_core = len(core_tokens)
+    num_matched = len(matched_core)
+
+    if num_core == 0 or num_matched == 0:
+        return -50.0, "no core keywords matched"
+
+    if num_core >= 2 and num_matched < 2:
+        # Partial match (e.g. only matched 'sun' in 'sun shining house')
+        return 10.0, f"insufficient core keyword coverage ({num_matched}/{num_core})"
+
+    score = 20.0
+
+    # 3. Framing & Aspect Ratio Preservation
+    rendition = source_info.get("rendition") or {}
+    w = int(rendition.get("width") or source_info.get("width") or 0)
+    h = int(rendition.get("height") or source_info.get("height") or 0)
+    is_portrait = (h > w) if (w > 0 and h > 0) else bool(source_info.get("is_portrait"))
+
+    aspect_enum = VideoAspect(target_aspect)
+    if aspect_enum == VideoAspect.portrait:
+        if is_portrait:
+            # Native vertical: 100% frame preserved, no crop loss!
+            score += 30.0
+        else:
+            # Horizontal in 9:16: center crop loses ~68% of width
+            wide_patterns = (
+                "wide-shot", "wide shot", "panoramic", "panorama", "landscape",
+                "aerial", "drone", "horizon", "wide angle", "wide-angle", "distant"
+            )
+            if any(p in combined_meta for p in wide_patterns):
+                score -= 35.0
+
+            close_patterns = (
+                "close-up", "close up", "macro", "detail", "hands", "center",
+                "focal", "in-hand", "holding", "tight shot"
+            )
+            if any(p in combined_meta for p in close_patterns):
+                score += 25.0
+
+    # 4. Core Keyword Score & Coverage
+    score += num_matched * 35.0
+    coverage = num_matched / num_core
+    score += coverage * 25.0
+
+    # Small boost for matching generic modifiers
+    for t in all_tokens:
+        if t in GENERIC_QUERY_FILLERS and t in combined_meta:
+            score += 5.0
+
+    return score, "ok"
 
 
 def generate_fallback_search_terms(search_term: str) -> List[str]:
     """
     Generates alternative search queries when primary stock search returns 0 suitable candidates.
+    Works universally across any domain while maintaining specialized fallbacks.
     """
     term = str(search_term or "").strip()
     term_lower = term.lower()
     fallbacks: List[str] = []
 
-    # Domain-specific smart expansions
+    # 1. Universal algorithmic fallback: extract core non-filler keywords
+    all_tokens = [w for w in re.findall(r"\b\w+\b", term_lower) if len(w) >= 3]
+    core_tokens = [w for w in all_tokens if w not in GENERIC_QUERY_FILLERS]
+    if core_tokens:
+        core_phrase = " ".join(core_tokens)
+        fallbacks.append(core_phrase)
+        fallbacks.append(f"{core_phrase} close up")
+        if len(core_tokens) >= 2:
+            fallbacks.append(f"{core_tokens[0]} {core_tokens[1]}")
+        else:
+            fallbacks.append(f"{core_tokens[0]} video")
+
+    # Domain-specific smart expansions with concrete action verbs and physical framing
     if any(k in term_lower for k in ("water", "watering", "sulama", "can suyu")):
         fallbacks.extend([
-            "watering plant soil",
-            "watering can plant",
-            "a woman watering soil",
-            "person watering plants",
-            "gardener watering plant",
-            "watering can pouring soil",
+            "watering can pouring water soil",
+            "gardener watering potted plant",
+            "person pouring water on soil plant",
+            "watering can pouring soil close up",
+            "hands watering plant with can",
         ])
-    if any(k in term_lower for k in ("seed", "planting", "sprout", "seedling", "filiz")):
+    if any(k in term_lower for k in ("seed", "planting", "sprout", "seedling", "filiz", "tohum")):
         fallbacks.extend([
-            "planting seeds in soil",
-            "hands planting seeds",
-            "seedling growing soil",
-            "sprout growing soil timelapse",
+            "hands planting seeds in soil close up",
+            "person putting seeds in potting soil",
+            "planting seeds soil garden",
+            "seedling growing soil timelapse",
+            "young green sprout in soil",
         ])
     if any(k in term_lower for k in ("cable", "wire", "cord")):
         fallbacks.extend([
@@ -565,40 +723,66 @@ def search_videos_pexels(
                 logger.info(f"skipping unsuitable pexels video: url={v_url}, reason={reason}")
                 continue
 
-            video_files = v["video_files"]
-            # loop through each url to determine the best quality
+            video_files = v.get("video_files", [])
+            # Select best quality rendition matching target aspect ratio
+            best_rendition = None
             for video in video_files:
-                w = int(video["width"])
-                h = int(video["height"])
-                if (
-                    _matches_video_aspect(w, h, aspect)
-                    and w == video_width
-                    and h == video_height
-                ):
-                    item = MaterialInfo()
-                    item.provider = "pexels"
-                    item.url = video["link"]
-                    item.duration = duration
-                    item.source_info = {
-                        "provider": "pexels",
-                        "search_term": search_term,
-                        "asset_id": (
-                            str(v.get("id")) if v.get("id") is not None else None
-                        ),
-                        "source_page": _safe_public_url(v.get("url")),
-                        "creator": _creator_info(v.get("user")),
-                        "rendition": {
-                            "id": (
-                                str(video.get("id"))
-                                if video.get("id") is not None
-                                else None
-                            ),
-                            "width": w,
-                            "height": h,
-                        },
-                    }
-                    video_items.append(item)
+                try:
+                    w = int(video["width"])
+                    h = int(video["height"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if not _matches_video_aspect(w, h, aspect):
+                    continue
+                # Exact resolution match is ideal
+                if w == video_width and h == video_height:
+                    best_rendition = (video, w, h)
                     break
+                # Otherwise pick closest high-resolution rendition
+                if best_rendition is None:
+                    best_rendition = (video, w, h)
+                else:
+                    target_res = video_width * video_height
+                    curr_diff = abs(w * h - target_res)
+                    best_diff = abs(best_rendition[1] * best_rendition[2] - target_res)
+                    if curr_diff < best_diff:
+                        best_rendition = (video, w, h)
+
+            if best_rendition:
+                video, w, h = best_rendition
+                item = MaterialInfo()
+                item.provider = "pexels"
+                item.url = video["link"]
+                item.duration = duration
+
+                # Extract descriptive slug tokens from Pexels page URL
+                page_url = str(v.get("url", ""))
+                slug_words = [part for part in re.split(r"[-/_]", page_url) if len(part) > 2 and not part.isdigit()]
+
+                item.source_info = {
+                    "provider": "pexels",
+                    "search_term": search_term,
+                    "asset_id": (
+                        str(v.get("id")) if v.get("id") is not None else None
+                    ),
+                    "source_page": _safe_public_url(v.get("url")),
+                    "creator": _creator_info(v.get("user")),
+                    "rendition": {
+                        "id": (
+                            str(video.get("id"))
+                            if video.get("id") is not None
+                            else None
+                        ),
+                        "width": w,
+                        "height": h,
+                    },
+                    "preview_image": v.get("image") or (v.get("video_pictures", [{}])[0].get("picture") if v.get("video_pictures") else ""),
+                    "tags": " ".join(slug_words),
+                    "width": w,
+                    "height": h,
+                    "is_portrait": (h > w),
+                }
+                video_items.append(item)
         return video_items
     except Exception as e:
         logger.error(
@@ -2580,43 +2764,84 @@ def _download_videos_by_script_order(
 ) -> List[str]:
     """
     按脚本文案的叙事先后顺序，严格按时序分段下载素材。
-
-    确保第一个关键词的素材出现在视频开头，中间关键词出现在中间，
-    最后关键词（如订阅/结尾行动号召）严格出现在视频末尾。
-    禁止使用轮询（round-robin）交替，避免结尾画面（如点赞/订阅）在视频开头提前播放。
+    1. 不按默认检索顺序盲目抓取，结合 kare/kadraj ve somut eylem doğrulaması yaparak adayları puanlar.
+    2. Uygunsuz sonuçta otomatik olarak daha somut terimlerle (concrete fallbacks) yeniden arar.
+    3. Uygun klip bulunamazsa log ve görev uyarısı olarak bildirir.
+    4. Uzun sahnelerde (> 4.5s) sahne bağlantısını koruyan yakın/tamamlayıcı planlarla çeşitlendirir.
     """
-    logger.info("downloading videos with strict sequential script-order matching")
+    logger.info("downloading videos with strict sequential script-order matching & candidate verification")
     candidate_groups = []
     valid_video_urls = set()
     found_duration = 0.0
+    task_warnings: List[dict[str, Any]] = []
 
     for search_term in search_terms:
-        video_items = search_videos(
+        raw_items = search_videos(
             search_term=search_term,
             minimum_duration=max_clip_duration,
             video_aspect=video_aspect,
         )
-        if not video_items:
+
+        # 1. Score and rank candidates based on action presence and vertical framing preservation
+        scored_candidates = []
+        for it in raw_items:
+            score, reason = score_candidate_clip(search_term, it, video_aspect)
+            if score >= 20.0:
+                scored_candidates.append((score, it))
+
+        scored_candidates.sort(key=lambda x: x[0], reverse=True)
+        verified_items = [it for _, it in scored_candidates]
+
+        # 2. If no suitable candidates found, try concrete fallback search terms
+        if not verified_items:
             fallback_terms = generate_fallback_search_terms(search_term)
             logger.info(
-                f"[Material Matcher] No suitable videos for '{search_term}', retrying with fallbacks: {fallback_terms}"
+                f"[Material Matcher] No suitable video for '{search_term}', retrying with concrete fallbacks: {fallback_terms}"
             )
             for fb in fallback_terms:
-                video_items = search_videos(
+                fb_raw = search_videos(
                     search_term=fb,
                     minimum_duration=max_clip_duration,
                     video_aspect=video_aspect,
                 )
-                if video_items:
+                fb_scored = []
+                for it in fb_raw:
+                    score, _ = score_candidate_clip(fb, it, video_aspect)
+                    if score >= 20.0:
+                        fb_scored.append((score, it))
+                fb_scored.sort(key=lambda x: x[0], reverse=True)
+                if fb_scored:
+                    verified_items = [it for _, it in fb_scored]
                     logger.info(
-                        f"[Material Matcher] Retrieved {len(video_items)} videos using fallback query '{fb}' for '{search_term}'"
+                        f"[Material Matcher] Retrieved {len(verified_items)} verified videos using concrete fallback '{fb}' for '{search_term}'"
                     )
                     break
 
-        logger.info(f"found {len(video_items)} videos for '{search_term}'")
+        # 3. Notification & Warning if no suitable clip found
+        if not verified_items and raw_items:
+            logger.warning(
+                f"[Material Matcher] UYARI: '{search_term}' için dikey kadrajda anlatılan eylemi tam içeren uygun stok klip bulunamadı. Mevcut aday kullanılıyor."
+            )
+            task_warnings.append({
+                "code": "stock_clip_unsuitable",
+                "term": search_term,
+                "message": f"'{search_term}' sahnesi için anlatılan eylemi/nesneyi içeren uygun stok klip bulunamadı.",
+            })
+            verified_items = raw_items
+        elif not verified_items and not raw_items:
+            logger.warning(
+                f"[Material Matcher] UYARI: '{search_term}' için hiçbir stok video bulunamadı!"
+            )
+            task_warnings.append({
+                "code": "stock_clip_not_found",
+                "term": search_term,
+                "message": f"'{search_term}' sahnesi için stok video bulunamadı.",
+            })
+
+        logger.info(f"verified {len(verified_items)} candidates for '{search_term}'")
 
         term_items = []
-        for item in video_items:
+        for item in verified_items:
             if item.url in valid_video_urls:
                 continue
             term_items.append(item)
@@ -2631,22 +2856,30 @@ def _download_videos_by_script_order(
         return []
 
     num_groups = len(candidate_groups)
-    clip_dur = max(1, max_clip_duration)
-    total_clips_needed = max(1, math.ceil(audio_duration / clip_dur))
-    logger.info(
-        f"ordered material planning: {num_groups} terms, "
-        f"audio_duration={audio_duration:.1f}s, clip_dur={clip_dur}s, "
-        f"total_clips_needed={total_clips_needed}"
-    )
+    avg_stage_dur = audio_duration / max(1, num_groups)
 
-    # 按照文案顺序，将所需的片段总数平均分配给各个关键词：
-    # 前面关键词分配前面的时段，最后一个关键词分配最后的时段
+    clip_dur = max(1, max_clip_duration)
+    base_clips_needed = max(1, math.ceil(audio_duration / clip_dur))
+
+    # 4. Long Scene Diversification:
+    # If narrative stages average >= 4.5s, plan at least 2 clips per stage (Shot A: establishing, Shot B: detail)
+    # so build_scenes can switch angles instead of looping the exact same clip.
+    if avg_stage_dur >= 4.5:
+        total_clips_needed = max(base_clips_needed, num_groups * 2)
+    else:
+        total_clips_needed = max(base_clips_needed, num_groups)
+
     base_clips = total_clips_needed // num_groups
     remainder = total_clips_needed % num_groups
     clips_per_group = [base_clips + (1 if i < remainder else 0) for i in range(num_groups)]
-    # 保证只要有候选，每个关键词至少分得 1 个片段
     if total_clips_needed >= num_groups:
         clips_per_group = [max(1, count) for count in clips_per_group]
+
+    logger.info(
+        f"ordered material planning: {num_groups} stages, "
+        f"audio_duration={audio_duration:.1f}s, avg_stage_dur={avg_stage_dur:.1f}s, "
+        f"clip_dur={clip_dur}s, total_clips_planned={total_clips_needed}"
+    )
 
     planned_candidates: List[tuple[str, MaterialInfo]] = []
     overflow_candidates: List[tuple[str, MaterialInfo]] = []
@@ -2660,7 +2893,7 @@ def _download_videos_by_script_order(
         for it in leftover:
             overflow_candidates.append((search_term, it))
 
-    # 若个别关键词候选不足，导致未凑齐片段总数，用剩余的候选补充
+    # Supplemental fill if needed
     shortfall = total_clips_needed - len(planned_candidates)
     if shortfall > 0 and overflow_candidates:
         planned_candidates.extend(overflow_candidates[:shortfall])
@@ -2671,13 +2904,12 @@ def _download_videos_by_script_order(
     material_sources: list[dict[str, Any]] = []
     total_duration = 0.0
 
-    for search_term, item in planned_candidates:
-        if total_duration >= audio_duration and len(video_paths) >= total_clips_needed:
-            break
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _download_single(candidate_tuple):
+        idx, search_term, item = candidate_tuple
+        source_info = item.source_info if isinstance(item.source_info, dict) else {}
         try:
-            source_info = (
-                item.source_info if isinstance(item.source_info, dict) else {}
-            )
             logger.info(
                 f"downloading ordered {item.provider} video for {search_term!r}: "
                 f"asset_id={source_info.get('asset_id') or 'unknown'}"
@@ -2685,29 +2917,54 @@ def _download_videos_by_script_order(
             saved_video_path = save_video(
                 video_url=item.url, save_dir=material_directory
             )
-            if saved_video_path:
-                logger.info(f"video saved: {saved_video_path}")
-                video_paths.append(saved_video_path)
-                try:
-                    material_sources.append(
-                        _material_source_record(item, saved_video_path)
-                    )
-                except Exception as source_error:
-                    logger.warning(
-                        "failed to prepare ordered material source record: "
-                        f"provider={item.provider}, error={type(source_error).__name__}, "
-                        f"detail={source_error}"
-                    )
-                total_duration += min(max_clip_duration, item.duration)
+            return idx, search_term, item, saved_video_path, None
         except Exception as e:
+            return idx, search_term, item, None, e
+
+    indexed_candidates = [(i, term, it) for i, (term, it) in enumerate(planned_candidates)]
+    max_workers = min(6, max(1, len(indexed_candidates)))
+    download_results = {}
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for idx, term, item, path, err in executor.map(_download_single, indexed_candidates):
+            download_results[idx] = (term, item, path, err)
+
+    for idx, search_term, item in indexed_candidates:
+        if total_duration >= audio_duration and len(video_paths) >= total_clips_needed:
+            break
+        term, it, saved_video_path, err = download_results.get(idx, (search_term, item, None, None))
+        if err:
             logger.error(
                 "failed to download ordered material video: "
-                f"provider={item.provider}, error={type(e).__name__}, "
-                f"detail={_redact_request_error(e, item.url)}"
+                f"provider={it.provider}, error={type(err).__name__}, "
+                f"detail={_redact_request_error(err, it.url)}"
             )
+            continue
+        if saved_video_path:
+            logger.info(f"video saved: {saved_video_path}")
+            video_paths.append(saved_video_path)
+            try:
+                material_sources.append(
+                    _material_source_record(it, saved_video_path)
+                )
+            except Exception as source_error:
+                logger.warning(
+                    "failed to prepare ordered material source record: "
+                    f"provider={it.provider}, error={type(source_error).__name__}, "
+                    f"detail={source_error}"
+                )
+            total_duration += min(max_clip_duration, it.duration)
 
     logger.success(f"downloaded {len(video_paths)} ordered videos (total duration: {total_duration:.1f}s)")
     _persist_material_sources(task_id, material_sources)
+
+    # Persist any suitability warnings for task status reporting
+    if task_warnings:
+        try:
+            task_artifacts.patch_script_data(task_id, warnings=task_warnings)
+        except Exception:
+            pass
+
     return video_paths
 
 

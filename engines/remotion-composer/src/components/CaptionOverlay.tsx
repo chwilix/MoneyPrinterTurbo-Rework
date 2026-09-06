@@ -46,35 +46,73 @@ interface CaptionPage {
 }
 
 function buildPages(words: WordCaption[], wordsPerPage: number): CaptionPage[] {
-  const pages: CaptionPage[] = [];
-  let pageWords: WordCaption[] = [];
-  const flush = () => {
-    if (pageWords.length === 0) return;
-    pages.push({
-      words: pageWords,
-      startMs: pageWords[0].startMs,
-      endMs: pageWords[pageWords.length - 1].endMs,
-    });
-    pageWords = [];
-  };
+  // Step 1: Group words into sentence/clause segments based on strict boundaries
+  const segments: WordCaption[][] = [];
+  let currentSeg: WordCaption[] = [];
 
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    pageWords.push(w);
+    currentSeg.push(w);
 
-    // Strict sentence or clause boundary check: punctuation or explicit flag
+    // Strict sentence or clause boundary check: punctuation (. ! ? … : ;) or explicit flag
     const isPunctuationEnd = /[.!?…:;]$/.test(w.word.trim());
     const isBreak = Boolean(w.pageBreakAfter || isPunctuationEnd);
 
-    // Natural speech pause between sentences or clauses (> 450ms)
+    // Check if next word begins a new sentence (Capital letter in unicode)
     const nextWord = words[i + 1];
-    const isLongPause = nextWord ? nextWord.startMs - w.endMs > 450 : false;
+    const isNextSentenceStart = nextWord
+      ? /^\p{Lu}/u.test(nextWord.word.trim()) &&
+        (nextWord.startMs - w.endMs > 80 || isPunctuationEnd || Boolean(w.pageBreakAfter))
+      : false;
 
-    if (pageWords.length >= wordsPerPage || isBreak || isLongPause) {
-      flush();
+    // Natural speech pause between sentences or clauses (> 250ms)
+    const isLongPause = nextWord ? nextWord.startMs - w.endMs > 250 : false;
+
+    if (isBreak || isNextSentenceStart || isLongPause || i === words.length - 1) {
+      if (currentSeg.length > 0) {
+        segments.push(currentSeg);
+        currentSeg = [];
+      }
     }
   }
-  flush();
+
+  // Step 2: For each sentence segment, chunk into balanced pages without single-word orphans
+  const pages: CaptionPage[] = [];
+  for (const seg of segments) {
+    const n = seg.length;
+    if (n === 0) continue;
+
+    // If small enough (up to wordsPerPage + 1 words), keep as a single clean page
+    // (e.g. 5 words comfortably fit in 2 lines with 88% width and prevent orphan word flicker).
+    if (n <= wordsPerPage + 1) {
+      pages.push({
+        words: seg,
+        startMs: seg[0].startMs,
+        endMs: seg[seg.length - 1].endMs,
+      });
+      continue;
+    }
+
+    // Determine number of balanced chunks so no chunk has fewer than 2 words
+    const numChunks = Math.ceil(n / wordsPerPage);
+    const baseSize = Math.floor(n / numChunks);
+    const remainder = n % numChunks;
+
+    let offset = 0;
+    for (let c = 0; c < numChunks; c++) {
+      const chunkSize = baseSize + (c < remainder ? 1 : 0);
+      const chunkWords = seg.slice(offset, offset + chunkSize);
+      offset += chunkSize;
+      if (chunkWords.length > 0) {
+        pages.push({
+          words: chunkWords,
+          startMs: chunkWords[0].startMs,
+          endMs: chunkWords[chunkWords.length - 1].endMs,
+        });
+      }
+    }
+  }
+
   return pages;
 }
 
@@ -199,10 +237,12 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
     <AbsoluteFill>
       {pages.map((page, i) => {
         const fromFrame = Math.round((page.startMs / 1000) * fps);
-        const nextStart = pages[i + 1]?.startMs ?? page.endMs + 500;
+        const nextStart = pages[i + 1]?.startMs ?? page.endMs + 280;
+        // Cap lingering hold time to prevent subtitles from persisting across scene transitions
+        const maxHoldMs = Math.min(nextStart, page.endMs + 280);
         const duration = Math.max(
           1,
-          Math.round(((nextStart - page.startMs) / 1000) * fps)
+          Math.round(((maxHoldMs - page.startMs) / 1000) * fps)
         );
 
         return (

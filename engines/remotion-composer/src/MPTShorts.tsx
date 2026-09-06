@@ -205,7 +205,8 @@ const SceneImage: React.FC<{
 
 const SceneVideo: React.FC<{
   scene: MPTSceneItem;
-}> = ({ scene }) => {
+  index: number;
+}> = ({ scene, index }) => {
   const frame = useCurrentFrame();
   const duration = Math.max(1, scene.durationInFrames);
 
@@ -218,6 +219,9 @@ const SceneVideo: React.FC<{
       />
     );
   }
+
+  const effect =
+    scene.kenBurns || KEN_BURNS_CYCLE[index % KEN_BURNS_CYCLE.length];
 
   const fadeIn = scene.fadeInFrames ?? 0;
   const fadeOut = scene.fadeOutFrames ?? 0;
@@ -241,6 +245,44 @@ const SceneVideo: React.FC<{
 
   const opacity = Math.min(opacityIn, opacityOut);
 
+  // Subtle cinematic motion for video footage (subtle 1.0 -> 1.08 zoom or pan to keep motion natural and high retention)
+  let scale = 1.0;
+  let translateX = 0;
+
+  switch (effect) {
+    case "zoom-in":
+      scale = interpolate(frame, [0, duration], [1.0, 1.08], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
+      break;
+    case "zoom-out":
+      scale = interpolate(frame, [0, duration], [1.08, 1.0], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
+      break;
+    case "pan-left":
+      scale = 1.06;
+      translateX = interpolate(frame, [0, duration], [15, -15], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
+      break;
+    case "pan-right":
+      scale = 1.06;
+      translateX = interpolate(frame, [0, duration], [-15, 15], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
+      break;
+    case "static":
+    default:
+      scale = 1.0;
+      translateX = 0;
+      break;
+  }
+
   return (
     <AbsoluteFill
       style={{
@@ -256,6 +298,7 @@ const SceneVideo: React.FC<{
           width: "100%",
           height: "100%",
           objectFit: "cover",
+          transform: `scale(${scale}) translateX(${translateX}px)`,
           filter: scene.filter || "contrast(1.04) brightness(0.98)",
         }}
       />
@@ -263,6 +306,14 @@ const SceneVideo: React.FC<{
         style={{
           background:
             "radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,0.5) 100%)",
+          pointerEvents: "none",
+        }}
+      />
+      {/* Subtle bottom shadow overlay to guarantee caption readability */}
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(180deg, transparent 65%, rgba(0,0,0,0.7) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -477,7 +528,7 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
             {/* Background Media (Image or Video) when not in standalone mode */}
             {!isStandalone &&
               (isVideo ? (
-                <SceneVideo scene={scene} />
+                <SceneVideo scene={scene} index={idx} />
               ) : (
                 <SceneImage scene={scene} index={idx} />
               ))}

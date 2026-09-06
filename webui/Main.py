@@ -2055,7 +2055,32 @@ def _render_generation_logs(task_id, expanded=False):
 def _render_generation_task_snapshot(task_id, task):
     """根据状态存储中的快照渲染现代状态面板、进度、失败原因或最终成片。"""
     if not task:
-        _render_modern_task_dashboard(task_id, None, const.TASK_STATE_PROCESSING, 5)
+        try:
+            from app.services import backlot_service
+            backlot_meta = backlot_service.get_video_by_task_id(task_id)
+            if backlot_meta:
+                v_path = backlot_meta.get("video_path") or os.path.join(
+                    backlot_service.get_backlot_videos_dir(), backlot_meta["id"], "video.mp4"
+                )
+                if os.path.isfile(v_path):
+                    task = {
+                        "task_id": task_id,
+                        "state": const.TASK_STATE_COMPLETE,
+                        "progress": 100,
+                        "videos": [v_path],
+                        "current_stage": "complete",
+                        "video_subject": backlot_meta.get("subject") or backlot_meta.get("title") or "",
+                        "duration": backlot_meta.get("duration"),
+                    }
+                    sm.state.update_task(task_id, **task)
+        except Exception:
+            pass
+
+    render_dashboard = globals().get("_render_modern_task_dashboard")
+
+    if not task:
+        if callable(render_dashboard):
+            render_dashboard(task_id, None, const.TASK_STATE_PROCESSING, 5)
         st.progress(5, text=f"{tr('Task Progress')}: 5%")
         _render_generation_logs(task_id, expanded=False)
         return
@@ -2064,7 +2089,8 @@ def _render_generation_task_snapshot(task_id, task):
     progress = max(0, min(100, int(task.get("progress", 0) or 0)))
 
     # 1. Modern dashboard card with metrics & visual stepper
-    _render_modern_task_dashboard(task_id, task, state, progress)
+    if callable(render_dashboard):
+        render_dashboard(task_id, task, state, progress)
 
     if state == const.TASK_STATE_PROCESSING:
         st.progress(
@@ -2082,6 +2108,20 @@ def _render_generation_task_snapshot(task_id, task):
         return
 
     video_files = task.get("videos") or []
+    if state == const.TASK_STATE_COMPLETE and not video_files:
+        try:
+            from app.services import backlot_service
+            backlot_meta = backlot_service.get_video_by_task_id(task_id)
+            if backlot_meta:
+                v_path = backlot_meta.get("video_path") or os.path.join(
+                    backlot_service.get_backlot_videos_dir(), backlot_meta["id"], "video.mp4"
+                )
+                if os.path.isfile(v_path):
+                    video_files = [v_path]
+                    task["videos"] = video_files
+        except Exception:
+            pass
+
     if state != const.TASK_STATE_COMPLETE or not video_files:
         st.error(tr("Video Generation Failed"))
         _render_generation_logs(task_id, expanded=True)
@@ -2089,14 +2129,15 @@ def _render_generation_task_snapshot(task_id, task):
 
     st.success(tr("Video Generation Completed"))
 
-    is_tr = _is_turkish_ui()
-    backlot_btn_label = "🎬 Backlot Studio Kütüphanesinde Aç" if is_tr else "🎬 Open in Backlot Studio"
-    st.link_button(
-        backlot_btn_label,
-        "http://127.0.0.1:8080/backlot/",
-        help="Tamamlanan videolarınızın ve kapak görsellerinizin kalıcı olarak arşivlendiği bağımsız stüdyo.",
-        type="primary",
-    )
+    is_tr = _is_turkish_ui() if callable(globals().get("_is_turkish_ui")) else False
+    if hasattr(st, "link_button"):
+        backlot_btn_label = "🎬 Backlot Studio Kütüphanesinde Aç" if is_tr else "🎬 Open in Backlot Studio"
+        st.link_button(
+            backlot_btn_label,
+            "http://127.0.0.1:8080/backlot/",
+            help="Tamamlanan videolarınızın ve kapak görsellerinizin kalıcı olarak arşivlendiği bağımsız stüdyo.",
+            type="primary",
+        )
     for warning in task.get("warnings") or []:
         if isinstance(warning, Mapping) and warning.get("code") == "sonilo_bgm_failed":
             st.warning(
@@ -2176,6 +2217,29 @@ def _render_running_generation_task(task_id):
         return
 
     state = _normalize_task_state((task or {}).get("state"))
+    if state not in {const.TASK_STATE_COMPLETE, const.TASK_STATE_FAILED}:
+        try:
+            from app.services import backlot_service
+            backlot_meta = backlot_service.get_video_by_task_id(task_id)
+            if backlot_meta:
+                v_path = backlot_meta.get("video_path") or os.path.join(
+                    backlot_service.get_backlot_videos_dir(), backlot_meta["id"], "video.mp4"
+                )
+                if os.path.isfile(v_path):
+                    task = {
+                        "task_id": task_id,
+                        "state": const.TASK_STATE_COMPLETE,
+                        "progress": 100,
+                        "videos": [v_path],
+                        "current_stage": "complete",
+                        "video_subject": backlot_meta.get("subject") or backlot_meta.get("title") or "",
+                        "duration": backlot_meta.get("duration"),
+                    }
+                    sm.state.update_task(task_id, **task)
+                    state = const.TASK_STATE_COMPLETE
+        except Exception:
+            pass
+
     if state in {const.TASK_STATE_COMPLETE, const.TASK_STATE_FAILED}:
         _remove_active_generation_task(task_id)
         # 完整页面脚本现在没有耗时生成逻辑，可以安全 rerun 并把结果改为静态
@@ -2201,6 +2265,29 @@ def _render_current_generation_task():
         return
 
     state = _normalize_task_state((task or {}).get("state"))
+    if state not in {const.TASK_STATE_COMPLETE, const.TASK_STATE_FAILED}:
+        try:
+            from app.services import backlot_service
+            backlot_meta = backlot_service.get_video_by_task_id(task_id)
+            if backlot_meta:
+                v_path = backlot_meta.get("video_path") or os.path.join(
+                    backlot_service.get_backlot_videos_dir(), backlot_meta["id"], "video.mp4"
+                )
+                if os.path.isfile(v_path):
+                    task = {
+                        "task_id": task_id,
+                        "state": const.TASK_STATE_COMPLETE,
+                        "progress": 100,
+                        "videos": [v_path],
+                        "current_stage": "complete",
+                        "video_subject": backlot_meta.get("subject") or backlot_meta.get("title") or "",
+                        "duration": backlot_meta.get("duration"),
+                    }
+                    sm.state.update_task(task_id, **task)
+                    state = const.TASK_STATE_COMPLETE
+        except Exception:
+            pass
+
     if state in {const.TASK_STATE_COMPLETE, const.TASK_STATE_FAILED}:
         _remove_active_generation_task(task_id)
         _render_generation_task_snapshot(task_id, task)
@@ -5126,7 +5213,7 @@ def _render_video_settings(panel, params):
                     "Sahneler, geçişler, görsel efektler ve süreler Storyboard planı ve ses dalgasına göre otomatik kurgulanır."
                 )
 
-                with st.expander("🎨 **Hareketli Grafik & Başlık Ayarları (Aç / Kapa)**", expanded=True):
+                with st.expander("🎨 **Hareketli Grafik & Başlık Ayarları (Aç / Kapa)**", expanded=False):
                     st.caption(
                         "Storyboard oluşturulurken hangi grafik öğelerinin üretileceğini ve sahnedeki konumunu tek tek belirleyin:"
                     )
@@ -6553,7 +6640,7 @@ def _render_audio_settings(panel, params):
 
             # 服务说明紧跟 Provider 选择，先告诉用户需要准备什么，再进入音色和
             # 凭证配置。没有说明的 Provider 不渲染空提示块。
-            if tts_mode_enabled:
+            if tts_mode_enabled and selected_tts_server != "gemini-tts":
                 provider_tips = get_tts_provider_tips(selected_tts_server)
                 if provider_tips:
                     st.info(provider_tips)

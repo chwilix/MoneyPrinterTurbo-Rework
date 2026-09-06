@@ -396,6 +396,23 @@ def get_video(video_id: str) -> Optional[Dict[str, Any]]:
     return metadata
 
 
+def get_video_by_task_id(task_id: str) -> Optional[Dict[str, Any]]:
+    """Finds an ingested Backlot video by its source generation task ID."""
+    if not task_id:
+        return None
+    videos_dir = get_backlot_videos_dir(create=False)
+    if not os.path.isdir(videos_dir):
+        return None
+
+    target_prefix = task_id[:8]
+    for folder in os.listdir(videos_dir):
+        if target_prefix in folder:
+            video_meta = get_video(folder)
+            if video_meta and video_meta.get("task_id") == task_id:
+                return video_meta
+    return None
+
+
 def get_or_generate_social_pack(
     video_id: str,
     force_regenerate: bool = False,

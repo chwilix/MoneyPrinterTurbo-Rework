@@ -23,7 +23,13 @@ return 1
 # Base class for state management
 class BaseState(ABC):
     @abstractmethod
-    def update_task(self, task_id: str, state: int, progress: int = 0, **kwargs):
+    def update_task(
+        self,
+        task_id: str,
+        state: int | None = None,
+        progress: int | None = None,
+        **kwargs,
+    ):
         pass
 
     @abstractmethod
@@ -57,21 +63,32 @@ class MemoryState(BaseState):
     def update_task(
         self,
         task_id: str,
-        state: int = const.TASK_STATE_PROCESSING,
-        progress: int = 0,
+        state: int | None = None,
+        progress: int | None = None,
         **kwargs,
     ):
-        progress = int(progress)
-        if progress > 100:
-            progress = 100
-
         with self._lock:
-            self._tasks[task_id] = {
+            existing = self._tasks.get(task_id)
+            merged = copy.deepcopy(existing) if existing is not None else {}
+
+            target_state = (
+                state
+                if state is not None
+                else merged.get("state", const.TASK_STATE_PROCESSING)
+            )
+
+            if progress is not None:
+                target_progress = min(100, int(progress))
+            else:
+                target_progress = int(merged.get("progress", 0))
+
+            merged.update({
                 "task_id": task_id,
-                "state": state,
-                "progress": progress,
+                "state": target_state,
+                "progress": target_progress,
                 **kwargs,
-            }
+            })
+            self._tasks[task_id] = merged
 
     def get_task(self, task_id: str):
         with self._lock:
@@ -153,20 +170,23 @@ class RedisState(BaseState):
     def update_task(
         self,
         task_id: str,
-        state: int = const.TASK_STATE_PROCESSING,
-        progress: int = 0,
+        state: int | None = None,
+        progress: int | None = None,
         **kwargs,
     ):
-        progress = int(progress)
-        if progress > 100:
-            progress = 100
-
         fields = {
             "task_id": task_id,
-            "state": state,
-            "progress": progress,
             **kwargs,
         }
+        if state is not None:
+            fields["state"] = state
+        elif not self._redis.hexists(task_id, "state"):
+            fields["state"] = const.TASK_STATE_PROCESSING
+
+        if progress is not None:
+            fields["progress"] = min(100, int(progress))
+        elif not self._redis.hexists(task_id, "progress"):
+            fields["progress"] = 0
 
         for field, value in fields.items():
             self._redis.hset(task_id, field, str(value))

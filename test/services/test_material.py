@@ -739,19 +739,19 @@ class TestMaterialTlsVerification(unittest.TestCase):
             downloaded_urls,
             [
                 "https://v.example/a1.mp4",
-                "https://v.example/b1.mp4",
                 "https://v.example/a2.mp4",
+                "https://v.example/b1.mp4",
             ],
         )
-        self.assertEqual(result, ["/tmp/a1.mp4", "/tmp/b1.mp4", "/tmp/a2.mp4"])
+        self.assertEqual(result, ["/tmp/a1.mp4", "/tmp/a2.mp4", "/tmp/b1.mp4"])
         recorded_sources = patch_script.call_args.kwargs["material_sources"]
         self.assertEqual(
             [source["asset_id"] for source in recorded_sources],
-            ["a1", "b1", "a2"],
+            ["a1", "a2", "b1"],
         )
         self.assertEqual(
             [source["local_file"] for source in recorded_sources],
-            ["a1.mp4", "b1.mp4", "a2.mp4"],
+            ["a1.mp4", "a2.mp4", "b1.mp4"],
         )
 
     def test_material_source_persistence_failure_does_not_break_download(self):

@@ -1756,9 +1756,6 @@ def _run_pipeline(
         "duration": duration,
         "current_stage": "complete",
     }
-    sm.state.update_task(
-        task_id, state=const.TASK_STATE_COMPLETE, progress=100, **kwargs
-    )
 
     try:
         from app.services import backlot_service
@@ -1775,11 +1772,14 @@ def _run_pipeline(
             )
             if os.path.isfile(backlot_video_path):
                 final_video_paths = [backlot_video_path]
-                kwargs["videos"] = [backlot_video_path]
-                sm.state.update_task(task_id, videos=[backlot_video_path])
             backlot_service.cleanup_task_cache(task_id=task_id, keep_final_video=False)
     except Exception as e:
         logger.warning(f"failed to ingest video into Backlot or cleanup cache: {e}")
+
+    kwargs["videos"] = final_video_paths
+    sm.state.update_task(
+        task_id, state=const.TASK_STATE_COMPLETE, progress=100, **kwargs
+    )
 
     if should_cross_post:
         scheduling_error = _schedule_cross_post(

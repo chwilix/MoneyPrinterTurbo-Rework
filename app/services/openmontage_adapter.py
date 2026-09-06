@@ -122,13 +122,27 @@ def parse_subtitle_segments(subtitle_path: Optional[str]) -> List[Dict[str, Any]
     return segments
 
 
-def parse_subtitles_to_words(subtitle_path: Optional[str]) -> List[Dict[str, Any]]:
+def parse_subtitles_to_words(
+    subtitle_path: Optional[str],
+    storyboard_plan: Optional[List[dict]] = None,
+) -> List[Dict[str, Any]]:
     """
     Extracts word-level timestamps from Whisper .words.json or parses .srt.
-    Returns list of {"word": str, "startMs": int, "endMs": int}.
+    Enforces strict page breaks at sentence ends, scene boundaries, and natural speech pauses.
+    Returns list of {"word": str, "startMs": int, "endMs": int, "pageBreakAfter": bool}.
     """
     if not subtitle_path or not os.path.isfile(subtitle_path):
         return []
+
+    # Extract sequential sentence token lists from storyboard plan
+    storyboard_sentence_tokens = []
+    if storyboard_plan:
+        for s in storyboard_plan:
+            sent = str(s.get("sentence", "")).strip()
+            if sent:
+                toks = [re.sub(r"[^\w]", "", t).lower() for t in re.findall(r"\b\w+\b", sent) if t]
+                if toks:
+                    storyboard_sentence_tokens.append(toks)
 
     # 1. Prefer whisper .words.json if available
     words_json_path = f"{subtitle_path}.words.json"
@@ -137,7 +151,9 @@ def parse_subtitles_to_words(subtitle_path: Optional[str]) -> List[Dict[str, Any
             with open(words_json_path, "r", encoding="utf-8") as f:
                 raw_words = json.load(f)
             captions = []
-            for item in raw_words:
+            num_raw = len(raw_words)
+            cur_sb_idx = 0
+            for idx, item in enumerate(raw_words):
                 w = item.get("word", "").strip()
                 if not w:
                     continue
@@ -145,7 +161,26 @@ def parse_subtitles_to_words(subtitle_path: Optional[str]) -> List[Dict[str, Any
                 e_ms = int(round(float(item.get("end", 0)) * 1000))
                 if e_ms <= s_ms:
                     e_ms = s_ms + 250
-                is_sentence_end = w.endswith((".", "!", "?", "…", ":", ";"))
+
+                is_punct_end = bool(re.search(r"[.!?…:;]$", w))
+
+                # Check for natural speech pause before next word (> 280ms)
+                has_long_pause = False
+                if idx < num_raw - 1:
+                    next_start = int(round(float(raw_words[idx + 1].get("start", 0)) * 1000))
+                    if next_start - e_ms > 280:
+                        has_long_pause = True
+
+                # Check if word sequentially matches end of current storyboard sentence (UNCONDITIONAL boundary)
+                is_sb_end = False
+                if cur_sb_idx < len(storyboard_sentence_tokens):
+                    target_last = storyboard_sentence_tokens[cur_sb_idx][-1]
+                    clean_token = re.sub(r"[^\w]", "", w).lower()
+                    if clean_token == target_last:
+                        is_sb_end = True
+                        cur_sb_idx += 1
+
+                is_sentence_end = is_punct_end or is_sb_end or has_long_pause or (idx == num_raw - 1)
                 captions.append({
                     "word": w,
                     "startMs": s_ms,
@@ -161,7 +196,8 @@ def parse_subtitles_to_words(subtitle_path: Optional[str]) -> List[Dict[str, Any
     # 2. Parse standard .srt file
     captions = []
     segments = parse_subtitle_segments(subtitle_path)
-    for seg in segments:
+    cur_sb_idx = 0
+    for seg_idx, seg in enumerate(segments):
         words = seg["text"].split()
         if not words:
             continue
@@ -171,7 +207,24 @@ def parse_subtitles_to_words(subtitle_path: Optional[str]) -> List[Dict[str, Any
             w_start = int(round(seg["startMs"] + idx * word_dur))
             w_end = int(round(seg["startMs"] + (idx + 1) * word_dur))
             is_last_in_seg = (idx == len(words) - 1)
-            is_sentence_end = is_last_in_seg or word.endswith((".", "!", "?", "…", ":", ";"))
+            is_punct_end = bool(re.search(r"[.!?…:;]$", word))
+
+            # Check for pause before next segment
+            has_pause = False
+            if is_last_in_seg and seg_idx < len(segments) - 1:
+                next_start = segments[seg_idx + 1]["startMs"]
+                if next_start - w_end > 280:
+                    has_pause = True
+
+            clean_token = re.sub(r"[^\w]", "", word).lower()
+            is_sb_end = False
+            if cur_sb_idx < len(storyboard_sentence_tokens):
+                target_last = storyboard_sentence_tokens[cur_sb_idx][-1]
+                if clean_token == target_last:
+                    is_sb_end = True
+                    cur_sb_idx += 1
+
+            is_sentence_end = is_last_in_seg or is_punct_end or has_pause or is_sb_end
             captions.append({
                 "word": word,
                 "startMs": w_start,
@@ -230,6 +283,7 @@ def build_scenes(
     clip_duration_sec: Optional[float] = None,
     storyboard_plan: Optional[List[dict]] = None,
     subtitle_segments: Optional[List[dict]] = None,
+    captions: Optional[List[dict]] = None,
     params: Optional[Any] = None,
 ) -> List[Dict[str, Any]]:
     """
@@ -242,8 +296,7 @@ def build_scenes(
     target_frames = max(30, int(math.ceil(audio_duration * FPS)))
     num_materials = len(materials)
 
-    # 1. If Storyboard Plan exists and matches materials count
-    # Align cut times with subtitle sentences or distribute proportionally
+    # 1. If Storyboard Plan exists: align cut times strictly with spoken sentences
     scenes = []
     accumulated_frames = 0
 
@@ -251,42 +304,89 @@ def build_scenes(
         plan_count = len(storyboard_plan)
         logger.info(f"[OpenMontage] Building scenes from Storyboard Plan ({plan_count} scenes, {num_materials} materials)")
 
-        # Try to map cut durations from subtitle segments if available
-        # If subtitle segments exist, calculate scene durations based on speech
-        durations = []
-        if subtitle_segments and len(subtitle_segments) >= plan_count:
-            # Group subtitle segments across storyboard scenes
-            segs_per_scene = len(subtitle_segments) / plan_count
-            for i in range(plan_count):
-                idx_start = int(round(i * segs_per_scene))
-                idx_end = int(round((i + 1) * segs_per_scene))
-                sub_group = subtitle_segments[idx_start:idx_end]
-                if sub_group:
-                    dur_sec = (sub_group[-1]["endMs"] - sub_group[0]["startMs"]) / 1000.0
-                    durations.append(max(1.5, dur_sec))
-                else:
-                    durations.append(audio_duration / plan_count)
-        else:
-            # Distribute evenly
-            dur_per_scene = audio_duration / plan_count
-            durations = [dur_per_scene] * plan_count
+        dur_frames_list: List[int] = []
+        # Universal speech-to-sentence alignment:
+        # Match each storyboard sentence to its actual spoken boundary in captions
+        if captions and len(captions) >= plan_count:
+            cur_word_idx = 0
+            cut_times_ms = []
+            for sc_idx, sc in enumerate(storyboard_plan[:-1]):
+                sent = sc.get("sentence", "").strip().lower()
+                sent_tokens = [re.sub(r"[^\w]", "", t) for t in re.findall(r"\b\w+\b", sent) if t]
+                if not sent_tokens:
+                    prev_cut = cut_times_ms[-1] if cut_times_ms else 0
+                    rem_scenes = plan_count - sc_idx
+                    rem_ms = int(audio_duration * 1000) - prev_cut
+                    cut_times_ms.append(prev_cut + max(1500, rem_ms // rem_scenes))
+                    continue
 
-        total_dur = sum(durations)
-        scale_factor = audio_duration / total_dur if total_dur > 0 else 1.0
+                last_tokens = sent_tokens[-3:]
+                best_match_idx = None
+                for w_idx in range(cur_word_idx, len(captions)):
+                    w_clean = re.sub(r"[^\w]", "", captions[w_idx]["word"].lower())
+                    if w_clean in last_tokens:
+                        best_match_idx = w_idx
+                        if w_idx == len(captions) - 1 or w_clean == last_tokens[-1]:
+                            break
+
+                if best_match_idx is not None:
+                    end_ms = captions[best_match_idx]["endMs"]
+                    cur_word_idx = best_match_idx + 1
+                    if cur_word_idx < len(captions):
+                        next_start = captions[cur_word_idx]["startMs"]
+                        gap = max(0, next_start - end_ms)
+                        cut_ms = end_ms + min(350, max(50, gap // 2))
+                    else:
+                        cut_ms = end_ms
+                    cut_times_ms.append(cut_ms)
+                else:
+                    prev_cut = cut_times_ms[-1] if cut_times_ms else 0
+                    rem_scenes = plan_count - sc_idx
+                    rem_ms = int(audio_duration * 1000) - prev_cut
+                    cut_times_ms.append(prev_cut + max(1500, rem_ms // rem_scenes))
+
+            cut_times_ms.append(int(round(audio_duration * 1000)))
+
+            prev_frame = 0
+            for cut_ms in cut_times_ms:
+                f = int(round((cut_ms / 1000.0) * FPS))
+                dur_f = max(30, f - prev_frame)
+                dur_frames_list.append(dur_f)
+                prev_frame = f
+
+            diff = target_frames - sum(dur_frames_list)
+            if dur_frames_list:
+                dur_frames_list[-1] = max(30, dur_frames_list[-1] + diff)
+        else:
+            # Distribute evenly if word timings not available
+            base_f = target_frames // plan_count
+            rem_f = target_frames % plan_count
+            dur_frames_list = [base_f + (1 if i < rem_f else 0) for i in range(plan_count)]
+
+        # Partition materials sequentially across storyboard scenes
+        # Allocate extra clips to the longest scenes first (in frames)
+        mats_per_scene: List[List[str]] = []
+        if num_materials > plan_count:
+            allocations = [1] * plan_count
+            extra = num_materials - plan_count
+            dur_rank = sorted(range(plan_count), key=lambda idx: dur_frames_list[idx], reverse=True)
+            for idx in dur_rank[:extra]:
+                allocations[idx] += 1
+            cur = 0
+            for count in allocations:
+                mats_per_scene.append(materials[cur:cur + count])
+                cur += count
+        elif num_materials == plan_count:
+            for m in materials:
+                mats_per_scene.append([m])
+        else:
+            for i in range(plan_count):
+                mats_per_scene.append([materials[i % num_materials]])
 
         for i, sb_item in enumerate(storyboard_plan):
-            if num_materials >= plan_count:
-                mat_idx = int(round(i * (num_materials - 1) / (plan_count - 1))) if plan_count > 1 else 0
-            else:
-                mat_idx = i % num_materials
-            src_mat = materials[mat_idx]
-            is_video = src_mat.lower().endswith((".mp4", ".mov", ".webm", ".mkv"))
-            dur_sec = durations[i] * scale_factor
-            dur_frames = max(30, int(round(dur_sec * FPS)))
-
-            resolved_src = _resolve_asset_to_remotion_src(
-                src_mat, task_public_dir, task_id
-            )
+            scene_mats = mats_per_scene[i] if i < len(mats_per_scene) else [materials[i % num_materials]]
+            dur_frames = dur_frames_list[i]
+            dur_sec = dur_frames / FPS
 
             screen_text = sb_item.get("screen_text", "").strip()
             enable_screen_text = getattr(params, "openmontage_screen_text_enabled", True) if params else True
@@ -319,17 +419,61 @@ def build_scenes(
             fade_in = 6 if trans in ("fade", "fade_in", "crossfade") else 0
             fade_out = 6 if trans in ("fade", "fade_out", "crossfade") else 0
 
-            scenes.append({
-                "src": resolved_src,
-                "durationInFrames": dur_frames,
-                "type": "video" if is_video else "image",
-                "kenBurns": ken_burns,
-                "fadeInFrames": fade_in,
-                "fadeOutFrames": fade_out,
-                "screenText": screen_text,
-                "motionGraphic": motion_graphic,
-            })
-            accumulated_frames += dur_frames
+            # Long Scene Diversification: If scene is long (> 4.5s) and we have a complementary clip,
+            # split into two distinct sub-shots (Shot A: Establishing -> Shot B: Detail/Close-up)
+            if len(scene_mats) >= 2 and dur_sec >= 4.5:
+                dur_a = max(24, int(round(dur_frames * 0.55)))
+                dur_b = max(20, dur_frames - dur_a)
+                mat_a = scene_mats[0]
+                mat_b = scene_mats[1]
+                is_video_a = mat_a.lower().endswith((".mp4", ".mov", ".webm", ".mkv"))
+                is_video_b = mat_b.lower().endswith((".mp4", ".mov", ".webm", ".mkv"))
+                res_a = _resolve_asset_to_remotion_src(mat_a, task_public_dir, task_id)
+                res_b = _resolve_asset_to_remotion_src(mat_b, task_public_dir, task_id)
+
+                kb_b = "pan-left" if "zoom" in str(ken_burns).lower() else "zoom-in"
+
+                # Sub-shot A: Establishing angle with on-screen text & graphic
+                scenes.append({
+                    "src": res_a,
+                    "durationInFrames": dur_a,
+                    "type": "video" if is_video_a else "image",
+                    "kenBurns": ken_burns,
+                    "fadeInFrames": fade_in,
+                    "fadeOutFrames": 0,
+                    "screenText": screen_text,
+                    "motionGraphic": motion_graphic,
+                })
+                accumulated_frames += dur_a
+
+                # Sub-shot B: Close-up / detail angle (seamless narration continuation)
+                scenes.append({
+                    "src": res_b,
+                    "durationInFrames": dur_b,
+                    "type": "video" if is_video_b else "image",
+                    "kenBurns": kb_b,
+                    "fadeInFrames": 0,
+                    "fadeOutFrames": fade_out,
+                    "screenText": "",
+                    "motionGraphic": None,
+                })
+                accumulated_frames += dur_b
+            else:
+                src_mat = scene_mats[0]
+                is_video = src_mat.lower().endswith((".mp4", ".mov", ".webm", ".mkv"))
+                resolved_src = _resolve_asset_to_remotion_src(src_mat, task_public_dir, task_id)
+
+                scenes.append({
+                    "src": resolved_src,
+                    "durationInFrames": dur_frames,
+                    "type": "video" if is_video else "image",
+                    "kenBurns": ken_burns,
+                    "fadeInFrames": fade_in,
+                    "fadeOutFrames": fade_out,
+                    "screenText": screen_text,
+                    "motionGraphic": motion_graphic,
+                })
+                accumulated_frames += dur_frames
 
         # Adjust last scene to perfectly match target frames
         diff = target_frames - accumulated_frames
@@ -436,16 +580,15 @@ def build_remotion_props(
     else:
         aspect = "9:16"
 
-    # 2. Extract subtitle segments and words
+    # 2. Extract subtitle segments and storyboard plan
     subtitle_segments = parse_subtitle_segments(subtitle_path)
-    captions = []
-    if getattr(params, "subtitle_enabled", True):
-        captions = parse_subtitles_to_words(subtitle_path)
-
-    # 3. Storyboard plan
     storyboard_plan = getattr(params, "storyboard_plan", None)
 
-    # 4. Build scenes with sentence timing and on-screen text
+    captions = []
+    if getattr(params, "subtitle_enabled", True):
+        captions = parse_subtitles_to_words(subtitle_path, storyboard_plan=storyboard_plan)
+
+    # 3. Build scenes with sentence timing and on-screen text
     clip_dur = getattr(params, "video_clip_duration", 5)
     scenes = build_scenes(
         materials=materials,
@@ -455,8 +598,30 @@ def build_remotion_props(
         clip_duration_sec=clip_dur,
         storyboard_plan=storyboard_plan,
         subtitle_segments=subtitle_segments,
+        captions=captions,
         params=params,
     )
+
+    # Strictly align subtitle page breaks with scene cut boundaries!
+    if captions and scenes:
+        accum_frames = 0
+        scene_cut_times_ms = set()
+        for sc in scenes[:-1]:
+            accum_frames += sc.get("durationInFrames", 0)
+            scene_cut_times_ms.add(int(round((accum_frames / FPS) * 1000)))
+
+        for cut_ms in sorted(scene_cut_times_ms):
+            best_idx = None
+            for idx, w in enumerate(captions):
+                if w["startMs"] < cut_ms <= w["endMs"]:
+                    best_idx = idx
+                    break
+                elif w["endMs"] <= cut_ms:
+                    best_idx = idx
+                elif w["startMs"] > cut_ms:
+                    break
+            if best_idx is not None and best_idx < len(captions):
+                captions[best_idx]["pageBreakAfter"] = True
 
     # 5. Resolve audio & BGM
     voice_volume = float(getattr(params, "voice_volume", 1.0) or 1.0)
@@ -469,11 +634,26 @@ def build_remotion_props(
         )
 
     resolved_bgm_src = None
-    bgm_path = bgm_file_override if bgm_file_override else getattr(params, "bgm_file", "")
-    if bgm_path and os.path.isfile(bgm_path) and bgm_volume > 0:
-        resolved_bgm_src = _resolve_asset_to_remotion_src(
-            bgm_path, task_public_dir, task_id
+    bgm_type = getattr(params, "bgm_type", "random") if params else "random"
+    bgm_file = getattr(params, "bgm_file", "") if params else ""
+    from app.services import bgm as bgm_service
+    from app.services.video import get_bgm_file
+
+    bgm_enabled = bgm_service.should_use_bgm(bgm_type, bgm_volume)
+    if bgm_enabled:
+        bgm_path = (
+            bgm_file_override
+            if bgm_file_override is not None
+            else get_bgm_file(
+                bgm_type=bgm_type,
+                bgm_file=bgm_file,
+            )
         )
+        if bgm_path and os.path.isfile(bgm_path):
+            resolved_bgm_src = _resolve_asset_to_remotion_src(
+                bgm_path, task_public_dir, task_id
+            )
+            logger.info(f"OpenMontage resolved BGM: {bgm_path} (volume={bgm_volume})")
 
     # 6. Styling params
     font_size = int(getattr(params, "font_size", 52) or 52)
