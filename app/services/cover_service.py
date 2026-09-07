@@ -1,8 +1,7 @@
 import os
 import subprocess
 import textwrap
-from typing import Optional, Tuple
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 from loguru import logger
 
 from app.utils import utils

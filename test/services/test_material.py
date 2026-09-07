@@ -1094,7 +1094,7 @@ class TestCombinedPexelsPixabayProvider(unittest.TestCase):
         ) as search_pix, patch(
             "app.services.material.save_video",
             side_effect=["/tmp/pex-1.mp4", "/tmp/pix-2.mp4"],
-        ) as save, patch(
+        ), patch(
             "app.services.material.material_cache.load_material_search_cache",
             return_value=None,
         ), patch(

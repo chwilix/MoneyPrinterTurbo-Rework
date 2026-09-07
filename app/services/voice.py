@@ -13,7 +13,7 @@ import threading
 import time
 import unicodedata
 from datetime import datetime
-from typing import Any, Optional, Union
+from typing import Any, Union
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape, unescape
 
@@ -599,34 +599,6 @@ def ensure_legacy_submaker_fields(sub_maker: SubMaker) -> SubMaker:
     if not hasattr(sub_maker, "offset"):
         sub_maker.offset = []
     return sub_maker
-
-
-def populate_legacy_submaker_with_full_text(
-    sub_maker: SubMaker,
-    text: str,
-    audio_duration_seconds: float,
-    audio_segment: Optional[Any] = None,
-) -> SubMaker:
-    """
-    用整段文本填充项目历史沿用的 `subs/offset` 字幕结构。
-
-    背景：
-    1. edge_tts 7.x 的 `SubMaker` 不再提供旧版本里的 `create_sub()`；
-    2. 项目里 Gemini、SiliconFlow 等非 edge 路径依然需要返回一个
-       带 `subs/offset` 的对象，供后续统一计算音频时长和生成字幕；
-    3. 对于拿不到逐词边界的 TTS 服务，需要至少按脚本断句切成多个片段。
-       如果传入了 `audio_segment`，通过 VAD 静音/语音检测将各断句与真实发音
-       时间精确对齐，避免停顿和换气期间字幕盲目递增、导致字幕比声音提前数秒。
-
-    Args:
-        sub_maker: 需要写入兼容字段的字幕对象
-        text: 原始脚本文本
-        audio_duration_seconds: 音频总时长，单位秒
-        audio_segment: 可选的 pydub.AudioSegment 对象，用于高精度语音边界对齐
-
-    Returns:
-        已填充兼容字幕数据的 SubMaker 对象
-"""
 
 
 def _calculate_spoken_weight(text_segment: str) -> float:

@@ -88,7 +88,7 @@ def parse_subtitle_segments(subtitle_path: Optional[str]) -> List[Dict[str, Any]
 
         blocks = re.split(r"\n\s*\n", content.strip())
         for block in blocks:
-            lines = [l.strip() for l in block.split("\n") if l.strip()]
+            lines = [ln.strip() for ln in block.split("\n") if ln.strip()]
             if len(lines) < 2:
                 continue
 
@@ -794,7 +794,6 @@ def _render_openmontage_local(
         )
 
         # Prepare Remotion render command
-        npx_bin = shutil.which("npx.cmd") or shutil.which("npx") or "npx"
         output_file_abs = os.path.abspath(output_file).replace("\\", "/")
         props_path_abs = os.path.abspath(props_path).replace("\\", "/")
         threads = getattr(params, "n_threads", 4) or 4

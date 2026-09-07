@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 from loguru import logger
 
-from app.models.schema import VideoAspect
+from app.models.schema import MaterialInfo, VideoAspect
 from app.services import cover_service, llm, material
 from app.utils import utils
 
@@ -232,7 +232,6 @@ def ingest_task_video(
     clean_t = resolve_clean_video_title(metadata)
     metadata["title"] = clean_t
     metadata["clean_title"] = clean_t
-        logger.warning(f"could not auto-generate social pack during ingestion for {video_id}: {e}")
 
     with open(dest_meta, "w", encoding="utf-8") as f:
         json.dump(metadata, f, ensure_ascii=False, indent=2)

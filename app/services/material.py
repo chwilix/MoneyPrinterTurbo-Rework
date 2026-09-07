@@ -1,6 +1,7 @@
 import base64
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 import io
+import json
 import math
 import os
 import random
@@ -938,10 +939,6 @@ def search_videos_pixabay(
                 pass
 
         # loop through each video in the result
-        query_lower = search_term.lower()
-        car_terms = ("mechanic", "car repair", "garage", "auto repair", "automotive", "engine")
-        is_car_query = any(k in query_lower for k in ("car", "auto", "mechanic", "repair", "vehicle", "engine", "motor", "drive"))
-
         for v in videos:
             duration = v["duration"]
             # check if video has desired minimum duration

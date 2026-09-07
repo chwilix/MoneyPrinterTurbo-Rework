@@ -1621,7 +1621,7 @@ def _fallback_hook_analysis(video_subject: str, video_script: str) -> dict:
         "critique": "Açılış anlaşılır ancak izleyicide kaydırmayı önleyecek daha acil bir merak unsuru eklenebilir.",
         "alternatives": [
             f"Bunu hayatınız boyunca yanlış biliyordunuz: {subj}!",
-            f"Her 10 kişiden 9'unun farkında olmadığı o gerçek!",
+            "Her 10 kişiden 9'unun farkında olmadığı o gerçek!",
             f"Sakın geçmeyin: {subj} hakkında bilmeniz gereken tek şey!",
         ],
     }

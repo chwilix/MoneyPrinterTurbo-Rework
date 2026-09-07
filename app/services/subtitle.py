@@ -76,6 +76,8 @@ def clamp_word_timestamps_to_audio_energy(audio_file: str, word_timings: list) -
         word_text = w.get("word", "")
 
         prev_word = str(word_timings[idx - 1].get("word", "")) if idx > 0 else ""
+        prev_end = float(word_timings[idx - 1].get("end", 0.0)) if idx > 0 else 0.0
+        gap_before = max(0.0, start_sec - prev_end) if idx > 0 else start_sec
         is_sentence_start = (idx == 0) or bool(re.search(r"[.!?…:;]$", prev_word))
         is_long_word = (end_sec - start_sec) >= 0.55
 

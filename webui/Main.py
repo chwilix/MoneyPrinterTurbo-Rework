@@ -5139,13 +5139,13 @@ def _render_script_settings(panel, params):
 
                 def _cb_add_scene():
                     curr = str(st.session_state.get("video_terms", "") or "").strip()
-                    ls = [l.strip() for l in curr.split("\n") if l.strip()]
+                    ls = [item.strip() for item in curr.split("\n") if item.strip()]
                     new_line = f"Cinematic historical scene {len(ls) + 1}, 8k photorealistic, volumetric dramatic lighting, 9:16 portrait"
                     st.session_state["video_terms"] = (curr + "\n" + new_line) if curr else new_line
 
                 def _cb_del_last_scene():
                     curr = str(st.session_state.get("video_terms", "") or "").strip()
-                    ls = [l.strip() for l in curr.split("\n") if l.strip()]
+                    ls = [item.strip() for item in curr.split("\n") if item.strip()]
                     if ls:
                         st.session_state["video_terms"] = "\n".join(ls[:-1])
 

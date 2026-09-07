@@ -1,7 +1,7 @@
 import os
 import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Optional
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +15,7 @@ project_root = os.path.dirname(os.path.dirname(current_dir))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from app.services import backlot_service, llm
+from app.services import backlot_service, llm  # noqa: E402
 
 app = FastAPI(
     title="MoneyPrinterTurbo - Backlot Studio",
