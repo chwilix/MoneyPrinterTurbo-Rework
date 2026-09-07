@@ -54,9 +54,7 @@ Bu sürüm, standart stok video üreteçlerinin ötesine geçerek projeyi **API 
 Klasik video üreticileri genellikle genel stok sitelerindeki mutlu modern ofis videolarına takılıp kalır. **MoneyPrinterTurboMax**, video konusuna göre en doğru materyali seçen akıllı bir arama mimarisine sahiptir:
 
 <p align="center">
-  <img src="docs/images/video_sources.png" width="48%" alt="Video Kaynağı Seçenekleri" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
-  &nbsp;&nbsp;
-  <img src="docs/images/engine_switch.png" width="48%" alt="Kurgu Motoru Seçimi" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
+  <img src="docs/images/video_sources.png" width="60%" alt="Video Kaynağı Seçenekleri" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
 </p>
 
 * **Entegre Edilen Kaynaklar:**
@@ -108,10 +106,6 @@ Tüm videolar, modern sosyal medya algoritmalarına tam uyumlu **OpenMontage (Re
 ## 🎭 3. Kanal Stüdyosu PRO (Viral Niş & Kanca Fabrikası)
 
 Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler için özel olarak eğitilmiş konsept ve kanca üretecidir:
-
-<p align="center">
-  <img src="docs/images/channel_studio_hook.png" width="98%" alt="Kanal Stüdyosu Kanca Fabrikası" style="border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.3);" />
-</p>
 
 <p align="center">
   <img src="docs/images/channel_studio_storyboard.png" width="98%" alt="Kanal Stüdyosu Storyboard Fabrikası" style="border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.3);" />
