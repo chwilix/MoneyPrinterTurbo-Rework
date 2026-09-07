@@ -196,6 +196,7 @@ export const Root: React.FC = () => {
           captionColor: "#FFFFFF",
           captionBackgroundColor: "rgba(0, 0, 0, 0.65)",
           aspect: "9:16",
+          subtitleStyle: "karaoke",
         } as MPTShortsProps}
         calculateMetadata={calculateMPTShortsMetadata}
       />

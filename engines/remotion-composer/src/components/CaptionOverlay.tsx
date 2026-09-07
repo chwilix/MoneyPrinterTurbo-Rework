@@ -23,6 +23,8 @@ export interface WordCaption {
   pageBreakAfter?: boolean;
 }
 
+export type SubtitleStyleType = "karaoke" | "mrbeast" | "hormozi";
+
 type CaptionOverlayProps = {
   words: WordCaption[];
   // How many words to show at once in a "page"
@@ -37,6 +39,7 @@ type CaptionOverlayProps = {
   wordSeparator?: string;
   position?: "bottom" | "center" | "top";
   bottomPadding?: number;
+  styleType?: SubtitleStyleType;
 };
 
 interface CaptionPage {
@@ -82,8 +85,6 @@ function buildPages(words: WordCaption[], wordsPerPage: number): CaptionPage[] {
     const n = seg.length;
     if (n === 0) continue;
 
-    // If small enough (up to wordsPerPage + 1 words), keep as a single clean page
-    // (e.g. 5 words comfortably fit in 2 lines with 88% width and prevent orphan word flicker).
     if (n <= wordsPerPage + 1) {
       pages.push({
         words: seg,
@@ -93,7 +94,6 @@ function buildPages(words: WordCaption[], wordsPerPage: number): CaptionPage[] {
       continue;
     }
 
-    // Determine number of balanced chunks so no chunk has fewer than 2 words
     const numChunks = Math.ceil(n / wordsPerPage);
     const baseSize = Math.floor(n / numChunks);
     const remainder = n % numChunks;
@@ -126,6 +126,7 @@ const PageRenderer: React.FC<{
   wordSeparator: string;
   position?: "bottom" | "center" | "top";
   bottomPadding?: number;
+  styleType?: SubtitleStyleType;
 }> = ({
   page,
   fontSize,
@@ -136,6 +137,7 @@ const PageRenderer: React.FC<{
   wordSeparator,
   position = "bottom",
   bottomPadding = 80,
+  styleType = "karaoke",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -159,6 +161,149 @@ const PageRenderer: React.FC<{
   const paddingBottom = position === "bottom" ? bottomPadding : 0;
   const paddingTop = position === "top" ? 140 : 0;
 
+  // STYLE 2: MrBeast Pop (Bold, thick stroke, 3D shadow, alternating pop angle)
+  if (styleType === "mrbeast") {
+    const strokeWidth = Math.max(5, Math.round(fontSize * 0.12));
+    const effectiveFontSize = Math.round(fontSize * 1.15);
+
+    return (
+      <AbsoluteFill
+        style={{
+          justifyContent: justify,
+          alignItems: "center",
+          paddingBottom,
+          paddingTop,
+          paddingLeft: 24,
+          paddingRight: 24,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            alignItems: "center",
+            columnGap: "18px",
+            rowGap: "10px",
+            opacity: entrance,
+            transform: `translateY(${interpolate(entrance, [0, 1], [24, 0])}px)`,
+            backgroundColor: "transparent",
+            maxWidth: "94%",
+          }}
+        >
+          {page.words.map((w, i) => {
+            const isActive = w.startMs <= currentMs && w.endMs > currentMs;
+            const isPast = w.endMs <= currentMs;
+            const tilt = i % 2 === 0 ? -3.5 : 3.5;
+            const wordColor = isActive
+              ? (highlightColor || "#FFE500")
+              : (isPast ? color : `${color}CC`);
+
+            return (
+              <span
+                key={`${w.startMs}-${i}`}
+                style={{
+                  display: "inline-block",
+                  fontSize: effectiveFontSize,
+                  fontWeight: 900,
+                  fontFamily: fontFamily || montserratFont,
+                  textTransform: "uppercase",
+                  letterSpacing: "1px",
+                  lineHeight: 1.1,
+                  padding: "4px 8px",
+                  transformOrigin: "center center",
+                  color: wordColor,
+                  WebkitTextStroke: `${strokeWidth}px #000000`,
+                  paintOrder: "stroke fill",
+                  transform: isActive
+                    ? `scale(1.22) rotate(${tilt}deg)`
+                    : "scale(1.0) rotate(0deg)",
+                  textShadow: isActive
+                    ? "0 10px 0px #000000, 0 14px 26px rgba(0,0,0,0.85)"
+                    : "0 6px 0px #000000, 0 10px 18px rgba(0,0,0,0.7)",
+                  transition: "none",
+                }}
+              >
+                {w.word.trim()}
+              </span>
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+
+  // STYLE 3: Hormozi Energy (All Caps, high-energy badge on active word)
+  if (styleType === "hormozi") {
+    const strokeWidth = Math.max(4, Math.round(fontSize * 0.10));
+    const effectiveFontSize = Math.round(fontSize * 1.20);
+    const activeBadgeColor = highlightColor || "#22C55E";
+
+    return (
+      <AbsoluteFill
+        style={{
+          justifyContent: justify,
+          alignItems: "center",
+          paddingBottom,
+          paddingTop,
+          paddingLeft: 24,
+          paddingRight: 24,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            alignItems: "center",
+            columnGap: "18px",
+            rowGap: "10px",
+            opacity: entrance,
+            transform: `translateY(${interpolate(entrance, [0, 1], [20, 0])}px)`,
+            backgroundColor: "transparent",
+            maxWidth: "94%",
+          }}
+        >
+          {page.words.map((w, i) => {
+            const isActive = w.startMs <= currentMs && w.endMs > currentMs;
+            const isPast = w.endMs <= currentMs;
+
+            return (
+              <span
+                key={`${w.startMs}-${i}`}
+                style={{
+                  display: "inline-block",
+                  fontSize: effectiveFontSize,
+                  fontWeight: 900,
+                  fontFamily: fontFamily || montserratFont,
+                  textTransform: "uppercase",
+                  letterSpacing: "1.5px",
+                  lineHeight: 1.05,
+                  padding: isActive ? "6px 18px" : "6px 8px",
+                  borderRadius: isActive ? 12 : 0,
+                  backgroundColor: isActive ? activeBadgeColor : "transparent",
+                  color: isActive ? "#000000" : (isPast ? color : `${color}CC`),
+                  WebkitTextStroke: isActive ? "none" : `${strokeWidth}px #000000`,
+                  paintOrder: "stroke fill",
+                  transformOrigin: "center center",
+                  transform: isActive ? "scale(1.18)" : "scale(1.0)",
+                  boxShadow: isActive ? "0 8px 24px rgba(0,0,0,0.7)" : "none",
+                  textShadow: isActive
+                    ? "none"
+                    : "0 6px 0px #000000, 0 10px 18px rgba(0,0,0,0.75)",
+                  transition: "none",
+                }}
+              >
+                {w.word.trim()}
+              </span>
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+
+  // STYLE 1 (DEFAULT): Classic Karaoke Mode (100% Unchanged)
   return (
     <AbsoluteFill
       style={{
@@ -220,7 +365,7 @@ const PageRenderer: React.FC<{
 
 export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
   words,
-  wordsPerPage = 6,
+  wordsPerPage = 4,
   fontSize = 42,
   color = "#F8FAFC",
   highlightColor = "#22D3EE",
@@ -229,9 +374,19 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
   wordSeparator = " ",
   position = "bottom",
   bottomPadding = 80,
+  styleType = "karaoke",
 }) => {
   const { fps } = useVideoConfig();
-  const pages = buildPages(words, wordsPerPage);
+
+  // Adapt wordsPerPage automatically to styleType if wordsPerPage is default
+  let effectiveWordsPerPage = wordsPerPage;
+  if (styleType === "hormozi") {
+    effectiveWordsPerPage = Math.min(wordsPerPage, 2);
+  } else if (styleType === "mrbeast") {
+    effectiveWordsPerPage = Math.min(wordsPerPage, 3);
+  }
+
+  const pages = buildPages(words, effectiveWordsPerPage);
 
   return (
     <AbsoluteFill>
@@ -257,6 +412,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
               wordSeparator={wordSeparator}
               position={position}
               bottomPadding={bottomPadding}
+              styleType={styleType}
             />
           </Sequence>
         );

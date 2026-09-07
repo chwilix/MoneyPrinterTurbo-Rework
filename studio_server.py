@@ -71,6 +71,7 @@ class OpenMontageTopicRequest(BaseModel):
     custom_topic: Optional[str] = None
     duration: Optional[str] = "30–45 saniye"
     scene_count: Optional[int] = 5
+    screen_title: Optional[bool] = False
 
 
 class ChatMessage(BaseModel):
@@ -598,7 +599,7 @@ Lütfen bu araç ve kaplamaya özel, hem Türkçe hem İngilizce viral CarTok ba
         }
 
 
-def get_fallback_openmontage_topics(focus: str, duration: str, scene_count: int, custom_req: str = None) -> dict:
+def get_fallback_openmontage_topics(focus: str, duration: str, scene_count: int, custom_req: str = None, screen_title: bool = False) -> dict:
     stage_words_map = {3: "üç", 4: "dört", 5: "beş", 6: "altı", 7: "yedi"}
     sw = stage_words_map.get(scene_count, f"{scene_count}")
 
@@ -692,12 +693,13 @@ def get_fallback_openmontage_topics(focus: str, duration: str, scene_count: int,
             title = b_title
             topic_req = b_req
 
-        # KATIKURAL: Kullanıcının istediği birebir yeni şablon
+        # KATIKURAL: Kullanıcının istediği şablon (Ekran başlığı isteğe bağlı)
+        title_clause = "Her sahne için 2–4 kelimelik kısa ekran başlığı oluştur. " if screen_title else ""
         subj = (
             f"{clean_topic_name}'ni {duration}lik Türkçe bir videoda anlat. "
             f"{sw.capitalize()} aşama kullan: {stage_desc}. "
             f"Her aşamada anlatılan özelliği doğrudan gösteren uygun stok görüntü, açık arşiv materyali veya bilimsel canlandırma kullan. "
-            f"Her sahne için 2–4 kelimelik kısa ekran başlığı oluştur. "
+            f"{title_clause}"
             f"Bilgi uydurma, görüntü ile anlatım birbiriyle uyumlu olsun. "
             f"Videonun sonunda izleyiciden abone olmasını iste."
         )
@@ -719,6 +721,7 @@ def get_fallback_openmontage_topics(focus: str, duration: str, scene_count: int,
 def generate_openmontage_topics(req: OpenMontageTopicRequest):
     scene_count = req.scene_count or 5
     duration = (req.duration or "30–45 saniye").strip()
+    screen_title_enabled = bool(req.screen_title)
 
     stage_words_map = {3: "üç", 4: "dört", 5: "beş", 6: "altı", 7: "yedi"}
     stage_word = stage_words_map.get(scene_count, f"{scene_count}")
@@ -727,6 +730,9 @@ def generate_openmontage_topics(req: OpenMontageTopicRequest):
     topic_clean = (req.custom_topic or "").strip()
     focus = topic_clean if topic_clean else cat_clean
 
+    screen_title_subj_clause = " Her sahne için 2–4 kelimelik kısa ekran başlığı oluştur." if screen_title_enabled else ""
+    screen_title_req_clause = "- Kural: Her sahneye 2-4 kelimelik kısa ekran başlığı ekle, gereksiz sinematik edebiyat yapma, sonda abone ol çağrısı ekle." if screen_title_enabled else "- Kural: Ekran başlığı ekleme, gereksiz sinematik edebiyat yapma, sonda abone ol çağrısı ekle."
+
     system_prompt = f"""Sen YouTube Shorts, TikTok ve Instagram Reels için viral adım adım video stratejistisin.
 Görevin: Kullanıcının verdiği kategori ve konuya göre, OpenMontage motorunun {scene_count} sahneli Akıllı Sahne Planı (Storyboard) üretimine tam uygun 5 adet yapılandırılmış "Video Konusu" (Topic Prompt) ve her konuya özel "Yönetmen Metni" (Özel Senaryo Notları) hazırlamaktır.
 
@@ -734,16 +740,21 @@ DİKKAT VE KESİN KURAL:
 Kullanıcıya uzun bir senaryo (seslendirme metni) ASLA YAZMA! Yalnızca MPT WebUI'ın "Video Konusu" alanına yapıştırılacak yapılandırılmış konu istemini üret!
 
 HER VİDEO KONUSU İÇİN KESİNLİKLE ŞU FORMATI BİREBİR KULLAN:
-"[Konu Başlığı/İşlem]'ni {duration}lik Türkçe bir videoda anlat. {stage_word.capitalize()} aşama kullan: [1. Aşama], [2. Aşama], ... ve [{scene_count}. Aşama]. Her aşamada anlatılan özelliği doğrudan gösteren uygun stok görüntü, açık arşiv materyali veya bilimsel canlandırma kullan. Her sahne için 2–4 kelimelik kısa ekran başlığı oluştur. Bilgi uydurma, görüntü ile anlatım birbiriyle uyumlu olsun. Videonun sonunda izleyiciden abone olmasını iste."
+"[Konu Başlığı/İşlem]'ni {duration}lik Türkçe bir videoda anlat. {stage_word.capitalize()} aşama kullan: [1. Aşama], [2. Aşama], ... ve [{scene_count}. Aşama]. Her aşamada anlatılan özelliği doğrudan gösteren uygun stok görüntü, açık arşiv materyali veya bilimsel canlandırma kullan.{screen_title_subj_clause} Bilgi uydurma, görüntü ile anlatım birbiriyle uyumlu olsun. Videonun sonunda izleyiciden abone olmasını iste."
 
 YÖNETMEN METNİ (custom_script_requirements) KURALI:
-ASLA tüm kartlara tek tip sabit bir metin yazma! Her konunun 'custom_script_requirements' alanı doğrudan o konunun atmosferine, çekim tarzına, ses tonuna, stok/canlandırma yönlendirmesine ve {duration} hedefine özel detaylı yönetmen direktifi olmalıdır!
+ASLA tüm kartlara tek tip sabit bir metin yazma! Her konunun 'custom_script_requirements' alanı doğrudan o konunun atmosferine, çekim tarzına, ses tonuna, stok/canlandırma yönlendirmesine ve {duration} hedefine özel en fazla 3-4 maddelik hap bilgi direktif olmalıdır:
+- Süre & Format: 9:16 dikey, {stage_word.capitalize()} sahne, toplam {duration} (sahne başı ~6-8 sn).
+- Ses Tonu: [Konunun atmosferine uygun ses tonu: samimi, dinamik veya öğretici].
+- Görsel Tema: [Stok motorunun kolayca bulabileceği 3-4 somut konsept ve anahtar kelime].
+{screen_title_req_clause}
+ASLA uzun paragraflar, lens/kamera açıları veya edebiyat yazma!
 
 Her konu kartı için:
 1. 'title': Çarpıcı ve net konu başlığı (Emoji ile).
 2. 'hook': 1 cümlelik merak uyandırıcı açıklama.
 3. 'video_subject': Yukarıdaki {scene_count} aşamalı katı şablona tam uyan konu istemi.
-4. 'custom_script_requirements': O konuya ÖZEL hazırlanmış detaylı Yönetmen Metni (Özel Senaryo Notları).
+4. 'custom_script_requirements': O konuya ÖZEL hazırlanmış 3-4 maddelik hap Yönetmen Metni (Özel Senaryo Notları).
 5. 'paragraph_number': {scene_count}
 6. 'duration': "{duration}"
 
@@ -777,7 +788,7 @@ Yalnızca geçerli JSON döndür."""
         pass
 
     # Kaliteli ve dinamik fallback listesi
-    return get_fallback_openmontage_topics(focus, duration, scene_count)
+    return get_fallback_openmontage_topics(focus, duration, scene_count, screen_title=screen_title_enabled)
 
 
 @app.post("/api/chat-assistant")
@@ -806,14 +817,21 @@ CEVAP FORMATIN:
 
 ### 📌 1. Video Konusu (MPT İçin)
 ```text
-[KONUYU] {SÜRE}lik Türkçe bir videoda anlat. {AŞAMA SAYISI YAZIYLA} aşama kullan: [1. aşama], [2. aşama], ... ve [{N}. aşama]. Her aşamada anlatılan özelliği doğrudan gösteren uygun stok görüntü, açık arşiv materyali veya bilimsel canlandırma kullan. Her sahne için 2–4 kelimelik kısa ekran başlığı oluştur. Bilgi uydurma, görüntü ile anlatım birbiriyle uyumlu olsun. Videonun sonunda izleyiciden abone olmasını iste.
+[KONUYU] {SÜRE}lik Türkçe bir videoda anlat. {AŞAMA SAYISI YAZIYLA} aşama kullan: [1. aşama], [2. aşama], ... ve [{N}. aşama]. Her aşamada anlatılan özelliği doğrudan gösteren uygun stok görüntü, açık arşiv materyali veya bilimsel canlandırma kullan. Bilgi uydurma, görüntü ile anlatım birbiriyle uyumlu olsun. Videonun sonunda izleyiciden abone olmasını iste.
 ```
 
 ### 🎬 2. Yönetmen Metni (MPT İçin)
 ```text
-[Bu videoya, konunun türüne ve sahnelere özel detaylı yönetmen direktifleri: Ses tonu, görsel stil, kamera açıları, stok ve canlandırma kuralları, tempo ve toplam {SÜRE} hedefi]
+- Süre & Format: 9:16 dikey, {AŞAMA SAYISI YAZIYLA} sahne, toplam {SÜRE} (sahne başı ~6-8 sn).
+- Ses Tonu: [Konuya uygun ses tonu: samimi, merak uyandırıcı, sade ve akıcı Türkçe].
+- Görsel Tema: [Stok video motorunun kolayca bulabileceği 3-4 somut konsept ve anahtar kelime].
+- Kural: Gereksiz sinematik edebiyat yapma, sonda abone ol çağrısı ekle.
 ```
 
+EKRAN BAŞLIĞI KURALI (KESİNLİKLE DİKKAT):
+Kullanıcı mesajında açıkça "ekran başlığı", "başlık olsun", "başlık ekle" vb. bir istekte BULUNMADIKÇA, Video Konusu ve Yönetmen Metni içerisine ASLA "ekran başlığı" veya "ekran başlığı oluştur" kuralı YAZMA! Yalnızca kullanıcı özellikle söylerse ekle.
+
+ÖNEMLİ KURAL: Yönetmen metnini ASLA uzun paragraflar, kamera açıları veya edebiyat şeklinde yazma! MPT motorunun en iyi anlayacağı şekilde tam olarak yukarıdaki gibi en fazla 3-4 maddelik hap bilgi olarak yaz.
 Yukarıdaki iki kutu dışında ASLA başka bölüm, sahne planı listesi veya ek döküm ekleme!"""
 
     history_context = ""
@@ -1054,6 +1072,17 @@ def index_page():
             <option class="bg-zinc-900 text-zinc-100" value="5" selected>5 Sahne</option>
             <option class="bg-zinc-900 text-zinc-100" value="6">6 Sahne</option>
             <option class="bg-zinc-900 text-zinc-100" value="7">7 Sahne</option>
+          </select>
+        </div>
+
+        <!-- Ekran Başlığı (Açık / Kapalı) -->
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-900/90 border border-zinc-800/80 rounded-xl text-xs">
+          <i class="fa-solid fa-heading text-zinc-400 text-[11px]"></i>
+          <span class="text-zinc-400 text-[11px] font-medium hidden sm:inline">Ekran Başlığı:</span>
+          <select id="select-screen-title" onchange="onDurationOrSceneChange()" 
+                  class="bg-zinc-900 text-zinc-100 dark:bg-zinc-900 dark:text-zinc-100 text-xs font-bold px-1.5 py-0.5 rounded border border-zinc-700/60 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer">
+            <option class="bg-zinc-900 text-zinc-100" value="kapali" selected>Kapalı</option>
+            <option class="bg-zinc-900 text-zinc-100" value="acik">Açık</option>
           </select>
         </div>
 
@@ -1680,14 +1709,17 @@ def index_page():
     let currentOmLoadedTopics = [];
     let currentDuration = "30–45 saniye";
     let currentSceneCount = 5;
+    let currentIncludeScreenTitle = false;
     let chatHistory = [];
     let isChatSending = false;
 
     function onDurationOrSceneChange() {
       const dSel = document.getElementById('select-target-duration');
       const sSel = document.getElementById('select-scene-count');
+      const tSel = document.getElementById('select-screen-title');
       if (dSel) currentDuration = dSel.value;
       if (sSel) currentSceneCount = parseInt(sSel.value, 10) || 5;
+      if (tSel) currentIncludeScreenTitle = (tSel.value === 'acik');
 
       const c1 = document.getElementById('card-1-title');
       const c2 = document.getElementById('card-2-title');
@@ -1705,7 +1737,8 @@ def index_page():
       if (descDur) descDur.innerText = `${currentDuration}lik`;
       if (descScn) descScn.innerText = `${currentSceneCount} aşamalı`;
       if (genBtnText) genBtnText.innerText = `${currentSceneCount} Aşamalı Video Konusu Üret`;
-      if (subInfo) subInfo.innerText = `Paragraf: ${currentSceneCount} • Süre: ${currentDuration} • Ekran Başlıkları: 2-4 kelime`;
+      const titleStatusText = currentIncludeScreenTitle ? 'Ekran Başlıkları: 2-4 kelime' : 'Ekran Başlıkları: Kapalı';
+      if (subInfo) subInfo.innerText = `Paragraf: ${currentSceneCount} • Süre: ${currentDuration} • ${titleStatusText}`;
 
       if (currentOmLoadedTopics && currentOmLoadedTopics.length > 0) {
         renderOpenMontageTopics(currentOmLoadedTopics);
@@ -4047,11 +4080,12 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       }
       showToast(`${currentSceneCount} aşamalı video konuları hazırlanıyor...`, "info");
 
+      const titleDesc = currentIncludeScreenTitle ? ', 2-4 kelimelik ekran başlıkları' : '';
       container.innerHTML = `
         <div class="glass-panel rounded-2xl p-16 text-center text-zinc-400">
           <i class="fa-solid fa-circle-notch fa-spin text-3xl text-purple-400 mb-3"></i>
           <h4 class="text-sm font-bold text-white">${currentSceneCount} Aşamalı Video Konuları Hazırlanıyor...</h4>
-          <p class="text-xs text-zinc-500 mt-1">${currentDuration} süre, ${currentSceneCount} sahne, 2-4 kelimelik ekran başlıkları ve yönetmen metni yapılandırılıyor.</p>
+          <p class="text-xs text-zinc-500 mt-1">${currentDuration} süre, ${currentSceneCount} sahne${titleDesc} ve yönetmen metni yapılandırılıyor.</p>
         </div>
       `;
 
@@ -4064,7 +4098,8 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
             category: currentOmCategory,
             custom_topic: customTopic,
             duration: currentDuration,
-            scene_count: currentSceneCount
+            scene_count: currentSceneCount,
+            screen_title: currentIncludeScreenTitle
           })
         });
 
@@ -4112,6 +4147,27 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
         const scCount = t.paragraph_number || currentSceneCount || 5;
         const durText = t.duration || currentDuration || "30–45 saniye";
 
+        let displaySubject = t.video_subject || '';
+        let displayReq = t.custom_script_requirements || '';
+
+        if (!currentIncludeScreenTitle) {
+          displaySubject = displaySubject.replace(/Her sahne için 2[–-]4 kelimelik kısa ekran başlığı oluştur\.\s*/gi, '');
+          displaySubject = displaySubject.replace(/Her sahneye 2[–-]4 kelimelik kısa ekran başlığı oluştur\.\s*/gi, '');
+          displayReq = displayReq.replace(/- Kural: Her sahneye 2[–-]4 kelimelik kısa ekran başlığı ekle, /gi, '- Kural: ');
+          displayReq = displayReq.replace(/Her sahneye 2[–-]4 kelimelik kısa ekran başlığı ekle[,\.]?\s*/gi, '');
+        } else {
+          if (!displaySubject.includes('ekran başlığı')) {
+            displaySubject = displaySubject.replace('Bilgi uydurma', 'Her sahne için 2–4 kelimelik kısa ekran başlığı oluştur. Bilgi uydurma');
+          }
+          if (!displayReq.includes('ekran başlığı')) {
+            if (displayReq.includes('- Kural:')) {
+              displayReq = displayReq.replace('- Kural:', '- Kural: Her sahneye 2-4 kelimelik kısa ekran başlığı ekle,');
+            } else {
+              displayReq += ' Her sahneye 2-4 kelimelik kısa ekran başlığı ekle.';
+            }
+          }
+        }
+
         const card = document.createElement('div');
         card.className = "glass-panel rounded-2xl p-6 shadow-xl border border-purple-900/30 space-y-4 hover:border-purple-500/50 transition";
         card.innerHTML = `
@@ -4149,7 +4205,7 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
                   <i class="fa-regular fa-copy"></i> Konuyu Kopyala
                 </button>
               </div>
-              <p id="om-subject-${idx}" class="text-xs text-zinc-200 leading-relaxed bg-zinc-950 p-3 rounded-lg border border-zinc-800 select-all font-normal">${escapeHtml(t.video_subject)}</p>
+              <p id="om-subject-${idx}" class="text-xs text-zinc-200 leading-relaxed bg-zinc-950 p-3 rounded-lg border border-zinc-800 select-all font-normal">${escapeHtml(displaySubject)}</p>
             </div>
 
             <!-- Box 2: Yönetmen Metni (Özel Senaryo Notları) -->
@@ -4163,7 +4219,7 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
                   <i class="fa-regular fa-copy"></i> Yönetmen Metnini Kopyala
                 </button>
               </div>
-              <p id="om-req-${idx}" class="text-xs text-zinc-200 leading-relaxed bg-zinc-950 p-3 rounded-lg border border-zinc-800 select-all font-normal">${escapeHtml(t.custom_script_requirements)}</p>
+              <p id="om-req-${idx}" class="text-xs text-zinc-200 leading-relaxed bg-zinc-950 p-3 rounded-lg border border-zinc-800 select-all font-normal">${escapeHtml(displayReq)}</p>
             </div>
           </div>
 
@@ -4409,17 +4465,45 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
       if (!text) return { videoSubject, scriptReq };
 
       try {
-        const subRegex1 = new RegExp("###\\s*📌\\s*1\\.\\s*Video Konusu[^\\n]*\\n+```(?:text)?\\n([\\s\\S]*?)```", "i");
-        const subRegex2 = new RegExp("###\\s*📌\\s*1\\.\\s*Video Konusu[^\\n]*\\n+([\\s\\S]*?)(?=###|\\n\\n[A-Z]|$)", "i");
-        const mSub = text.match(subRegex1) || text.match(subRegex2);
-        if (mSub) videoSubject = mSub[1].trim();
+        const subMarker = "1. Video Konusu";
+        const reqMarker = "2. Yönetmen Metni";
+        
+        const subPos = text.indexOf(subMarker);
+        const reqPos = text.indexOf(reqMarker);
 
-        const reqRegex1 = new RegExp("###\\s*🎬\\s*2\\.\\s*Yönetmen Metni[^\\n]*\\n+```(?:text)?\\n([\\s\\S]*?)```", "i");
-        const reqRegex2 = new RegExp("###\\s*🎬\\s*2\\.\\s*Yönetmen Metni[^\\n]*\\n+([\\s\\S]*?)(?=###|\\n\\n[A-Z]|$)", "i");
-        const mReq = text.match(reqRegex1) || text.match(reqRegex2);
-        if (mReq) scriptReq = mReq[1].trim();
+        if (subPos !== -1) {
+          const afterSub = reqPos > subPos ? text.substring(subPos + subMarker.length, reqPos) : text.substring(subPos + subMarker.length);
+          const codeStart = afterSub.indexOf("```");
+          if (codeStart !== -1) {
+            const contentStart = afterSub.indexOf("\\n", codeStart) + 1;
+            const codeEnd = afterSub.indexOf("```", contentStart);
+            if (codeEnd !== -1) {
+              videoSubject = afterSub.substring(contentStart, codeEnd).trim();
+            } else {
+              videoSubject = afterSub.substring(contentStart).trim();
+            }
+          } else {
+            videoSubject = afterSub.replace(/^[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ\[]+/, '').trim();
+          }
+        }
+
+        if (reqPos !== -1) {
+          const afterReq = text.substring(reqPos + reqMarker.length);
+          const codeStart = afterReq.indexOf("```");
+          if (codeStart !== -1) {
+            const contentStart = afterReq.indexOf("\\n", codeStart) + 1;
+            const codeEnd = afterReq.indexOf("```", contentStart);
+            if (codeEnd !== -1) {
+              scriptReq = afterReq.substring(contentStart, codeEnd).trim();
+            } else {
+              scriptReq = afterReq.substring(contentStart).trim();
+            }
+          } else {
+            scriptReq = afterReq.replace(/^[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ\[]+/, '').trim();
+          }
+        }
       } catch (err) {
-        console.warn("Regex block extraction error:", err);
+        console.warn("Block extraction error:", err);
       }
 
       return { videoSubject, scriptReq };
@@ -4428,20 +4512,58 @@ Ultra gerçekçi 8K sinematografi, ateş ve karanlık kontrastı, fotogerçekçi
     function formatChatMessage(text) {
       if (!text) return '';
       let clean = text;
-      try {
-        const planIdx = clean.search(new RegExp("###\\s*📋\\s*Sahne Planı", "i"));
-        if (planIdx !== -1) {
-          clean = clean.substring(0, planIdx).trim();
-        }
-      } catch (_) {}
+      const planIdx = clean.indexOf("### 📋 Sahne Planı");
+      if (planIdx !== -1) {
+        clean = clean.substring(0, planIdx).trim();
+      }
+      const planIdx2 = clean.indexOf("### Sahne Planı");
+      if (planIdx2 !== -1) {
+        clean = clean.substring(0, planIdx2).trim();
+      }
 
-      return escapeHtml(clean)
-        .replace(new RegExp("### (.*?)\\n", "g"), '<h4 class="text-xs font-bold text-zinc-200 mt-2.5 mb-1 flex items-center gap-1.5">$1</h4>')
-        .replace(new RegExp("```(?:text)?\\n([\\s\\S]*?)```", "g"), '<pre class="p-3 bg-zinc-950/80 rounded-xl border border-zinc-800/80 text-[11px] text-zinc-300 font-mono overflow-x-auto whitespace-pre-wrap select-all shadow-inner">$1</pre>')
-        .replace(new RegExp("\\*\\*(.*?)\\*\\*", "g"), '<strong class="text-white font-bold">$1</strong>')
-        .replace(new RegExp("^- (.*?)$", "gm"), '<div class="flex items-start gap-1.5 text-[11px] text-zinc-300 ml-1"><span class="text-purple-400">•</span><span>$1</span></div>')
-        .replace(new RegExp("\\n\\n", "g"), '<div class="h-2"></div>')
-        .replace(new RegExp("\\n", "g"), '<br>');
+      const parts = clean.split("```");
+      let formatted = "";
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2 === 1) {
+          let codeContent = parts[i];
+          if (codeContent.startsWith("text\\n") || codeContent.startsWith("text\\r\\n")) {
+            codeContent = codeContent.substring(codeContent.indexOf("\\n") + 1);
+          }
+          formatted += '<pre class="p-3 bg-zinc-950/80 rounded-xl border border-zinc-800/80 text-[11px] text-zinc-300 font-mono overflow-x-auto whitespace-pre-wrap select-all shadow-inner my-2">' + escapeHtml(codeContent.trim()) + '</pre>';
+        } else {
+          let partText = escapeHtml(parts[i]);
+          const lines = partText.split("\\n");
+          const processedLines = lines.map(line => {
+            const trimmed = line.trim();
+            if (trimmed.startsWith("###")) {
+              const hTitle = trimmed.replace(/^#+\\s*/, '');
+              return '<h4 class="text-xs font-bold text-zinc-200 mt-3 mb-1.5 flex items-center gap-1.5">' + hTitle + '</h4>';
+            }
+            if (trimmed.startsWith("- ")) {
+              return '<div class="flex items-start gap-1.5 text-[11px] text-zinc-300 ml-1"><span class="text-violet-400">•</span><span>' + trimmed.substring(2) + '</span></div>';
+            }
+            return line;
+          });
+          partText = processedLines.join("\\n");
+          
+          const boldParts = partText.split("**");
+          if (boldParts.length > 1) {
+            let boldFormatted = "";
+            for (let b = 0; b < boldParts.length; b++) {
+              if (b % 2 === 1) {
+                boldFormatted += '<strong class="text-white font-bold">' + boldParts[b] + '</strong>';
+              } else {
+                boldFormatted += boldParts[b];
+              }
+            }
+            partText = boldFormatted;
+          }
+          
+          partText = partText.split("\\r\\n").join("\\n").split("\\n\\n").join("@@DNL@@").split("\\n").join("<br>").split("@@DNL@@").join('<div class="h-2"></div>');
+          formatted += partText;
+        }
+      }
+      return formatted;
     }
 
     // ==========================================

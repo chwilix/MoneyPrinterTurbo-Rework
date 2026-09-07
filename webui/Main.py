@@ -2950,6 +2950,7 @@ def reset_subtitle_settings():
         "rounded_subtitle_background"
     ]
     _set_stable_widget_value("subtitle_style_select", defaults["subtitle_style"])
+    _set_stable_widget_value("om_subtitle_style_select", defaults["subtitle_style"])
     st.session_state["highlight_color_picker"] = defaults["highlight_color"]
 
     # 同步会持久化的 UI 选项，确保恢复后刷新页面仍保持默认设置。
@@ -7371,11 +7372,40 @@ def _render_subtitle_settings(panel, params):
                     "font_name", DEFAULT_SUBTITLE_SETTINGS["font_name"]
                 )
                 params.font_name = saved_font_name or "MicrosoftYaHeiBold.ttc"
-                params.subtitle_style = "karaoke"
                 params.stroke_width = 1.5
                 params.stroke_color = "#000000"
                 params.text_background_color = False
                 params.rounded_subtitle_background = False
+
+                om_subtitle_styles = [
+                    ("🎤 1. Dinamik Karaoke (Klasik Vurgu)", "karaoke"),
+                    ("💥 2. MrBeast Pop (Büyük & Vurucu Zıplama)", "mrbeast"),
+                    ("⚡ 3. Hormozi Energy (Büyük Harf & Rozet)", "hormozi"),
+                ]
+                saved_subtitle_style = config.ui.get(
+                    "subtitle_style", "karaoke"
+                )
+                if saved_subtitle_style not in ["karaoke", "mrbeast", "hormozi"]:
+                    saved_subtitle_style = "karaoke"
+
+                saved_style_index = 0
+                for i, (_, s_value) in enumerate(om_subtitle_styles):
+                    if s_value == saved_subtitle_style:
+                        saved_style_index = i
+                        break
+
+                selected_subtitle_style = stable_selectbox(
+                    tr("Subtitle Style"),
+                    options=[value for _, value in om_subtitle_styles],
+                    default_value=om_subtitle_styles[saved_style_index][1],
+                    key="om_subtitle_style_select",
+                    format_func=lambda value: dict(
+                        (v, label) for label, v in om_subtitle_styles
+                    ).get(value, value),
+                    disabled=subtitle_settings_disabled,
+                )
+                params.subtitle_style = selected_subtitle_style
+                _set_runtime_config("ui", "subtitle_style", params.subtitle_style)
 
                 subtitle_positions = [
                     (tr("Top"), "top"),
@@ -7453,8 +7483,10 @@ def _render_subtitle_settings(panel, params):
                     st.caption(tr("Highlight Color Help"))
 
                 st.info(
-                    "✨ **OpenMontage Remotion Altyazı:**\n\n"
-                    "Shorts tarzı dinamik kelime vurgusu (karaoke), yumuşak gölgelendirme ve modern tipografi otomatik uygulanır."
+                    "✨ **OpenMontage Remotion Altyazı Stilleri:**\n\n"
+                    "• 🎤 **Karaoke (Varsayılan):** Akıcı kelime kelime yanan, arka plan korumalı klasik tarz.\n"
+                    "• 💥 **MrBeast Pop:** 2-3 kelimelik, kalın siyah konturlu, 3D gölgeli ve hafif açıyla zıplayan viral pop tarzı.\n"
+                    "• ⚡ **Hormozi Energy:** 1-2 kelimelik, tamamen BÜYÜK HARFLERLE ve aktif kelimede parlak neon rozet kutulu yüksek enerjili tarz."
                 )
 
                 with st.container(key="subtitle_reset_action_row"):

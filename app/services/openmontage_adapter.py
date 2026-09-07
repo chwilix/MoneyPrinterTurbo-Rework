@@ -749,6 +749,20 @@ def build_remotion_props(
     caption_color = getattr(params, "text_fore_color", "#FFFFFF") or "#FFFFFF"
     caption_position = getattr(params, "subtitle_position", "bottom") or "bottom"
 
+    subtitle_style = str(getattr(params, "subtitle_style", "karaoke") or "karaoke").strip().lower()
+    if subtitle_style not in ["karaoke", "mrbeast", "hormozi"]:
+        subtitle_style = "karaoke"
+
+    words_per_page = 4
+    if subtitle_style == "mrbeast":
+        words_per_page = 3
+        if font_size in [52, 60]:
+            font_size = 58
+    elif subtitle_style == "hormozi":
+        words_per_page = 2
+        if font_size in [52, 60]:
+            font_size = 64
+
     total_frames = max(30, int(math.ceil(audio_duration * FPS)))
 
     props = {
@@ -758,12 +772,13 @@ def build_remotion_props(
         "bgmSrc": resolved_bgm_src,
         "bgmVolume": bgm_volume,
         "captions": captions,
-        "wordsPerPage": 4,
+        "wordsPerPage": words_per_page,
         "fontSize": font_size,
         "highlightColor": highlight_color,
         "captionColor": caption_color,
         "captionBackgroundColor": "rgba(0, 0, 0, 0.65)",
         "captionPosition": caption_position,
+        "subtitleStyle": subtitle_style,
         "aspect": aspect,
         "durationInFrames": total_frames,
         "enableScreenText": getattr(params, "openmontage_screen_text_enabled", True),

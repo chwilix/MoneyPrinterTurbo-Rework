@@ -18,7 +18,7 @@ import { wipe } from "@remotion/transitions/wipe";
 import { flip } from "@remotion/transitions/flip";
 import { loadFont } from "@remotion/google-fonts/Montserrat";
 import { resolveAsset } from "./lib/resolveAsset";
-import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
+import { CaptionOverlay, WordCaption, SubtitleStyleType } from "./components/CaptionOverlay";
 import {
   MotionGraphicOverlay,
   MotionGraphicData,
@@ -74,6 +74,7 @@ export interface MPTShortsProps extends Record<string, unknown> {
   captionBackgroundColor?: string;
   captionPosition?: "bottom" | "center" | "top";
   bottomPadding?: number;
+  subtitleStyle?: SubtitleStyleType;
   watermarkText?: string;
   watermarkPosition?: "top-right" | "top-left" | "bottom-right" | "bottom-left";
   watermarkOpacity?: number;
@@ -531,6 +532,7 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
   captionBackgroundColor = "rgba(0, 0, 0, 0.65)",
   captionPosition = "bottom",
   bottomPadding,
+  subtitleStyle = "karaoke",
   watermarkText,
   watermarkPosition = "top-right",
   watermarkOpacity = 0.55,
@@ -628,7 +630,7 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
         />
       )}
 
-      {/* 4. Animated Karaoke Captions Overlay */}
+      {/* 4. Animated Captions Overlay (Karaoke, MrBeast Pop, Hormozi Energy) */}
       {captions && captions.length > 0 && (
         <CaptionOverlay
           words={captions}
@@ -639,6 +641,7 @@ export const MPTShorts: React.FC<MPTShortsProps> = ({
           backgroundColor={captionBackgroundColor}
           position={captionPosition}
           bottomPadding={computedBottomPadding}
+          styleType={subtitleStyle}
         />
       )}
 
