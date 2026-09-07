@@ -37,8 +37,11 @@ Bu sürüm, standart stok video üreteçlerinin ötesine geçerek projeyi **API 
 2. **🎬 Yeni Nesil Profesyonel Kurgu Motoru (OpenMontage / Remotion):**
    * React tabanlı yeni nesil **OpenMontage (Remotion)** kurgu motoru.
    * Sinematik **Ken Burns** (yumuşak kamera zum/kaydırma), **Dinamik Sahne Geçişleri** (Fade, Slide, Wipe, Flip) ve tam ses-altyazı RMS enerji senkronizasyonu.
-3. **🎭 Kanal Stüdyosu PRO:**
-   * Karanlık Tarih, Korku & Paranormal, CarTok, Zanaat & Restorasyon gibi viral nişlerde tek tıkla kanca (hook), senaryo ve 5 aşamalı storyboard planları üretimi.
+   * **3 Farklı Altyazı Stili:** Ritmik Vurgulu Karaoke, Kalın Konturlu MrBeast Pop ve Neon Rozetli Hormozi Energy.
+3. **🎭 Kanal Stüdyosu PRO & AI Asistanı (Obsidian Dark UI):**
+   * Linear / Raycast esintili modern obsidian dark tasarım ve birleşik komut çubuğu (**Unified Command Toolbar**).
+   * Entegre **AI Asistanı & Chatbot (Codex Bridge - Port 8765)** ile serbest video fikirlerinden MPT uyumlu konu ve yönetmen notu üretimi.
+   * Dinamik **Hedef Süre (~30s, ~45s, ~60s)**, **Sahne Sayısı** ve **Ekran Başlığı (Açık/Kapalı)** kontrolleri.
 4. **🏛️ Backlot Studio PRO:**
    * Üretilen videoları, kapak görsellerini (thumbnail), alternatif sahneleri ve viral sosyal medya etiketlerini yönetebileceğiniz entegre medya merkezi.
 5. **🧠 Sıfır Maliyetli AI Desteği:**
@@ -75,7 +78,7 @@ Tüm videolar, modern sosyal medya algoritmalarına tam uyumlu **OpenMontage (Re
 | **Mimari** | React + Remotion tabanlı WebGL Render mimarisi |
 | **Kamera Hareketi** | Sinematik **Ken Burns** (Dinamik Zoom & Pan) |
 | **Sahne Geçişleri** | **Fade, Slide, Wipe, Flip** dinamik görsel efektler |
-| **Altyazı Tipi** | **Ritmik Kelime Vurgulu (Karaoke)** + Dengeli Çift Satır |
+| **Altyazı Stilleri** | **3 Farklı Stil:** Karaoke (Ritmik Vurgu), MrBeast Pop (3D Kontur & Zıplama), Hormozi Energy (Neon Rozetli) |
 | **Tipografi** | **Montserrat (Latin-Ext)** Türkçe karakter korumalı özel font |
 | **Hareketli Grafikler** | **Dinamik Sayaç Kartları (Stat)** & **Adım İlerleme Çubukları (Progress)** |
 | **Ses-Altyazı Senkronu** | **RMS Enerji Tabanlı Sessizlik Budama (Milisaniyelik Senkron)** |
@@ -91,9 +94,12 @@ Tüm videolar, modern sosyal medya algoritmalarına tam uyumlu **OpenMontage (Re
   <img src="docs/images/video_player_details.png" width="85%" alt="OpenMontage Video Oynatıcı ve Viral Kit" style="border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);" />
 </p>
 
-* **Hareketli Grafik Kartları:**
+* **Hareketli Grafik Kartları & Altyazı Stilleri:**
   * **Sayaç Kartı (Stat Card):** *"9 BAR BASINÇ"*, *"800°C ISI"* gibi dinamik metrik kartları.
   * **İlerleme Çubuğu (Progress Bar):** Sahne adımlarını gösteren dolan ilerleme göstergeleri (*1/4 · Hazırlık, 2/4 · Uygulama*).
+  * **🎤 Dinamik Karaoke:** Kelime kelime ritmik renk vurgusu ve dengeli çift satır yerleşimi.
+  * **💥 MrBeast Pop:** Kalın 3D siyah kontur, açılı zıplayan kelime animasyonları ve dikkat çekici sarı/beyaz kelime patlamaları.
+  * **⚡ Hormozi Energy:** Tamamı büyük harf (UPPERCASE) tipografi, neon rozet kutusu ve yüksek enerjili kanca temposu.
 
 <p align="center">
   <img src="docs/images/openmontage_stat_card.jpg" width="46%" alt="OpenMontage Sayaç Kartı" style="border-radius: 8px;" />
@@ -103,19 +109,37 @@ Tüm videolar, modern sosyal medya algoritmalarına tam uyumlu **OpenMontage (Re
 
 ---
 
-## 🎭 3. Kanal Stüdyosu PRO (Viral Niş & Kanca Fabrikası)
+## 🎭 3. Kanal Stüdyosu PRO (Obsidian Dark UI & Entegre AI Asistanı)
 
-Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler için özel olarak eğitilmiş konsept ve kanca üretecidir:
+Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler için özel olarak geliştirilmiş, modern ve sezgisel bir **fikir, senaryo ve yönetmen metni fabrikasıdır**:
 
 <p align="center">
-  <img src="docs/images/channel_studio_storyboard.png" width="98%" alt="Kanal Stüdyosu Storyboard Fabrikası" style="border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.3);" />
+  <img src="docs/images/channel_studio_topics_dark.png" width="98%" alt="Kanal Stüdyosu Obsidian Dark UI ve Konu Kartları" style="border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.35);" />
 </p>
 
-* **Desteklenen Nişler:**
-  * 🩸 **Karanlık Tarih & Gizem:** Çözülememiş olaylar, tuhaf savaşlar ve deli hükümdarlar.
-  * 👻 **Korku & Paranormal:** Terk edilmiş yerler, esrarengiz kayıplar.
-  * 🔨 **Zanaat & Restorasyon:** Ahşap masa yenileme, antika saat onarımı, deri cüzdan yapımı gibi adım adım 5 aşamalı görsel şölenler.
-  * 🏎️ **CarTok:** Lüks araçlar, modifiye ve motor incelemeleri.
+* **🌑 Obsidian Modern Dark UI:** Linear, Raycast ve Vercel tasarım dillerinden ilham alan modern koyu tema, cam efektli (glassmorphism) konu kartları ve üst kısımda birleşik komut çubuğu (**Unified Command Toolbar**).
+* **🎛️ Esnek Prodüksiyon Kontrolleri:**
+  * **Hedef Süre:** `~30 Saniye`, `~45 Saniye` veya `~60 Saniye` seçenekleriyle video ve seslendirme temposunu tam kontrol edin.
+  * **Sahne Sayısı:** 3, 4 veya 5 sahnelik dinamik hikaye kurgusu oluşturun.
+  * **Ekran Başlığı (Açık / Kapalı):** İsteğe bağlı olarak videonun ilk sahnesinde ekranda kalıcı kanca başlığı gösterip göstermemeyi tek tıkla seçin (Kapalı seçildiğinde başlık üretilmez ve video doğrudan aksiyonla başlar).
+  * **Zengin Niş Seçimi:** *Tarih & Keşif*, *Karanlık Tarih & Gizem*, *Korku & Paranormal*, *Zanaat & Restorasyon*, *CarTok* ve daha fazlası.
+* **📋 MPT Uyumlu Kompakt Yönetmen Notları:** Üretilen her konu kartı; sahne geçişlerini, görsel anahtar kelimeleri ve kurgu yönlendirmelerini içeren 3-4 maddelik temiz yönetmen notlarıyla birlikte gelir. Tek tıkla kopyalayabilir veya doğrudan MPT'ye gönderebilirsiniz.
+
+---
+
+### 💬 Entegre AI Stüdyo Asistanı (Chatbot)
+
+Arayüzün sağ alt köşesinde yer alan akıllı sohbet asistanı, kafanızdaki serbest video fikirlerini saniyeler içinde MoneyPrinterTurbo formatına dönüştürür:
+
+<p align="center">
+  <img src="docs/images/channel_studio_ai_chat.png" width="90%" alt="Kanal Stüdyosu AI Asistanı Chatbot" style="border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.35);" />
+</p>
+
+* **Serbest Fikir Danışmanlığı:** *"Bana güneş patlaması hakkında 45 saniyelik bir video fikri ver"* veya *"Restorasyon nişinde viral bir kanca yaz"* gibi doğal dille konuşun.
+* **Yapılandırılmış Çıktı:** Sohbet botu yanıtında **MPT İçin Video Konusu** ve **MPT İçin Yönetmen Metni** bloklarını ayrıştırılmış olarak sunar.
+* **Tek Tıkla Kopyalama:** Mesaj kartları üzerindeki **"Konuyu Kopyala"** ve **"Yönetmen Metnini Kopyala"** butonlarıyla içeriği anında panonuza alın ve doğrudan üretim formuna yapıştırın.
+* **Hızlı Öneri Çipleri (Quick Chips):** Popüler konu fikirlerini ve senaryo yönlendirmelerini tek tıkla başlatan pratik kısayollar.
+* **ChatGPT Plus (Codex 8765) & Gemini Desteği:** İster yerel Plus köprüsü üzerinden en yeni `gpt-5.6-sol` modelini, ister Google Gemini API'sini kullanın.
 
 ---
 
@@ -214,7 +238,7 @@ Geliştiriciler veya Linux kullanıcıları standart terminal adımlarını taki
 
 | Servis / Araç | Port | Başlatıcı / URL | Açıklama |
 | :--- | :--- | :--- | :--- |
-| **Kanal Stüdyosu PRO** | `8505` | `studio_ai.bat` | Viral Shorts/Reels niş ve storyboard fabrikası |
+| **Kanal Stüdyosu PRO** | `8505` | `studio_ai.bat` | Obsidian Dark UI, AI Chatbot ve viral Shorts/Reels fabrikası |
 | **Ana WebUI Stüdyosu** | `8501` | `webui.bat` (`http://localhost:8501`) | Ana video üretim motoru ve parametre ayarları |
 | **Backlot Studio PRO** | `8090` | `backlot.bat` (`http://localhost:8090/backlot/`) | Üretilen videolar, kapak stüdyosu ve klip düzenleyici |
 | **ChatGPT Codex Köprüsü** | `8765` | `codex_bridge.bat` | Sıfır maliyetli Plus/Pro senaryo köprüsü |
@@ -275,6 +299,7 @@ React ve Remotion tabanlı modern bir render mimarisine sahiptir:
   <li>Sinematik <b>Ken Burns</b> kamera zum ve kaydırma efektleri.</li>
   <li>Dinamik sahne geçişleri (<b>Fade, Slide, Wipe, Flip</b>).</li>
   <li>Milisaniyelik ses enerjisiyle (RMS) senkronize <b>kelime vurgulu (karaoke) altyazılar</b>.</li>
+  <li><b>3 Farklı Altyazı Stili:</b> Dinamik Karaoke, MrBeast Pop (3D kontur & pop) ve Hormozi Energy (neon rozet kutulu).</li>
   <li>Hareketli dinamik sayaç kartları (<b>Stat Card</b>) ve sahne ilerleme çubukları (<b>Progress Bar</b>).</li>
   <li>YouTube Shorts, TikTok ve Instagram Reels algoritmalarına %100 uyumluluk.</li>
 </ul>
