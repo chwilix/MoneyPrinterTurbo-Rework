@@ -3,7 +3,8 @@
 # ==============================================================================
 param(
     [string]$InstallDir = "",
-    [switch]$NoShortcuts
+    [switch]$NoShortcuts,
+    [switch]$NonInteractive
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -217,6 +218,8 @@ $doCreateShortcuts = $true
 if ($NoShortcuts) {
     $doCreateShortcuts = $false
     Write-Info "Masaustu kisayollari parametre ile atlandi (-NoShortcuts)."
+} elseif ($NonInteractive) {
+    $doCreateShortcuts = $true
 } else {
     Write-Host "Masaustune baslatma kisayollari eklensin mi? (E/H - Varsayilan: E):" -ForegroundColor Cyan
     Write-Host "  (Test yapiyorsaniz 'H' yazarak mevcut masaustu simgelerinizi tamamen koruyabilirsiniz)" -ForegroundColor DarkGray
@@ -270,7 +273,9 @@ if ($doCreateShortcuts) {
 }
 Write-Host ""
 
-$launch = Read-Host "Kanal Studyosu simdi baslatilsin mi? (E/H - Enter: Evet)"
-if ([string]::IsNullOrWhiteSpace($launch) -or $launch.ToUpper() -eq "E") {
-    Start-Process (Join-Path $InstallDir "studio_ai.bat")
+if (-not $NonInteractive) {
+    $launch = Read-Host "Kanal Studyosu simdi baslatilsin mi? (E/H - Enter: Evet)"
+    if ([string]::IsNullOrWhiteSpace($launch) -or $launch.ToUpper() -eq "E") {
+        Start-Process (Join-Path $InstallDir "studio_ai.bat")
+    }
 }

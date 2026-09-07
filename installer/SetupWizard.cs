@@ -514,7 +514,7 @@ namespace MoneyPrinterTurboMaxInstaller
                     string tempPs1 = Path.Combine(Path.GetTempPath(), "mpt_setup_wizard_" + Guid.NewGuid().ToString("N") + ".ps1");
                     File.WriteAllText(tempPs1, scriptContent, new UTF8Encoding(false));
 
-                    string args = string.Format("-NoProfile -ExecutionPolicy Bypass -File \"{0}\" -InstallDir \"{1}\"{2}",
+                    string args = string.Format("-NoProfile -ExecutionPolicy Bypass -File \"{0}\" -InstallDir \"{1}\"{2} -NonInteractive",
                         tempPs1,
                         installDir,
                         makeShortcuts ? "" : " -NoShortcuts");
@@ -564,7 +564,19 @@ namespace MoneyPrinterTurboMaxInstaller
                     {
                         if (!string.IsNullOrEmpty(e.Data))
                         {
-                            AppendLog("[UYARI/HATA] " + e.Data);
+                            string text = e.Data.Trim();
+                            if (text.StartsWith("+") || text.StartsWith("Audited") || text.StartsWith("Added") || text.StartsWith("Resolved") || text.StartsWith("Prepared") || text.StartsWith("Installed") || text.StartsWith("Cloning") || text.StartsWith("Updating"))
+                            {
+                                AppendLog("  [YÜKLENDİ] " + text);
+                            }
+                            else if (text.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("hata", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("fatal", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                AppendLog("[HATA] " + text);
+                            }
+                            else
+                            {
+                                AppendLog("  " + text);
+                            }
                         }
                     };
 
