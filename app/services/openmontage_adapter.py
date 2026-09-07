@@ -248,6 +248,20 @@ def parse_subtitles_to_words(
     return captions
 
 
+def _normalize_host_path(file_path: str) -> str:
+    """Normalizes container paths (/MoneyPrinterTurbo/...) or relative paths to host absolute paths."""
+    if not file_path:
+        return ""
+    if file_path.startswith("/MoneyPrinterTurbo/"):
+        rel = file_path[len("/MoneyPrinterTurbo/"):].lstrip("/\\")
+        file_path = os.path.normpath(os.path.join(utils.root_dir(), rel))
+    elif not os.path.isabs(file_path):
+        candidate = os.path.normpath(os.path.join(utils.root_dir(), file_path))
+        if os.path.exists(candidate):
+            file_path = candidate
+    return file_path
+
+
 def _resolve_asset_to_remotion_src(
     file_path: str,
     task_public_dir: str,
@@ -258,6 +272,7 @@ def _resolve_asset_to_remotion_src(
     - Images & Audio -> base64 data URL (zero network/disk latency, works 100%)
     - Videos -> copied to engines/remotion-composer/public/tasks/{task_id}/...
     """
+    file_path = _normalize_host_path(file_path)
     if not file_path or not os.path.isfile(file_path):
         return ""
 
@@ -383,20 +398,34 @@ def build_scenes(
         if os.path.isfile(scene_mats_file):
             try:
                 with open(scene_mats_file, "r", encoding="utf-8") as smf:
-                    scene_mats_map = json.load(smf)
+                    raw_map = json.load(smf)
+                    for k, v in raw_map.items():
+                        if isinstance(v, list):
+                            scene_mats_map[str(k)] = [_normalize_host_path(p) for p in v if p]
+                        elif isinstance(v, str) and v:
+                            scene_mats_map[str(k)] = [_normalize_host_path(v)]
                 logger.info(f"[OpenMontage] Loaded scene_materials mapping: {len(scene_mats_map)} scenes locked")
             except Exception as e:
                 logger.warning(f"[OpenMontage] Failed reading scene_materials.json: {e}")
 
+        # Also normalize materials input list
+        normalized_materials = [_normalize_host_path(m) for m in materials if m]
+        if normalized_materials:
+            materials = normalized_materials
+            num_materials = len(materials)
+
         mats_per_scene: List[List[str]] = []
         if scene_mats_map:
             for i in range(plan_count):
-                if str(i) in scene_mats_map and scene_mats_map[str(i)]:
-                    mats_per_scene.append(scene_mats_map[str(i)])
-                elif i < num_materials:
+                mats = [p for p in scene_mats_map.get(str(i), []) if p and os.path.isfile(p)]
+                if mats:
+                    mats_per_scene.append(mats)
+                elif i < num_materials and os.path.isfile(materials[i]):
                     mats_per_scene.append([materials[i]])
-                else:
+                elif num_materials > 0:
                     mats_per_scene.append([materials[i % num_materials]])
+                else:
+                    mats_per_scene.append([])
         elif num_materials >= plan_count:
             cur = 0
             base = num_materials // plan_count
@@ -787,11 +816,20 @@ def _render_openmontage_local(
             json.dump(props, pf, ensure_ascii=False, indent=2)
 
         scenes_with_text = sum(1 for s in props["scenes"] if s.get("screenText"))
+        valid_scenes = [s for s in props.get("scenes", []) if s.get("src")]
         logger.info(
             f"OpenMontage props generated: {props_path} "
-            f"({len(props['scenes'])} scenes, {scenes_with_text} with on-screen text, "
+            f"({len(props['scenes'])} scenes, {len(valid_scenes)} valid with media, "
+            f"{scenes_with_text} with on-screen text, "
             f"{len(props['captions'])} words, duration={audio_duration:.1f}s)"
         )
+
+        if not valid_scenes:
+            logger.error(
+                f"[OpenMontage] No visual scenes with valid media files found for task {task_id}! "
+                f"Aborting Remotion render to prevent pitch black video output."
+            )
+            return False
 
         # Prepare Remotion render command
         output_file_abs = os.path.abspath(output_file).replace("\\", "/")

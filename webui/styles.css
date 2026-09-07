@@ -94,20 +94,25 @@ div[class*="st-key-voice_mode_control"] [role="radiogroup"] > button p {
 /* 顶部品牌区将项目名和弱化版本号放在同一基线。项目名称仍是页面唯一的 h1；
    版本号本身作为项目链接，避免增加独立图标而干扰标题的视觉层级。 */
 .mpt-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
     min-width: 0;
     margin: 0;
     padding: 0;
     color: inherit;
     line-height: 1.15;
+    flex-wrap: wrap;
 }
 
 /* Streamlit 会在自定义 h1 内增加一层文本容器，实际的行内布局需要作用在
    这层容器上，才能稳定控制项目名和版本号的间距。 */
 .mpt-brand > span:first-child {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.65rem;
     min-width: 0;
+    flex-wrap: wrap;
 }
 
 .mpt-brand__name {
@@ -806,6 +811,72 @@ div[data-testid="stSelectbox"] div[data-baseweb="select"] {
     }
     .mpt-stepper-grid {
         grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* =========================================================================
+   Sistem Canlı Durum Rozetleri (ChatGPT 8765, Fooocus RTX 7865)
+   ========================================================================= */
+.mpt-status-container {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: 0.85rem;
+    vertical-align: middle;
+}
+
+.mpt-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.22rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: all 0.25s ease-in-out;
+    user-select: none;
+    cursor: default;
+    border-width: 1px;
+    border-style: solid;
+}
+
+.mpt-status-pill.is-active {
+    background-color: rgba(6, 78, 59, 0.45);
+    border-color: #059669;
+    color: #34d399;
+}
+
+.mpt-status-pill.is-active .mpt-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #34d399;
+    box-shadow: 0 0 8px #34d399;
+    display: inline-block;
+    animation: mpt-glow 2.5s infinite ease-in-out;
+}
+
+.mpt-status-pill.is-inactive {
+    background-color: #18181b;
+    border-color: #27272a;
+    color: #71717a;
+}
+
+.mpt-status-pill.is-inactive .mpt-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #52525b;
+    display: inline-block;
+}
+
+@keyframes mpt-glow {
+    0%, 100% {
+        box-shadow: 0 0 5px #34d399;
+    }
+    50% {
+        box-shadow: 0 0 11px #34d399, 0 0 16px rgba(52, 211, 153, 0.35);
     }
 }
 

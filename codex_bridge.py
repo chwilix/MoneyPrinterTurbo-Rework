@@ -108,6 +108,16 @@ def generate_bridge_image(
 
 
 class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.end_headers()
+
     def do_GET(self):
         clean_path = self.path.split("?")[0]
         if clean_path in ("/ping", "/health"):
@@ -279,6 +289,25 @@ class CodexBridgeHandler(http.server.BaseHTTPRequestHandler):
 
                 if "storyboard_plan" in params_dict and not getattr(params_obj, "storyboard_plan", None):
                     setattr(params_obj, "storyboard_plan", params_dict["storyboard_plan"])
+
+                # Translate scene_materials.json in task_dir if present
+                task_dir = os.path.join(root_dir, "storage", "tasks", task_id)
+                sm_file = os.path.join(task_dir, "scene_materials.json")
+                if os.path.isfile(sm_file):
+                    try:
+                        with open(sm_file, "r", encoding="utf-8") as smf:
+                            sm_data = json.load(smf)
+                        translated_sm = {}
+                        for k, v in sm_data.items():
+                            if isinstance(v, list):
+                                translated_sm[k] = [_to_host(item) for item in v if item]
+                            elif isinstance(v, str) and v:
+                                translated_sm[k] = [_to_host(v)]
+                        with open(sm_file, "w", encoding="utf-8") as smf:
+                            json.dump(translated_sm, smf, ensure_ascii=False, indent=2)
+                        print(f"[Bridge - OpenMontage] scene_materials.json host yollarına dönüştürüldü ({len(translated_sm)} sahne)")
+                    except Exception as sm_err:
+                        print(f"[Bridge - OpenMontage] scene_materials.json dönüştürme uyarısı: {sm_err}")
 
                 success = openmontage_adapter._render_openmontage_local(
                     task_id=task_id,

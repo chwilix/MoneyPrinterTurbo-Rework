@@ -17,7 +17,10 @@ export function resolveAsset(src: string): string {
     return src;
   }
 
-  const withoutScheme = src.replace(/^file:\/\//i, "");
+  let withoutScheme = src.replace(/^file:\/\//i, "");
+  if (withoutScheme.startsWith("/MoneyPrinterTurbo/")) {
+    withoutScheme = withoutScheme.slice("/MoneyPrinterTurbo/".length);
+  }
   const clean = /^\/[A-Za-z]:[\\/]/.test(withoutScheme)
     ? withoutScheme.slice(1)
     : withoutScheme;

@@ -112,6 +112,131 @@ st.html(
         lockSelectboxes();
         const observer = new MutationObserver(lockSelectboxes);
         observer.observe(document.body, { childList: true, subtree: true });
+
+        // --- 1. Canlı Servis Durum Rozetleri (ChatGPT 8765, Fooocus RTX 7865) ---
+        async function checkMptServices() {
+            try {
+                const res = await fetch('http://127.0.0.1:8765/status?_t=' + Date.now(), { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    updateBadge('mpt-status-codex', true, 'ChatGPT (8765)', 'ChatGPT Codex Bridge: Aktif (Port 8765)');
+                    updateBadge('mpt-status-fooocus', !!data.fooocus_online, 'Fooocus RTX (7865)', !!data.fooocus_online ? 'Fooocus RTX 4050: Aktif (Port 7865)' : 'Fooocus RTX 4050: Çevrimdışı (Port 7865)');
+                } else {
+                    updateBadge('mpt-status-codex', false, 'ChatGPT (8765)', 'ChatGPT Codex Bridge: Çevrimdışı (Port 8765)');
+                    updateBadge('mpt-status-fooocus', false, 'Fooocus RTX (7865)', 'Fooocus RTX 4050: Çevrimdışı (Port 7865)');
+                }
+            } catch(e) {
+                updateBadge('mpt-status-codex', false, 'ChatGPT (8765)', 'ChatGPT Codex Bridge: Çevrimdışı (Port 8765)');
+                updateBadge('mpt-status-fooocus', false, 'Fooocus RTX (7865)', 'Fooocus RTX 4050: Çevrimdışı (Port 7865)');
+            }
+        }
+
+        function updateBadge(id, isOk, label, tip) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.className = 'mpt-status-pill ' + (isOk ? 'is-active' : 'is-inactive');
+            el.title = tip;
+            el.innerHTML = '<span class="mpt-status-dot"></span><span>' + label + '</span>';
+        }
+
+        if (!window.__mptStatusInterval) {
+            window.__mptStatusInterval = setInterval(checkMptServices, 3500);
+            setTimeout(checkMptServices, 500);
+        }
+
+        // --- 2. Tarayıcı Bildirim İzni ---
+        if ('Notification' in window && Notification.permission === 'default') {
+            const requestNotif = () => {
+                Notification.requestPermission();
+                document.removeEventListener('click', requestNotif);
+            };
+            document.addEventListener('click', requestNotif, { once: true });
+        }
+
+        // --- 3. Melodik Bildirim Zili (Web Audio API) ---
+        function playChime() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const now = ctx.currentTime;
+                
+                // Ton 1: D5 (587.33 Hz)
+                const osc1 = ctx.createOscillator();
+                const gain1 = ctx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(587.33, now);
+                gain1.gain.setValueAtTime(0.2, now);
+                gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc1.connect(gain1);
+                gain1.connect(ctx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.35);
+
+                // Ton 2: A5 (880 Hz)
+                const osc2 = ctx.createOscillator();
+                const gain2 = ctx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(880, now + 0.14);
+                gain2.gain.setValueAtTime(0.25, now + 0.14);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                osc2.connect(gain2);
+                gain2.connect(ctx.destination);
+                osc2.start(now + 0.14);
+                osc2.stop(now + 0.6);
+            } catch (err) {
+                console.warn('Audio chime hatasi:', err);
+            }
+        }
+
+        // --- 4. Video Tamamlandı Tetikleyicisi ---
+        window.mptNotifyVideoCompleted = function(subject) {
+            playChime();
+
+            // Sekme Başlığı Uyarısı
+            const origTitle = document.title;
+            let flashes = 0;
+            const flashTimer = setInterval(() => {
+                document.title = (flashes % 2 === 0) ? '🎬 (1) Video Hazır! - MPT' : '🎉 Tamamlandı! - MPT';
+                flashes++;
+                if (flashes > 12) {
+                    clearInterval(flashTimer);
+                    document.title = origTitle;
+                }
+            }, 1000);
+
+            const onFocus = () => {
+                clearInterval(flashTimer);
+                document.title = origTitle;
+                window.removeEventListener('focus', onFocus);
+            };
+            window.addEventListener('focus', onFocus);
+
+            // Masaüstü Bildirimi
+            if ('Notification' in window) {
+                const bodyText = subject ? '"' + subject + '" videosu hazır!' : 'Videonuz başarıyla tamamlandı!';
+                if (Notification.permission === 'granted') {
+                    try {
+                        const notif = new Notification('🎬 MoneyPrinterTurboMax', {
+                            body: bodyText + ' İzlemek için tıklayın.',
+                            icon: 'https://cdn-icons-png.flaticon.com/512/3845/3845868.png'
+                        });
+                        notif.onclick = function() {
+                            window.focus();
+                            this.close();
+                        };
+                    } catch (e) {
+                        console.warn('Notification popup error:', e);
+                    }
+                } else if (Notification.permission === 'default') {
+                    Notification.requestPermission().then(function(perm) {
+                        if (perm === 'granted') {
+                            new Notification('🎬 MoneyPrinterTurboMax', { body: bodyText });
+                        }
+                    });
+                }
+            }
+        };
     })();
     </script>
     """
@@ -1530,8 +1655,36 @@ def _open_material_settings_dialog():
     _open_settings_dialog("material")
 
 
+_service_status_cache = {"last_check": 0.0, "codex": False, "fooocus": False}
+
+
+def _get_live_service_status():
+    global _service_status_cache
+    now = time.time()
+    if now - _service_status_cache["last_check"] < 1.0:
+        return _service_status_cache["codex"], _service_status_cache["fooocus"]
+
+    codex_ok = False
+    fooocus_ok = False
+    for host in ("http://host.docker.internal:8765/status", "http://127.0.0.1:8765/status"):
+        try:
+            req = requests.get(host, timeout=0.35)
+            if req.status_code == 200:
+                data = req.json()
+                codex_ok = True
+                fooocus_ok = bool(data.get("fooocus_online", False))
+                break
+        except Exception:
+            continue
+
+    _service_status_cache["last_check"] = now
+    _service_status_cache["codex"] = codex_ok
+    _service_status_cache["fooocus"] = fooocus_ok
+    return codex_ok, fooocus_ok
+
+
 def _render_brand(available_update: str | None = None):
-    """渲染项目名称、当前版本和可选的更新入口。"""
+    """渲染项目名称、当前版本、系统状态指示器和可选的更新入口。"""
     update_link = ""
     if available_update:
         update_label = html.escape(
@@ -1546,32 +1699,50 @@ def _render_brand(available_update: str | None = None):
             f'aria-label="{update_label}" title="{update_label}">'
             f"{update_label}</a>"
         )
-    st.markdown(
-        f"""
-        <h1 class="mpt-brand">
-            <span class="mpt-brand__name">MoneyPrinterTurboMax</span>
-            <a class="mpt-brand__version"
-               href="https://github.com/chwilix/MoneyPrinterTurbo-Rework"
-               target="_blank"
-               rel="noopener noreferrer"
-               aria-label="Open MoneyPrinterTurboMax on GitHub"
-               title="Open project on GitHub">v{html.escape(str(config.project_version))}</a>
-            {update_link}
-        </h1>
-        """,
-        unsafe_allow_html=True,
+
+    codex_ok, fooocus_ok = _get_live_service_status()
+    codex_cls = "is-active" if codex_ok else "is-inactive"
+    codex_tip = (
+        "ChatGPT Codex Bridge: Aktif (Port 8765)"
+        if codex_ok
+        else "ChatGPT Codex Bridge: Çevrimdışı (Port 8765)"
+    )
+    fooocus_cls = "is-active" if fooocus_ok else "is-inactive"
+    fooocus_tip = (
+        "Fooocus RTX 4050: Aktif (Port 7865)"
+        if fooocus_ok
+        else "Fooocus RTX 4050: Çevrimdışı (Port 7865)"
     )
 
+    status_html = (
+        f'<span class="mpt-status-container">'
+        f'<span id="mpt-status-codex" class="mpt-status-pill {codex_cls}" title="{codex_tip}">'
+        f'<span class="mpt-status-dot"></span><span>ChatGPT (8765)</span></span>'
+        f'<span id="mpt-status-fooocus" class="mpt-status-pill {fooocus_cls}" title="{fooocus_tip}">'
+        f'<span class="mpt-status-dot"></span><span>Fooocus RTX (7865)</span></span>'
+        f'</span>'
+    )
 
-@st.fragment(run_every="1s")
-def _render_pending_version_check():
-    """检查未完成时只刷新品牌区域，避免阻塞或反复执行整页表单。"""
+    version_str = html.escape(str(config.project_version))
+    brand_html = (
+        f'<h1 class="mpt-brand">'
+        f'<span class="mpt-brand__name">MoneyPrinterTurboMax</span>'
+        f'<a class="mpt-brand__version" href="https://github.com/chwilix/MoneyPrinterTurbo-Rework" '
+        f'target="_blank" rel="noopener noreferrer" aria-label="Open MoneyPrinterTurboMax on GitHub" '
+        f'title="Open project on GitHub">v{version_str}</a>'
+        f'{update_link}'
+        f'{status_html}'
+        f'</h1>'
+    )
+    st.markdown(brand_html, unsafe_allow_html=True)
+
+
+@st.fragment(run_every="2s")
+def _render_live_brand_and_status():
+    """Sayfayı yenilemeden servis durumunu ve marka alanını her 2 saniyede bir canlı günceller."""
     snapshot = version_checker.poll_available_update(config.project_version)
-    if snapshot.complete:
-        # 检查完成后刷新一次整页，让顶部栏改为静态渲染并停止 fragment 轮询。
-        # 该刷新发生在后台请求完成之后，不会延迟初始页面的其它内容。
-        st.rerun(scope="app")
-    _render_brand()
+    avail = snapshot.available_version if snapshot.complete else None
+    _render_brand(avail)
 
 
 def _render_top_bar():
@@ -1586,11 +1757,7 @@ def _render_top_bar():
         )
 
     with brand_col:
-        update_snapshot = version_checker.poll_available_update(config.project_version)
-        if update_snapshot.complete:
-            _render_brand(update_snapshot.available_version)
-        else:
-            _render_pending_version_check()
+        _render_live_brand_and_status()
 
     with actions_col:
         with st.container(
@@ -2243,6 +2410,26 @@ def _render_generation_task_snapshot(task_id, task):
         if config.ui.get("open_task_folder_on_completion", True):
             open_task_folder(task_id)
         logger.info(f"{tr('Video Generation Completed')}: task_id={task_id}")
+
+        # Masaüstü ve Tarayıcı Bildirimi + Melodik Ses Tetikleme
+        video_subj = (task.get("video_subject") if task else "") or ""
+        escaped_subj = json.dumps(str(video_subj))
+        st.toast(f"🎉 {tr('Video Generation Completed')}!", icon="🎬")
+        st.html(
+            f"""
+            <script>
+            (function() {{
+                function triggerNotif() {{
+                    if (typeof window.mptNotifyVideoCompleted === 'function') {{
+                        window.mptNotifyVideoCompleted({escaped_subj});
+                    }}
+                }}
+                triggerNotif();
+                setTimeout(triggerNotif, 500);
+            }})();
+            </script>
+            """
+        )
 
 
 @st.fragment(run_every=webui_task.TASK_LOG_REFRESH_INTERVAL_SECONDS)
