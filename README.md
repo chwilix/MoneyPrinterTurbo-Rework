@@ -8,6 +8,7 @@ Sadece bir video **konusu** veya **anahtar kelimesi** girin; gerisini yapay zek�
 **Senaryo yazımı, akıllı arşiv video/görsel seçimi, yapay zekâ seslendirmesi, kelime vurgulu dinamik altyazı, sahne geçişleri ve arka plan müziği sentezi tek tıkla hazır!**
 
 [![Version](https://img.shields.io/badge/Version-v2.0.0-success.svg)](https://github.com/chwilix/MoneyPrinterTurbo-Rework)
+[![Windows Setup](https://img.shields.io/badge/Windows_Setup-Tek_T%C4%B1kla_Kurulum_EXE-0078D6?logo=windows&logoColor=white)](https://github.com/chwilix/MoneyPrinterTurbo-Rework/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)](https://github.com/chwilix/MoneyPrinterTurbo-Rework)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Remotion](https://img.shields.io/badge/OpenMontage-Remotion_React-0B84F3?logo=react&logoColor=white)](https://www.remotion.dev/)
@@ -152,13 +153,34 @@ Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler i�
 
 ## 📦 Kurulum ve Başlatma
 
-### Gereksinimler
-* **İşletim Sistemi:** Windows 10/11 veya Linux
-* **Python:** 3.10 veya 3.11
-* **Node.js:** v18+ (Remotion kurgu motoru için)
-* **FFmpeg:** Sistem yoluna (PATH) eklenmiş olmalıdır
+MoneyPrinterTurboMax iki farklı kurulum yöntemi sunar:
 
-### Adım Adım Kurulum
+---
+
+### 🌟 Yöntem 1: Tek Tıkla Windows Kurulum Sihirbazı (Önerilen)
+
+Kod klonlamakla, Python veya Node.js bağımlılıklarını tek tek kurmakla uğraşmak istemiyorsanız; **[Releases](https://github.com/chwilix/MoneyPrinterTurbo-Rework/releases/latest)** sayfasından sadece **`MoneyPrinterTurboMax_Setup.exe`** dosyasını indirin ve çift tıklayın!
+
+<p align="center">
+  <img src="docs/images/installer_wizard_1.png" width="48%" alt="MoneyPrinter Turbo Max Kurulum Sihirbazı" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
+  &nbsp;&nbsp;
+  <img src="docs/images/installer_wizard_2.png" width="48%" alt="Hedef Klasör ve Kısayol Seçimi" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);" />
+</p>
+
+#### 🚀 Kurulum Sihirbazı Neler Yapar?
+1. **Sıfır CMD / Tamamen Pencereli Arayüz:** Siyah terminal ekranlarıyla uğraşmazsınız; modern bir Windows sihirbazı üzerinden canlı ilerleme çubuğuyla kurulur.
+2. **Akıllı Bağımlılık Yönetimi:**
+   * Bilgisayarınızda **Git**, **Node.js LTS** veya **Python 3.11 / uv** varsa bunları otomatik algılar ve tekrar indirmez.
+   * Sisteminizde eksik olan bileşenleri (örneğin Node.js veya Git) taşınabilir (portable) olarak izole şekilde hazırlar; bilgisayarınızın mevcut yazılımlarını veya sistem PATH ayarlarını bozmaz.
+3. **Görsel Klasör Seçimi:** **Gözat...** butonuyla istediğiniz sürücüyü veya klasörü doğrudan seçebilirsiniz.
+4. **Masaüstü Kısayolları:** Tek bir kutucukla masaüstünüze **Kanal Stüdyosu**, **WebUI**, **Backlot** ve **Programı Güncelle** kısayollarını ekler (isterseniz kutucuktaki tiki kaldırabilirsiniz).
+5. **Tek Tıkla Otomatik Güncelleme:** Projeye yeni bir özellik eklendiğinde tüm programı baştan kurmanız gerekmez; masaüstündeki **"Programı Güncelle"** kısayoluna veya klasördeki `update.bat` dosyasına çift tıklamanız yeterlidir.
+
+---
+
+### 💻 Yöntem 2: Manuel Geliştirici Kurulumu (Git, venv, Linux/Mac)
+
+Geliştiriciler veya Linux kullanıcıları standart terminal adımlarını takip edebilir:
 
 1. **Projeyi Klonlayın:**
    ```bash
@@ -168,8 +190,12 @@ Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler i�
 
 2. **Python Sanal Ortamını Hazırlayın:**
    ```bash
+   # uv ile ultra hızlı kurulum (Önerilen)
+   uv sync
+
+   # Veya klasik venv ile
    python -m venv .venv
-   .\.venv\Scripts\activate   # Windows için
+   .\.venv\Scripts\activate   # Windows için (Linux: source .venv/bin/activate)
    pip install -r requirements.txt
    ```
 
@@ -182,11 +208,10 @@ Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler i�
 
 4. **Uygulamayı Başlatın:**
    ```bash
-   # 1. Terminal (Arka Plan API Motoru)
-   python main.py
-
-   # 2. Terminal (Web Arayüzü)
-   streamlit run ./webui/Main.py --server.port=8501
+   # Windows için tek tıkla başlatıcılar:
+   .\studio_ai.bat    # Kanal Stüdyosu (Port 8505)
+   .\webui.bat        # Ana Video WebUI (Port 8501)
+   .\backlot.bat      # Backlot Medya Kütüphanesi (Port 8090)
    ```
 
 ---
@@ -195,68 +220,94 @@ Kanal Stüdyosu, YouTube Shorts ve TikTok'ta en çok izlenen popüler nişler i�
 
 | Servis / Araç | Port | Başlatıcı / URL | Açıklama |
 | :--- | :--- | :--- | :--- |
-| **Ana Web Arayüzü** | `8501` | `http://localhost:8501` | Ana video üretim stüdyosu |
-| **Backlot Studio** | `8080` | `http://localhost:8080/backlot/` | Arşiv, kapak stüdyosu ve klip düzenleyici |
-| **Kanal Stüdyosu** | `8505` | `studio_ai.bat` | Viral Shorts niş ve storyboard fabrikası |
-| **ChatGPT Codex Köprüsü** | `8765` | `codex_bridge.bat` | Sıfır maliyetli senaryo köprüsü |
-| **Fooocus AI (RTX)** | `7865` | `fooocus_ai.bat` | Yerel ekran kartıyla görsel üretim motoru |
+| **Kanal Stüdyosu PRO** | `8505` | `studio_ai.bat` | Viral Shorts/Reels niş ve storyboard fabrikası |
+| **Ana WebUI Stüdyosu** | `8501` | `webui.bat` (`http://localhost:8501`) | Ana video üretim motoru ve parametre ayarları |
+| **Backlot Studio PRO** | `8090` | `backlot.bat` (`http://localhost:8090/backlot/`) | Üretilen videolar, kapak stüdyosu ve klip düzenleyici |
+| **ChatGPT Codex Köprüsü** | `8765` | `codex_bridge.bat` | Sıfır maliyetli Plus/Pro senaryo köprüsü |
+| **Fooocus AI (RTX)** | `7865` | `fooocus_ai.bat` | Yerel ekran kartıyla 9:16 fotogerçekçi görsel motoru |
+| **Otomatik Güncelleyici** | - | `update.bat` | Tek tıkla GitHub'dan en son sürüme güncelleme |
 
 ---
 
 ## ❓ Sıkça Sorulan Sorular (SSS)
 
 <details>
-<summary><b>1. Video süresi nasıl belirlenir? Süreyi nasıl uzatıp kısaltabilirim?</b></summary>
+<summary><b>1. Setup.exe tek başına yeterli mi? Bilgisayarımda Python veya Node.js yoksa ne olur?</b></summary>
 <br/>
-Videonun toplam süresi, üretilen senaryonun kelime sayısına ve seçilen seslendiricinin (TTS) konuşma hızına bağlıdır. Türkçe seslendirmede saniyede ortalama 2 – 2.5 kelime telaffuz edilir. Daha uzun video (örneğin 60 saniye) üretmek için sahne/paragraf sayısını artırabilir veya <b>Kanal Stüdyosu</b> üzerinden hedef süreyi belirleyebilirsiniz.
+<b>Evet, tek başına tamamen yeterlidir.</b> <code>MoneyPrinterTurboMax_Setup.exe</code> (~112 KB) dosyasını indirip çalıştırmanız kafidir. Bilgisayarınızda Python, Node.js veya Git kurulu değilse sihirbaz bunları arka planda otomatik olarak taşınabilir (portable) şekilde hazırlar. Sisteminizde bunlar zaten varsa algılar, tekrar indirmez ve mevcut programlarınızı asla bozmaz.
 </details>
 
 <details>
-<summary><b>2. "Akıllı Birleşik Arama" hangi kaynakları tarar ve ne zaman seçilmelidir?</b></summary>
+<summary><b>2. Güncellemeleri nasıl alırım? Her güncellemede Setup.exe'yi tekrar indirmem gerekir mi?</b></summary>
 <br/>
-Pexels, Pixabay ve Coverr'ın yanı sıra <b>NASA Video Arşivi</b>, <b>Wikimedia Commons</b> ve <b>Archive.org (Public Domain)</b> kaynaklarını eşzamanlı tarar. Sistem, konuyu analiz ederek uzay, tarih, savaş, arkeoloji veya gizem gibi konularda genel stok yerine gerçek tarihi/belgesel arşiv materyallerini otomatik olarak çeker.
+<b>Hayır, asla gerekmez!</b> Projeye yeni bir özellik, kurgu şablonu veya hata düzeltmesi geldiğinde sadece masaüstünüzdeki <b>"Programı Güncelle"</b> kısayoluna veya program klasöründeki <code>update.bat</code> dosyasına çift tıklamanız yeterlidir. Otomatik olarak GitHub'daki en son kodları çeker, yeni kütüphaneleri senkronize eder ve programınızı güncel tutar.
 </details>
 
 <details>
-<summary><b>3. OpenMontage (Remotion) kurgu motorunun avantajları nelerdir?</b></summary>
+<summary><b>3. Setup çalıştırıldığında masaüstümdeki mevcut dosya veya kısayollara zarar verir mi?</b></summary>
 <br/>
-React ve Remotion tabanlı modern bir render mimarisine sahiptir. Sinematik Ken Burns kamera hareketleri, ritmik kelime vurgulu dinamik altyazılar (karaoke), yumuşak geçiş efektleri (Fade, Slide, Wipe, Flip), hareketli sayaç/ilerleme grafikleri ve ses dalgasına göre milisaniyelik sahne eşitlemesi sunar. YouTube Shorts, TikTok ve Instagram Reels içerikleri için özel olarak optimize edilmiştir.
+<b>Kesinlikle hayır.</b> Kurulum sihirbazının 2. ekranında <i>"Masaüstüne başlatma kısayolları oluşturulsun"</i> kutucuğu yer alır. Test yapıyorsanız veya masaüstünüze simge eklenmesini istemiyorsanız bu kutucuktaki tiki kaldırmanız yeterlidir. Kutucuk işaretli bırakılırsa yalnızca programı çalıştırmanızı sağlayan 4-5 adet temiz Windows kısayolu (<code>.lnk</code>) eklenir; diğer hiçbir dosyanıza dokunulmaz.
 </details>
 
 <details>
-<summary><b>4. Altyazılarda ses başlamadan önceki sessizlikte metin taşması sorunu var mı?</b></summary>
+<summary><b>4. Video süresi ve sahne uzunlukları nasıl belirlenir?</b></summary>
 <br/>
-Hayır. Geliştirilen <b>RMS ses enerjisi analizi</b> sayesinde, seslendirme başlamadan önceki nefes veya sessizlik boşlukları milisaniyelik hassasiyetle kırpılır. Altyazı, ilk kelimenin telaffuz edildiği anda ekranda belirir.
+Videonun toplam süresi, üretilen senaryonun kelime sayısına ve seçilen seslendiricinin (TTS) konuşma hızına bağlıdır. Türkçe seslendirmede saniyede ortalama 2 – 2.5 kelime telaffuz edilir. Daha uzun video (örneğin 45–60 saniye) üretmek için sahne ve paragraf sayısını artırabilir veya <b>Kanal Stüdyosu</b> üzerinden hedef video süresini belirleyebilirsiniz.
 </details>
 
 <details>
-<summary><b>5. Kendi ekran kartımla (NVIDIA RTX) görsel üretebilir miyim?</b></summary>
+<summary><b>5. "Akıllı Birleşik Arama" hangi kaynakları tarar ve stok sitelerden farkı nedir?</b></summary>
 <br/>
-Evet. Projede yer alan <code>fooocus_ai.bat</code> dosyasını çalıştırarak yerel <b>Fooocus AI (SDXL)</b> motorunu başlatabilirsiniz. WebUI'dan Video Kaynağı olarak Fooocus seçildiğinde, hiçbir bulut servisine ücret ödemeden kendi GPU'nuzla 9:16 fotogerçekçi görseller üretilir.
+Klasik video araçları yalnızca modern ofis stoklarına bağlı kalırken, Akıllı Birleşik Arama <b>NASA Video Arşivi</b>, <b>Wikimedia Commons</b>, <b>Archive.org (Public Domain / Prelinger)</b> ve <b>Pexels & Pixabay & Coverr</b> kaynaklarını aynı anda tarar. Konuyu analiz ederek uzay, tarih, savaş, arkeoloji veya gizem konularında genel stok yerine gerçek tarihi/belgesel arşiv materyallerini otomatik seçer.
 </details>
 
 <details>
-<summary><b>6. ChatGPT Plus veya harici OpenAI API bakiyesi ödemek zorunda mıyım?</b></summary>
+<summary><b>6. OpenAI API bakiyesi ödemeden ChatGPT Plus (Codex Köprüsü) ile nasıl çalışırım?</b></summary>
 <br/>
-Hayır. <code>codex_bridge.bat</code> başlatıcısı, bilgisayarınızda açık olan ChatGPT Plus/Pro oturumunuzu bir köprü üzerinden bağlar. Böylece ekstra API kredisi almadan sınırsız ve <code>gpt-5.6-sol</code> en üst model gücüyle senaryolar üretebilirsiniz. Alternatif olarak ücretsiz Google Gemini API anahtarınızı da kullanabilirsiniz.
+<code>codex_bridge.bat</code> başlatıcısı, bilgisayarınızda açık olan ChatGPT Plus/Pro oturumunuzu güvenli bir yerel köprü üzerinden projeye bağlar. Böylece harici API kredisi satın almadan sınırsız ve en gelişmiş <code>gpt-5.6-sol</code> model gücüyle senaryo ve kanca üretebilirsiniz. İsterseniz tamamen ücretsiz Google Gemini API anahtarınızı da kullanabilirsiniz.
 </details>
 
 <details>
-<summary><b>7. Üretilen videonun sadece tek bir sahnesini değiştirebilir miyim?</b></summary>
+<summary><b>7. Kendi ekran kartımla (NVIDIA RTX) nasıl fotogerçekçi 9:16 görsel üretirim?</b></summary>
 <br/>
-Evet! <b>Backlot Studio</b> (<code>http://localhost:8080/backlot/</code>) arayüzünde videonuzun kartına tıklayıp <b>"Klip Değiştir"</b> butonuna basarak tüm videoyu yeniden işlemeden yalnızca dilediğiniz sahnenin materyalini yeni bir aramayla değiştirebilirsiniz.
+<code>fooocus_ai.bat</code> dosyasını çalıştırarak yerel <b>Fooocus AI (SDXL)</b> motorunu başlatın. WebUI'dan Video Kaynağı olarak Fooocus seçildiğinde, hiçbir bulut servisine ücret ödemeden kendi GPU'nuz üzerinden sinematik ve dikey 9:16 fotogerçekçi sahneler oluşturulur.
 </details>
 
 <details>
-<summary><b>8. Türkçe karakterlerde (ğ, ü, ş, ı, ö, ç) altyazılarda bozulma oluyor mu?</b></summary>
+<summary><b>8. OpenMontage (Remotion) kurgu motorunun avantajları nelerdir?</b></summary>
 <br/>
-Hayır. Remotion motoruna entegre edilen <b>Montserrat (Latin-Extended)</b> yazı tipi sayesinde tüm Türkçe karakterler ve özel glifler bozulma veya kare kutu olmadan kusursuz görüntülenir.
+React ve Remotion tabanlı modern bir render mimarisine sahiptir:
+<ul>
+  <li>Sinematik <b>Ken Burns</b> kamera zum ve kaydırma efektleri.</li>
+  <li>Dinamik sahne geçişleri (<b>Fade, Slide, Wipe, Flip</b>).</li>
+  <li>Milisaniyelik ses enerjisiyle (RMS) senkronize <b>kelime vurgulu (karaoke) altyazılar</b>.</li>
+  <li>Hareketli dinamik sayaç kartları (<b>Stat Card</b>) ve sahne ilerleme çubukları (<b>Progress Bar</b>).</li>
+  <li>YouTube Shorts, TikTok ve Instagram Reels algoritmalarına %100 uyumluluk.</li>
+</ul>
 </details>
 
 <details>
-<summary><b>9. Remotion kurgusu sırasında "npm install" veya render hatası alırsam ne yapmalıyım?</b></summary>
+<summary><b>9. Altyazılarda Türkçe karakter sorunu veya ses başlamadan önce metin taşması oluyor mu?</b></summary>
 <br/>
-Node.js sürümünüzün en az <b>v18 veya v20 (LTS)</b> olduğundan emin olun. Ardından terminalde <code>cd engines/remotion-composer</code> dizinine gidip <code>npm install</code> komutunu çalıştırarak paketleri güncelleyin.
+<b>Hayır.</b> Remotion motoruna entegre edilen <b>Montserrat (Latin-Extended)</b> yazı tipi sayesinde <code>ğ, ü, ş, ı, ö, ç</code> gibi Türkçe karakterler kusursuz görüntülenir. Ayrıca geliştirilen <b>RMS ses enerjisi analizi</b> sayesinde, seslendirme başlamadan önceki nefes veya sessizlik boşlukları milisaniyelik hassasiyetle kırpılır; altyazı tam olarak ilk kelime telaffuz edildiğinde ekranda belirir.
+</details>
+
+<details>
+<summary><b>10. Üretilen videonun sadece tek bir sahnesini tüm videoyu bozmadan değiştirebilir miyim?</b></summary>
+<br/>
+<b>Evet!</b> <b>Backlot Studio</b> (<code>http://localhost:8090/backlot/</code>) arayüzünde videonuzun kartına tıklayıp <b>"Klip Değiştir"</b> butonuna basarak tüm videoyu yeniden işlemeden yalnızca dilediğiniz sahnenin materyalini yeni bir aramayla değiştirebilirsiniz.
+</details>
+
+<details>
+<summary><b>11. Remotion kurgusu sırasında render veya paket hatası alırsam ne yapmalıyım?</b></summary>
+<br/>
+Node.js sürümünüzün en az <b>v18 veya v20 (LTS)</b> olduğundan emin olun. Manuel kurulumda terminalden <code>cd engines/remotion-composer</code> dizinine gidip <code>npm install</code> komutunu çalıştırarak paketleri yenileyebilirsiniz. Setup sihirbazını kullandıysanız kurulum bunu sizin için otomatik olarak tamamlar.
+</details>
+
+<details>
+<summary><b>12. Fooocus veya Codex Bridge olmadan da video üretebilir miyim?</b></summary>
+<br/>
+<b>Evet, kesinlikle.</b> Fooocus ve Codex Bridge isteğe bağlı gelişmiş modüllerdir. Bunlar olmadan da sistem; Akıllı Birleşik Arama (stok & arşiv videoları), Google Gemini senaryo motoru ve EdgeTTS Türkçe seslendirme ile tamamen ücretsiz ve tek tıkla video üretir.
 </details>
 
 ---
