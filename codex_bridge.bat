@@ -14,8 +14,14 @@ echo Kapatmak icin bu pencereyi kapatabilir veya Ctrl + C yapabilirsiniz.
 echo ======================================================================
 echo.
 
-echo [BILGI] Codex Koprusu baslatiliyor (Port 8765)...
-echo.
+if exist "%~dp0tools\node" set "PATH=%~dp0tools\node;%PATH%"
+if exist "%~dp0tools\git\cmd" set "PATH=%~dp0tools\git\cmd;%PATH%"
+if exist "%~dp0tools\uv" set "PATH=%~dp0tools\uv;%PATH%"
+
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -u codex_bridge.py
+    goto :check_exit
+)
 
 where uv >nul 2>nul
 if %errorlevel% equ 0 goto :run_uv
