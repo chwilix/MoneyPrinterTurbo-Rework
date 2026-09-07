@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 from loguru import logger
 from streamlit_tour import Tour
 
@@ -86,79 +87,46 @@ st.set_page_config(
 style_file = Path(__file__).with_name("styles.css")
 streamlit_style = f"<style>{style_file.read_text(encoding='utf-8')}</style>"
 st.markdown(streamlit_style, unsafe_allow_html=True)
-st.html(
+components.html(
     """
     <script>
     (function() {
+        const targetWin = window.parent || window;
+        const targetDoc = targetWin.document || document;
+
         function lockSelectboxes() {
-            document.querySelectorAll('div[data-testid="stSelectbox"] input').forEach(function(inp) {
-                if (!inp.getAttribute('data-mpt-locked')) {
-                    inp.setAttribute('data-mpt-locked', '1');
-                    inp.setAttribute('autocomplete', 'off');
-                    inp.setAttribute('autocorrect', 'off');
-                    inp.setAttribute('autocapitalize', 'off');
-                    inp.setAttribute('spellcheck', 'false');
-                    inp.setAttribute('data-lpignore', 'true');
-                    inp.setAttribute('data-1p-ignore', 'true');
-                    inp.addEventListener('keydown', function(e) {
-                        if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                        }
-                    }, true);
-                }
-            });
+            try {
+                targetDoc.querySelectorAll('div[data-testid="stSelectbox"] input').forEach(function(inp) {
+                    if (!inp.getAttribute('data-mpt-locked')) {
+                        inp.setAttribute('data-mpt-locked', '1');
+                        inp.setAttribute('autocomplete', 'off');
+                        inp.setAttribute('autocorrect', 'off');
+                        inp.setAttribute('autocapitalize', 'off');
+                        inp.setAttribute('spellcheck', 'false');
+                        inp.setAttribute('data-lpignore', 'true');
+                        inp.setAttribute('data-1p-ignore', 'true');
+                        inp.addEventListener('keydown', function(e) {
+                            if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                            }
+                        }, true);
+                    }
+                });
+            } catch(e) {}
         }
         lockSelectboxes();
-        const observer = new MutationObserver(lockSelectboxes);
-        observer.observe(document.body, { childList: true, subtree: true });
+        try {
+            const observer = new MutationObserver(lockSelectboxes);
+            observer.observe(targetDoc.body, { childList: true, subtree: true });
+        } catch(e) {}
 
-        // --- 1. Canlı Servis Durum Rozetleri (ChatGPT 8765, Fooocus RTX 7865) ---
-        async function checkMptServices() {
-            try {
-                const res = await fetch('http://127.0.0.1:8765/status?_t=' + Date.now(), { cache: 'no-store' });
-                if (res.ok) {
-                    const data = await res.json();
-                    updateBadge('mpt-status-codex', true, 'ChatGPT (8765)', 'ChatGPT Codex Bridge: Aktif (Port 8765)');
-                    updateBadge('mpt-status-fooocus', !!data.fooocus_online, 'Fooocus RTX (7865)', !!data.fooocus_online ? 'Fooocus RTX 4050: Aktif (Port 7865)' : 'Fooocus RTX 4050: Çevrimdışı (Port 7865)');
-                } else {
-                    updateBadge('mpt-status-codex', false, 'ChatGPT (8765)', 'ChatGPT Codex Bridge: Çevrimdışı (Port 8765)');
-                    updateBadge('mpt-status-fooocus', false, 'Fooocus RTX (7865)', 'Fooocus RTX 4050: Çevrimdışı (Port 7865)');
-                }
-            } catch(e) {
-                updateBadge('mpt-status-codex', false, 'ChatGPT (8765)', 'ChatGPT Codex Bridge: Çevrimdışı (Port 8765)');
-                updateBadge('mpt-status-fooocus', false, 'Fooocus RTX (7865)', 'Fooocus RTX 4050: Çevrimdışı (Port 7865)');
-            }
-        }
-
-        function updateBadge(id, isOk, label, tip) {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.className = 'mpt-status-pill ' + (isOk ? 'is-active' : 'is-inactive');
-            el.title = tip;
-            el.innerHTML = '<span class="mpt-status-dot"></span><span>' + label + '</span>';
-        }
-
-        if (!window.__mptStatusInterval) {
-            window.__mptStatusInterval = setInterval(checkMptServices, 3500);
-            setTimeout(checkMptServices, 500);
-        }
-
-        // --- 2. Tarayıcı Bildirim İzni ---
-        if ('Notification' in window && Notification.permission === 'default') {
-            const requestNotif = () => {
-                Notification.requestPermission();
-                document.removeEventListener('click', requestNotif);
-            };
-            document.addEventListener('click', requestNotif, { once: true });
-        }
-
-        // --- 3. Melodik Bildirim Zili (Web Audio API) ---
+        // --- 1. Melodik Bildirim Zili (Web Audio API) ---
         function playChime() {
             try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                const ctx = new AudioContext();
+                const AudioCtx = targetWin.AudioContext || targetWin.webkitAudioContext || window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
                 const now = ctx.currentTime;
                 
                 // Ton 1: D5 (587.33 Hz)
@@ -166,7 +134,7 @@ st.html(
                 const gain1 = ctx.createGain();
                 osc1.type = 'sine';
                 osc1.frequency.setValueAtTime(587.33, now);
-                gain1.gain.setValueAtTime(0.2, now);
+                gain1.gain.setValueAtTime(0.25, now);
                 gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
                 osc1.connect(gain1);
                 gain1.connect(ctx.destination);
@@ -178,68 +146,84 @@ st.html(
                 const gain2 = ctx.createGain();
                 osc2.type = 'sine';
                 osc2.frequency.setValueAtTime(880, now + 0.14);
-                gain2.gain.setValueAtTime(0.25, now + 0.14);
-                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                gain2.gain.setValueAtTime(0.3, now + 0.14);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
                 osc2.connect(gain2);
                 gain2.connect(ctx.destination);
                 osc2.start(now + 0.14);
-                osc2.stop(now + 0.6);
+                osc2.stop(now + 0.65);
             } catch (err) {
-                console.warn('Audio chime hatasi:', err);
+                console.warn('Audio chime error:', err);
             }
         }
 
-        // --- 4. Video Tamamlandı Tetikleyicisi ---
-        window.mptNotifyVideoCompleted = function(subject) {
+        // --- 2. Video Tamamlandı Tetikleyicisi ---
+        function notify(subject) {
             playChime();
 
             // Sekme Başlığı Uyarısı
-            const origTitle = document.title;
+            const origTitle = targetDoc.title;
             let flashes = 0;
             const flashTimer = setInterval(() => {
-                document.title = (flashes % 2 === 0) ? '🎬 (1) Video Hazır! - MPT' : '🎉 Tamamlandı! - MPT';
+                targetDoc.title = (flashes % 2 === 0) ? '🎬 (1) Video Hazır! - MPT' : '🎉 Tamamlandı! - MPT';
                 flashes++;
                 if (flashes > 12) {
                     clearInterval(flashTimer);
-                    document.title = origTitle;
+                    targetDoc.title = origTitle;
                 }
             }, 1000);
 
             const onFocus = () => {
                 clearInterval(flashTimer);
-                document.title = origTitle;
-                window.removeEventListener('focus', onFocus);
+                targetDoc.title = origTitle;
+                targetWin.removeEventListener('focus', onFocus);
             };
-            window.addEventListener('focus', onFocus);
+            targetWin.addEventListener('focus', onFocus);
 
-            // Masaüstü Bildirimi
-            if ('Notification' in window) {
+            // Masaüstü Bildirimi (OS Notification)
+            const Notif = targetWin.Notification || window.Notification;
+            if (Notif) {
                 const bodyText = subject ? '"' + subject + '" videosu hazır!' : 'Videonuz başarıyla tamamlandı!';
-                if (Notification.permission === 'granted') {
+                if (Notif.permission === 'granted') {
                     try {
-                        const notif = new Notification('🎬 MoneyPrinterTurboMax', {
+                        const notif = new Notif('🎬 MoneyPrinterTurboMax', {
                             body: bodyText + ' İzlemek için tıklayın.',
                             icon: 'https://cdn-icons-png.flaticon.com/512/3845/3845868.png'
                         });
                         notif.onclick = function() {
-                            window.focus();
+                            targetWin.focus();
                             this.close();
                         };
                     } catch (e) {
                         console.warn('Notification popup error:', e);
                     }
-                } else if (Notification.permission === 'default') {
-                    Notification.requestPermission().then(function(perm) {
+                } else if (Notif.permission === 'default') {
+                    Notif.requestPermission().then(function(perm) {
                         if (perm === 'granted') {
-                            new Notification('🎬 MoneyPrinterTurboMax', { body: bodyText });
+                            new Notif('🎬 MoneyPrinterTurboMax', { body: bodyText });
                         }
                     });
                 }
             }
-        };
+        }
+
+        // Ana pencereye ve iframe'e bağla
+        targetWin.mptNotifyVideoCompleted = notify;
+        window.mptNotifyVideoCompleted = notify;
+
+        // Tarayıcı Bildirim İzni Talep Etme
+        const Notif = targetWin.Notification || window.Notification;
+        if (Notif && Notif.permission === 'default') {
+            const requestNotif = () => {
+                Notif.requestPermission();
+                targetDoc.removeEventListener('click', requestNotif);
+            };
+            targetDoc.addEventListener('click', requestNotif, { once: true });
+        }
     })();
     </script>
-    """
+    """,
+    height=0,
 )
 # 定义资源目录
 font_dir = os.path.join(root_dir, "resource", "fonts")
@@ -1792,6 +1776,30 @@ def _render_top_bar():
                 width="content",
                 on_click=_open_settings_dialog,
             )
+
+            if st.button(
+                "🔔",
+                key="btn_test_notification",
+                type="secondary",
+                help="Sesli Melodi & Masaüstü Bildirim Testi",
+            ):
+                st.session_state["trigger_test_notification"] = True
+
+            if st.session_state.pop("trigger_test_notification", False):
+                st.toast("🔔 Test bildirimi tetiklendi!", icon="🎉")
+                components.html(
+                    """
+                    <script>
+                    (function() {
+                        const targetWin = window.parent || window;
+                        if (targetWin && targetWin.mptNotifyVideoCompleted) {
+                            targetWin.mptNotifyVideoCompleted("Test Bildirimi");
+                        }
+                    })();
+                    </script>
+                    """,
+                    height=0,
+                )
 
             language_codes = list(locales.keys())
             selected_index = 0
